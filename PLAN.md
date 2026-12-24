@@ -98,7 +98,7 @@ What follows from it:
 
 ### 3. Use it every day
 
-- Editing: cut a workout, split and join
+- Editing: cut a workout, or split it at a chosen moment. Curves that leave out long breaks
 - One device shows what the other records, with pause, lap and stop on both. The one that was started records and
   decides; when the connection breaks it just goes on. To be measured: what it costs in battery
 - Auto-pause, spoken splits on the watch, choosing the pages while training

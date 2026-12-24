@@ -144,6 +144,16 @@ way.
 | Race times | From VO2max (Daniels and Gilbert) |
 | Variability | RMSSD of the beat-to-beat intervals of a strap, or the nightly value from Health Connect |
 
+## Joining and taking apart
+
+The user can join two workouts of the same kind within half a day, and take them apart again: every group of recordings
+that don't overlap in time with the others becomes a workout of its own. A break of more than five minutes between
+them is a pause, so the way in between doesn't count. A shorter one is a gap in the recording. Distances of parts
+without a route are added. When two parts have different barometers, only the first one gives the height.
+
+This happens by itself only when the app made a workout that nobody started, and another one of the same sport ended
+or began within ten minutes. Two workouts the user started both stay separate: a warm-up isn't the race.
+
 ## Shoes and bikes
 
 The distance of shoes or a bike is what the user entered for the time before, plus the corrected distance of its workouts

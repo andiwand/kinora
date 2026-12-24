@@ -1,6 +1,7 @@
 package at.stefl.kinora.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.horizontalDrag
@@ -72,7 +73,7 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
     val row by remember(id) { library.store.watchWorkout(id) }.collectAsState(null)
     val settings by library.settings.data.collectAsState()
     val result by
-        produceState<WorkoutResult?>(null, id, row?.sport, row?.method) {
+        produceState<WorkoutResult?>(null, id, row?.copy(title = null, gear = null)) {
             value = library.result(id)
         }
     val parts by
@@ -80,6 +81,12 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var joining by remember { mutableStateOf(false) }
+    val neighbours by
+        produceState(emptyList<WorkoutRow>(), row) {
+            value = row?.let { library.neighbours(it) }.orEmpty()
+        }
+    val stretches by produceState(0, row) { value = library.stretchesOf(id).size }
     val workout = row ?: return Box(Modifier.fillMaxSize().background(palette.background))
     val title = titleOf(workout)
     val withRoute = workout.shape.isNotEmpty()
@@ -150,6 +157,22 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
                                 }
                             },
                         )
+                    if (neighbours.isNotEmpty())
+                        DropdownMenuItem(
+                            { Text(stringResource(R.string.join)) },
+                            {
+                                menu = false
+                                joining = true
+                            },
+                        )
+                    if (stretches > 1)
+                        DropdownMenuItem(
+                            { Text(stringResource(R.string.take_apart)) },
+                            {
+                                menu = false
+                                scope.launch { library.takeApart(id) }
+                            },
+                        )
                     DropdownMenuItem(
                         { Text(stringResource(R.string.delete), color = palette.heart) },
                         {
@@ -162,6 +185,34 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
         }
     }
     if (editing) Edit(library, workout, title) { editing = false }
+    if (joining)
+        AlertDialog(
+            onDismissRequest = { joining = false },
+            title = { Text(stringResource(R.string.join)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Quiet(stringResource(R.string.join_hint))
+                    for (other in neighbours) Column(
+                        Modifier.fillMaxWidth()
+                            .clickable {
+                                joining = false
+                                scope.launch { library.join(id, other.id) }
+                            }
+                            .padding(vertical = 12.dp)
+                    ) {
+                        Text(titleOf(other))
+                        Quiet(
+                            clockOf(other.startedAt / 60_000) +
+                                ", " +
+                                Format.clock(other.durationMs)
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton({ joining = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     if (deleting)
         AlertDialog(
             onDismissRequest = { deleting = false },
@@ -397,7 +448,7 @@ private fun Origin(result: WorkoutResult, parts: List<RecordingRow>) {
     val track =
         when {
             result.track.isEmpty() -> null
-            parts.size > 1 -> stringResource(R.string.origin_combined)
+            parts.distinctBy { it.source }.size > 1 -> stringResource(R.string.origin_combined)
             else -> stringResource(R.string.origin_corrected)
         }
     Quiet(

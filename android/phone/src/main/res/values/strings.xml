@@ -210,7 +210,7 @@
     <string name="goal_moving">Moving minutes a day</string>
     <string name="goal_floors">Floors a day</string>
     <string name="goal_week">Kilometres a week</string>
-    <string name="goal_sleep">Minutes of sleep</string>
+    <string name="goal_sleep">Sleep a night</string>
     <string name="devices">Devices</string>
     <string name="strap_connect">Connect one</string>
     <string name="connected_change">Connected. Tap to change</string>
@@ -316,4 +316,7 @@
     <string name="distance_km">Distance (km)</string>
     <string name="was_ride">Was that a ride?</string>
     <string name="detected_ride">%1$s, %2$d min</string>
+    <string name="join">Join with another workout</string>
+    <string name="join_hint">Both become one. A long break in between counts as a pause. You can take them apart again.</string>
+    <string name="take_apart">Take apart</string>
 </resources>

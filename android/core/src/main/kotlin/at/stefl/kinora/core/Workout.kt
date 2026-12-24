@@ -106,8 +106,62 @@ fun chooseHeartRate(samples: List<Sample>, gapMs: Long = 10_000): List<Sample> {
     return chosen
 }
 
+/** Recordings made at the same time, and those before and after them. */
+fun <T> stretches(recordings: List<T>, span: (T) -> LongRange): List<List<T>> {
+    val all = mutableListOf<MutableList<T>>()
+    var until = Long.MIN_VALUE
+    for (recording in recordings.sortedBy { span(it).first }) {
+        if (all.isEmpty() || span(recording).first >= until) all += mutableListOf(recording)
+        else all.last() += recording
+        until = maxOf(until, span(recording).last)
+    }
+    return all
+}
+
+/** After a break of this length nobody was on the way in between. */
+private const val BREAK_MS = 5 * 60_000L
+
 /** Puts recordings of one workout on the clock of the first and into one. */
-fun merge(recordings: List<Recording>): Recording {
+fun merge(recordings: List<Recording>): Recording =
+    stretches(recordings) { it.info.startedAt..it.info.startedAt + it.durationMs }
+        .map(::together)
+        .reduce(::oneAfterTheOther)
+
+/** A longer time in between is a pause. In a shorter one the app was started again on the way. */
+private fun oneAfterTheOther(first: Recording, next: Recording): Recording {
+    val shift = next.info.startedAt - first.info.startedAt
+    val streams = first.streams.toMutableMap()
+    for ((stream, samples) in next.streams) {
+        val before = streams[stream].orEmpty()
+        // Two barometers never agree.
+        if (
+            stream == Stream.PRESSURE &&
+                before.isNotEmpty() &&
+                before.last().source != samples.firstOrNull()?.source
+        )
+            continue
+        val counted = if (stream == Stream.STEPS) before.maxOfOrNull { it.value } ?: 0.0 else 0.0
+        streams[stream] =
+            before + samples.map { it.copy(timeMs = it.timeMs + shift, value = it.value + counted) }
+    }
+    val marks = first.marks.filter { it.type != MarkType.END }.toMutableList()
+    val paused = marks.lastOrNull { it.type != MarkType.LAP }?.type == MarkType.PAUSE
+    if (!paused && shift - first.durationMs > BREAK_MS)
+        marks += Mark(first.durationMs, MarkType.PAUSE)
+    if (paused || shift - first.durationMs > BREAK_MS) marks += Mark(shift, MarkType.RESUME)
+    marks += next.marks.map { it.copy(timeMs = it.timeMs + shift) }
+    if (marks.none { it.type == MarkType.END }) marks += Mark(shift + next.durationMs, MarkType.END)
+    val longer = if (next.durationMs > first.durationMs) next else first
+    return Recording(
+        first.info.copy(sport = longer.info.sport),
+        first.track + next.track.map { it.copy(timeMs = it.timeMs + shift) },
+        streams,
+        marks,
+    )
+}
+
+/** Recordings of the same time, from several devices. */
+private fun together(recordings: List<Recording>): Recording {
     val ordered = recordings.sortedBy { it.info.startedAt }
     val first = ordered.first()
     if (ordered.size == 1) return first

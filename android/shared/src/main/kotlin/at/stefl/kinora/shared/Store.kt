@@ -251,6 +251,9 @@ interface Store {
     @Query("UPDATE recording SET workout = :to WHERE workout = :from")
     suspend fun moveRecordings(from: String, to: String)
 
+    @Query("UPDATE recording SET workout = :workout WHERE id = :id")
+    suspend fun moveRecording(id: String, workout: String)
+
     @Query("DELETE FROM workout WHERE id = :id") suspend fun removeWorkout(id: String)
 
     @Query("UPDATE workout SET method = 0") suspend fun outdateWorkouts()
@@ -328,6 +331,12 @@ interface Store {
             "ORDER BY start DESC LIMIT 1"
     )
     suspend fun openRide(after: Long): DetectedRow?
+
+    @Query("SELECT metres FROM detected WHERE start = :start")
+    suspend fun detectedMetres(start: Long): Double?
+
+    @Query("UPDATE detected SET metres = :metres WHERE start = :start")
+    suspend fun setDetectedMetres(start: Long, metres: Double)
 
     @Query("UPDATE detected SET stop = :stop WHERE start = :start")
     suspend fun extendDetected(start: Long, stop: Long)

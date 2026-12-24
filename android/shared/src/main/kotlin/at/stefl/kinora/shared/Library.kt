@@ -29,6 +29,7 @@ import at.stefl.kinora.core.night
 import at.stefl.kinora.core.readRecording
 import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
+import at.stefl.kinora.core.stretches
 import at.stefl.kinora.core.vo2maxOf
 import java.io.File
 import java.io.FileWriter
@@ -282,8 +283,9 @@ class Library private constructor(context: Context) {
 
     suspend fun merged(workout: String): Recording? {
         val all = store.recordingsOf(workout).mapNotNull { read(it.id) }
-        // What was recorded knows better than what was only noticed.
-        val parts = all.filter { !it.info.noticed }.ifEmpty { all }
+        // What was recorded knows better than what was only noticed at the same time.
+        val recorded = all.filter { !it.info.noticed }
+        val parts = all.filter { part -> !part.info.noticed || recorded.none { it.overlaps(part) } }
         if (parts.isEmpty()) return null
         val merged = merge(parts)
         val row = store.workout(workout)
@@ -297,12 +299,32 @@ class Library private constructor(context: Context) {
             analyse(recording, profile(), yearOf(recording.info.startedAt))
         }
 
+    private fun Recording.overlaps(other: Recording) =
+        info.startedAt < other.info.startedAt + other.durationMs &&
+            other.info.startedAt < info.startedAt + durationMs
+
+    /** The distance of the parts that were only noticed, and have no route to measure. */
+    private suspend fun noticedMetres(workout: String): Double {
+        val rows = store.recordingsOf(workout)
+        val recorded = rows.filter { !it.info().noticed }
+        return rows
+            .filter { part ->
+                part.info().noticed &&
+                    recorded.none {
+                        it.startedAt < part.startedAt + part.durationMs &&
+                            part.startedAt < it.startedAt + it.durationMs
+                    }
+            }
+            .sumOf { store.detectedMetres(it.startedAt / 60_000) ?: 0.0 }
+    }
+
     /** Calculates a workout from its files again. What the user said about it stays. */
     private suspend fun calculate(id: String) {
         val recording = merged(id) ?: return
         val old = store.workout(id)
         val usual =
             if (old == null) gearFor(recording.info.sport, recording.info.startedAt) else null
+        val noticed = noticedMetres(id)
         val profile = profile()
         val year = yearOf(recording.info.startedAt)
         val row =
@@ -317,7 +339,9 @@ class Library private constructor(context: Context) {
                     durationMs = result.durationMs,
                     movingMs = result.movingMs,
                     // Without a route the distance is the one the step counter knew.
-                    metres = if (result.distance > 0) result.distance else old?.metres ?: 0.0,
+                    metres =
+                        if (result.distance > 0) result.distance + noticed
+                        else old?.metres ?: noticed,
                     climbed = result.climbed,
                     energy = result.energy,
                     load = result.load,
@@ -356,6 +380,64 @@ class Library private constructor(context: Context) {
             )
         )
         if (row.sport != sport.name) calculate(id)
+    }
+
+    // Joining
+
+    /** Workouts of the same kind within half a day that [row] can be joined with. */
+    suspend fun neighbours(row: WorkoutRow): List<WorkoutRow> =
+        store
+            .workouts()
+            .filter {
+                it.id != row.id &&
+                    (it.kind == row.kind || it.kind.onFoot && row.kind.onFoot) &&
+                    gap(it, row) <= 12 * 3_600_000L
+            }
+            .sortedBy { gap(it, row) }
+
+    private fun gap(a: WorkoutRow, b: WorkoutRow) =
+        max(b.startedAt - a.startedAt - a.durationMs, a.startedAt - b.startedAt - b.durationMs)
+
+    /** Makes one workout of two. [id] stays, [other] goes into it. */
+    suspend fun join(id: String, other: String) = said {
+        database.withTransaction { joinNow(id, other) }
+    }
+
+    private suspend fun joinNow(id: String, other: String) {
+        val both = listOfNotNull(store.workout(id), store.workout(other))
+        if (both.size < 2) return
+        for (row in both) if (row.shape.isEmpty())
+            // The user may have typed the distance in, and it belongs to this part.
+            store
+                .recordingsOf(row.id)
+                .singleOrNull()
+                ?.takeIf { it.info().noticed }
+                ?.let { store.setDetectedMetres(it.startedAt / 60_000, row.metres) }
+        unite(id, other)
+        store.workout(id)?.let { store.putWorkout(it.copy(metres = both.sumOf { w -> w.metres })) }
+        calculate(id)
+    }
+
+    /** The recordings of a workout that lie one after the other, each with those beside it. */
+    suspend fun stretchesOf(id: String): List<List<RecordingRow>> =
+        stretches(store.recordingsOf(id)) { it.startedAt..it.startedAt + it.durationMs }
+
+    /** The opposite of [join]: every stretch is a workout of its own again. */
+    suspend fun takeApart(id: String) = said {
+        val row = store.workout(id) ?: return@said
+        val all = stretchesOf(id)
+        if (all.size < 2) return@said
+        database.withTransaction {
+            for (stretch in all.drop(1)) {
+                val first = stretch.first().id
+                val new = if (store.workout(first) == null) first else UUID.randomUUID().toString()
+                stretch.forEach { store.moveRecording(it.id, new) }
+                calculate(new)
+                if (store.workout(new)?.sport == row.sport) store.setGear(new, row.gear)
+            }
+            store.putWorkout(row.copy(metres = noticedMetres(id)))
+            calculate(id)
+        }
     }
 
     // Shoes and bikes
@@ -602,7 +684,15 @@ class Library private constructor(context: Context) {
      */
     suspend fun addNoticed() {
         if (!settings.data.value.addNoticed) return
-        for (row in store.openDetected(nowMinute() - 2 * 24 * 60, nowMinute() - 30)) keep(row)
+        for (row in store.openDetected(nowMinute() - 2 * 24 * 60, nowMinute() - 30)) {
+            val workout = keep(row)?.let { store.workout(it) } ?: continue
+            // Somebody forgot to start again after a stop, or stopped too early.
+            val near =
+                neighbours(workout).firstOrNull {
+                    it.kind == workout.kind && gap(it, workout) <= 10 * 60_000L
+                } ?: continue
+            join(near.id, workout.id)
+        }
     }
 
     /**

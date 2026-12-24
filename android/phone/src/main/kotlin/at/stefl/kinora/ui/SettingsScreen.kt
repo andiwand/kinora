@@ -58,6 +58,7 @@ import at.stefl.kinora.PhoneSteps
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.Sex
+import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
 import at.stefl.kinora.shared.Shore
@@ -143,8 +144,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             Stepper(stringResource(R.string.goal_week), settings.weekGoalKm, 1, 1..500) { v ->
                 library.settings.change { it.copy(weekGoalKm = v) }
             }
-            Stepper(stringResource(R.string.goal_sleep), settings.sleepGoalMinutes, 15, 240..720) {
-                v ->
+            Stepper(
+                stringResource(R.string.goal_sleep),
+                settings.sleepGoalMinutes,
+                15,
+                240..720,
+                hoursText(settings.sleepGoalMinutes.toLong()),
+            ) { v ->
                 library.settings.change { it.copy(sleepGoalMinutes = v) }
             }
         }
@@ -308,14 +314,21 @@ private fun Field(label: String, value: String, modifier: Modifier, change: (Str
     )
 
 @Composable
-private fun Stepper(label: String, value: Int, step: Int, range: IntRange, change: (Int) -> Unit) {
+private fun Stepper(
+    label: String,
+    value: Int,
+    step: Int,
+    range: IntRange,
+    text: String = Format.count(value),
+    change: (Int) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().padding(top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f))
         TextButton({ change((value - step).coerceIn(range)) }) { Text("−", style = Type.sentence) }
-        Text("$value", style = Type.title)
+        Text(text, style = Type.title)
         TextButton({ change((value + step).coerceIn(range)) }) { Text("+", style = Type.sentence) }
     }
 }

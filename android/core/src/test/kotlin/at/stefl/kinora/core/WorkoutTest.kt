@@ -266,4 +266,33 @@ class WorkoutTest {
         assertFalse(sameWorkout(recorded.copy(id = "b"), 1_800_000, recorded, 1_700_000))
         assertFalse(sameWorkout(noticed, 1_800_000, recorded.copy(sport = Sport.RIDE), 1_700_000))
     }
+
+    @Test
+    fun twoRidesWithACoffeeBecomeOne() {
+        val start = 1_800_000_000_000
+        fun ride(id: String, from: Long, source: Source) =
+            Recording(
+                RecordingInfo(id, source, Sport.RIDE, start + from, "UTC"),
+                (0..600).map {
+                    // 5 m/s to the north.
+                    TrackPoint(it * 1000L, (from / 1000 + it) * 5 / 111_195.0, 0.0, 10.0, 5.0)
+                },
+                mapOf(Stream.STEPS to listOf(Sample(600_000, 10.0, source))),
+                listOf(Mark(600_000, MarkType.END)),
+            )
+        val merged = merge(listOf(ride("b", 1_800_000, Source.WATCH), ride("a", 0, Source.PHONE)))
+        assertEquals(
+            listOf(
+                MarkType.PAUSE to 600_000L,
+                MarkType.RESUME to 1_800_000L,
+                MarkType.END to 2_400_000L,
+            ),
+            merged.marks.map { it.type to it.timeMs },
+        )
+        assertEquals(20.0, merged.streams.getValue(Stream.STEPS).last().value, 0.0)
+        val result = analyse(merged, Profile(), 2026)
+        // The way during the break doesn't count, and neither does its time.
+        assertEquals(6000.0, result.distance, 60.0)
+        assertEquals(1_200_000.0, result.movingMs.toDouble(), 30_000.0)
+    }
 }
