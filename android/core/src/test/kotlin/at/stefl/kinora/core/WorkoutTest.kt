@@ -434,6 +434,61 @@ class WorkoutTest {
     }
 
     @Test
+    fun stepsSurviveMerging() {
+        val plan = "Test | 2 min warm-up, 3 min @ 5:20-5:40"
+        fun rec(id: String, source: Source, start: Long, marks: List<Mark>, planned: String?) =
+            Recording(
+                RecordingInfo(id, source, Sport.RUN, start, "Z"),
+                line(400, 3.0),
+                emptyMap(),
+                marks,
+                planned,
+            )
+        val laps = listOf(Mark(120_000, MarkType.LAP), Mark(300_000, MarkType.LAP))
+        // The phone follows, the watch only records, and began a minute earlier.
+        val both =
+            merge(
+                listOf(
+                    rec("w", Source.WATCH, 0, emptyList(), null),
+                    rec("p", Source.PHONE, 60_000, laps, plan),
+                )
+            )
+        val first = analyse(both, profile, 2026).laps
+        assertEquals(StepKind.WARM_UP, first[0].planned!!.step.kind)
+        assertEquals(120_000L, first[0].timeMs)
+        assertEquals(StepKind.WORK, first[1].planned!!.step.kind)
+        // Something unplanned before it keeps its own lap.
+        val after =
+            merge(
+                listOf(
+                    rec("a", Source.PHONE, 0, emptyList(), null),
+                    rec("b", Source.PHONE, 500_000, laps, plan),
+                )
+            )
+        val second = analyse(after, profile, 2026).laps
+        assertNull(second[0].planned)
+        assertEquals(StepKind.WARM_UP, second[1].planned!!.step.kind)
+        assertEquals(120_000L, second[1].timeMs)
+    }
+
+    @Test
+    fun stepsInAPauseAreNoCadence() {
+        val steps = (0..900).map { Sample(it * 1000L, it * 2.5, Source.PHONE) }
+        val recording =
+            Recording(
+                RecordingInfo("r", Source.PHONE, Sport.RUN, 0, "Z"),
+                line(600, 3.0),
+                mapOf(Stream.STEPS to steps),
+                listOf(
+                    Mark(600_000, MarkType.PAUSE),
+                    Mark(900_000, MarkType.RESUME),
+                    Mark(900_000, MarkType.END),
+                ),
+            )
+        assertEquals(150.0, analyse(recording, profile, 2026).cadence!!, 3.0)
+    }
+
+    @Test
     fun usualNeedsThreeValues() {
         assertNull(personal(listOf(1.0, 2.0)))
         val usual = personal((0..10).map { it.toDouble() })!!

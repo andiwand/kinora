@@ -133,7 +133,12 @@ class Coach(private val maxHeartRate: Int?) {
         // Pace is the last half minute, and the heart needs even longer to follow.
         val settle = if (target is Target.Speed) 25_000 else 90_000
         if (nowMs - stepSince < settle) return cues
-        val side = sideOf(target, speed, heartRate, maxHeartRate) ?: return cues
+        val side = sideOf(target, speed, heartRate, maxHeartRate)
+        if (side == null) {
+            // Without a value nobody knows, so ten seconds begin again.
+            outsideSince = nowMs
+            return cues
+        }
         if (side != outside) {
             outside = side
             outsideSince = nowMs

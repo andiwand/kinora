@@ -112,13 +112,58 @@ class PlanTest {
 
     @Test
     fun aPlanWithErrorsSaysWhere() {
-        val read = readPlan(plan.replace("zone 2\n\n", "zone 9\n\n") + "\nSomeday: 5 km")
+        val read = readPlan(plan.replace("zone 2\n\n", "zone 9\nSomeday: 5 km\n\n"))
         assertNull(read.plan)
         assertEquals(
-            listOf(9 to PlanError.What.TARGET, 14 to PlanError.What.DAY),
+            listOf(9 to PlanError.What.TARGET, 10 to PlanError.What.DAY),
             read.errors.map { it.line to it.what },
         )
         assertEquals(PlanError.What.EMPTY, readPlan("Hello").errors.single().what)
+    }
+
+    private fun wrong(steps: String): PlanError.What? =
+        readPlan("# x\n## Week 1\nMon: A | $steps").errors.firstOrNull()?.what
+
+    @Test
+    fun strangeTextIsAnErrorAndNoCrash() {
+        assertEquals(PlanError.What.REPEAT, wrong("99999999999 x 200 m"))
+        assertEquals(PlanError.What.AMOUNT, wrong("99999999999:30 min"))
+        assertEquals(PlanError.What.AMOUNT, wrong("٥ km"))
+        assertEquals(PlanError.What.REPEAT, wrong("(".repeat(30_000)))
+        assertNotNull(wrong("(".repeat(20_000) + "5 km" + ")".repeat(20_000)))
+        // More than one step can hold.
+        assertEquals(PlanError.What.STEP, wrong("6 x 400 m with 90 s rest"))
+        assertEquals(PlanError.What.STEP, wrong("6 km with 4 x 100 m strides"))
+    }
+
+    @Test
+    fun amountsAreWhatWasMeant() {
+        fun first(text: String) = readSteps(text).first().steps.first()
+        assertEquals(10_000.0, first("10,000 m").metres!!, 0.0)
+        assertEquals(1500.0, first("1,5 km").metres!!, 0.0)
+        assertEquals("16.1 km", writeSteps(readSteps("16.1 km")))
+        assertEquals(readSteps("800 m, 2 min jog"), readSteps("(800 m, 2 min jog)"))
+        val framed = "2 km warm-up, 5 x (800 m, 2 min jog)"
+        assertEquals(readSteps(framed), readSteps("($framed)"))
+    }
+
+    @Test
+    fun whatIsWrittenCanBeReadAgain() {
+        val long = "8 km easy (keep the heart rate low, and breathe through the nose all the way)"
+        for (steps in
+            listOf(long, "5 km easy; 1 km float (a|b)", "3 x (1 km (hard), 2 min walk)")) {
+            val read = readPlan("# x\n## Week 1\nMon: A | $steps").plan ?: continue
+            assertEquals(read, readPlan(writePlan(read)).plan)
+        }
+        assertNotNull(readPlan("# x\n## Week 1\nMon: A | $long").plan)
+    }
+
+    @Test
+    fun aGoodbyeIsNoError() {
+        assertNotNull(readPlan(plan + "\nGood luck with your training!").plan)
+        assertNotNull(readPlan("# x\n```\n## Week 1\nMon: A | 5 km\n```\nTip 1: sleep").plan)
+        val between = "# x\n## Week 1\nMon: A | 5 km\nWell done\nTue: B | 5 km"
+        assertEquals(4, readPlan(between).errors.single().line)
     }
 
     @Test
@@ -187,7 +232,7 @@ class PlanTest {
         assertTrue(plan.weeks.all { it.days.size == 4 })
         val load = plan.weeks.map(::km)
         assertEquals(22.0, load.first(), 4.0)
-        for (i in 1..8) assertTrue("week ${i + 1}: $load", load[i] < load.take(i).max() * 1.16)
+        for (i in 1..8) assertTrue("week ${i + 1}: $load", load[i] < load.take(i).max() * 1.12)
         assertTrue(load[3] < load[2] * 0.85)
         val goal = plan.weeks.last().days.last().workout.steps.single().step
         assertEquals(10_000.0, goal.metres!!, 0.0)
@@ -205,6 +250,21 @@ class PlanTest {
         // The run on Monday isn't the long one of Sunday.
         val early = listOf(DayOfWeek.TUESDAY to run, DayOfWeek.MONDAY to run)
         assertEquals(setOf(0), doneOf(listOf(plan[0], plan[2]), early))
+    }
+
+    @Test
+    fun whoRunsLittleGrowsSlowlyToo() {
+        for (focus in Focus.entries) for (now in listOf(10.0, 15.0, 30.0, 60.0)) for (days in
+            3..6) {
+            val some = DayOfWeek.entries.take(days - 1).toSet() + DayOfWeek.SUNDAY
+            val plan = makePlan("x", PlanWish(10_000.0, 12, some, now, 45.0, focus))
+            val load = plan.weeks.map(::km)
+            // The shortest runs of all days together may be more than somebody runs now.
+            for (i in 1..10) {
+                val before = maxOf(load.take(i).max(), days * 3.5)
+                assertTrue("$focus $now $days $load", load[i] <= before * 1.15)
+            }
+        }
     }
 
     @Test
@@ -230,7 +290,7 @@ class PlanTest {
             for (week in plan.weeks.dropLast(1)) {
                 val long = week.days.single { it.workout.title == "Long run" }.day.value
                 val hard = week.days.filter { it.workout.title in setOf("Intervals", "Tempo") }
-                assertEquals(if (days.size < 3) 0 else 1, hard.size)
+                assertTrue(hard.size <= if (days.size < 3) 0 else 1)
                 for (h in hard) assertTrue(Math.floorMod(long - h.day.value, 7) in 2..5)
                 assertTrue(week.days.maxOf { it.workout.metres(3.0) } <= 30_000)
             }

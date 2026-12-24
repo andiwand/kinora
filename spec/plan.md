@@ -15,6 +15,8 @@ Core (strength)
 
 - **A step** is an amount, a word or two if you like, and a target behind an `@`.
 - **Amount:** `800 m`, `5 km`, `90 s`, `1:30 min`, `10 min`, `1 h 30 min`, or `open` for a step that lasts until the lap button.
+- An amount of metres may be written `10,000 m`. Otherwise a comma between two digits is a decimal comma.
+- One step holds one amount. `6 x 400 m with 90 s rest` is an error and not a guess: write `6 x (400 m, 90 s rest)`.
 - **Words:** `warm-up`, `cool-down`, and `rest`, `jog` or `walk` for a rest. Anything else is shown as it is, for example `uphill`.
 - **Target:** a pace per kilometre (`4:40-4:50`, or `4:45` for five seconds to both sides), a heart rate (`140-150 bpm`), a heart
   rate zone from 1 to 5 (`zone 2`, `zone 2-3`; see "Scores" in [data.md](data.md)) or a speed (`25-28 km/h`).
@@ -40,7 +42,8 @@ Tue: Tempo | 10 min warm-up, 20 min @ 5:00-5:10, 10 min cool-down
 - Every week begins with `## Week`. Weeks follow one another without gaps, and begin on Monday.
 - Every line in a week is a day (`Mon` or `Monday`), a colon and a workout. Rest days may be left out, or be `Mon: Rest`. A day can
   have several lines.
-- Lines around the plan, code fences, list marks and bold letters don't matter, because chat programs add them.
+- What stands before the title and behind a closing code fence doesn't matter, and neither does a last sentence without numbers, list marks or bold letters,
+  because chat programs add them.
 - A line that can't be read is an error with its number. A plan with errors isn't taken in at all, so nobody follows half of one.
 
 ## For a language model
@@ -77,7 +80,8 @@ Give it this, with your own words in the first line:
 
 They need a distance, a number of weeks, the days of the week and what one runs now.
 
-- The kilometres of a week grow by a tenth at most. Every fourth week is a lighter one with 70 %, and the last one before the goal has half.
+- The kilometres of a week grow by a tenth at most, unless the shortest runs of 3 km already add up to more. Who runs little gets
+  shorter hard runs, or none: they are at most four tenths of a week. Every fourth week is a lighter one with 70 %, and the last one before the goal has half.
 - One long run, one hard run a week from three runs on (intervals and tempo in turn), and the others easy. For endurance, every
   second hard run is an easy one, and the goal has no pace. The long run is a third of the week, up to
   half of it with two runs, and grows to a little more than the goal, 30 km at most.

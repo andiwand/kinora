@@ -24,6 +24,7 @@ data class PlanWish(
 )
 
 private const val GROWTH = 1.08
+private const val MOST_GROWTH = 1.1
 private const val HARDEST_LONG_KM = 30.0
 
 /** Metres per second that need [part] of the oxygen uptake (the cost of Daniels and Gilbert). */
@@ -64,23 +65,32 @@ fun makePlan(title: String, wish: PlanWish): Plan {
         if (days.size == 1) 1.0 else if (days.size == 2) 0.5 else if (days.size == 3) 0.4 else 0.33
 
     var load = start
+    // What the largest week so far really adds up to.
+    var reached = start
     val weeks =
         (1..wish.weeks).map { week ->
             val last = week == wish.weeks
             val light = !last && week % 4 == 0
             if (week > 1 && !light && !last) load = minOf(load * GROWTH, most)
             val km = load * if (last) 0.5 else if (light) 0.7 else 1.0
-            val longKm = round((km * share).coerceIn(3.0, maxOf(3.0, longest)), 1.0)
+            var longKm = round((km * share).coerceIn(3.0, maxOf(3.0, longest)), 1.0)
             val session =
                 if (hard == null) null
                 // Who wants to run longer needs only half of the hard runs.
                 else if (!last && wish.focus == Focus.ENDURANCE && week % 2 == 1) null
                 else if (last) Triple("Short and quick", quick(wish.vo2max), 5.0)
-                else if (week % 2 == 1) intervals(wish, week) else tempo(wish, week)
+                else if (week % 2 == 1) intervals(wish, week, km * 0.4)
+                else tempo(wish, week, km * 0.4)
             val rest = (km - (if (last) 0.0 else longKm) - (session?.third ?: 0.0))
             val easyRuns = easy.size + if (hard != null && session == null) 1 else 0
-            val easyKm =
+            var easyKm =
                 if (easyRuns == 0) 0.0 else round((rest / easyRuns).coerceIn(3.0, 14.0), 0.5)
+            fun sum() = longKm + easyKm * easyRuns + (session?.third ?: 0.0)
+            // Rounding and the shortest runs must not make a week grow faster than it should.
+            while (!last && sum() > reached * MOST_GROWTH && (longKm > 3 || easyKm > 3)) {
+                if (longKm > 3 && longKm > easyKm) longKm -= 1.0 else easyKm -= 0.5
+            }
+            if (!last) reached = maxOf(reached, sum())
             val plan = mutableListOf<PlannedDay>()
             for (day in easy) plan +=
                 PlannedDay(
@@ -152,11 +162,18 @@ private fun framed(main: Block): List<Block> {
 }
 
 /** A title, the steps, and about how many kilometres they are. */
-private fun intervals(wish: PlanWish, week: Int): Triple<String, List<Block>, Double> {
+private fun intervals(
+    wish: PlanWish,
+    week: Int,
+    mostKm: Double,
+): Triple<String, List<Block>, Double>? {
     val metres = if (wish.goal <= 5000) 400.0 else if (wish.goal <= 10_000) 800.0 else 1000.0
     val most = if (metres == 400.0) 10 else 6
     // From half of them in the first week to all in the last hard one.
-    val times = (most * (0.5 + 0.5 * week / wish.weeks)).roundToInt()
+    val wanted = (most * (0.5 + 0.5 * week / wish.weeks)).roundToInt()
+    // Somebody who runs little gets fewer, or an easy run instead.
+    val times = minOf(wanted, ((mostKm - 3) / (metres / 1000 + 0.25)).toInt())
+    if (times < 3) return null
     val target = wish.vo2max?.let { around(speedAt(it, 0.97)) } ?: Target.Zone(5, 5)
     val steps =
         listOf(
@@ -170,8 +187,14 @@ private fun intervals(wish: PlanWish, week: Int): Triple<String, List<Block>, Do
     return Triple("Intervals", framed(Block(times, steps)), times * (metres / 1000 + 0.25) + 3)
 }
 
-private fun tempo(wish: PlanWish, week: Int): Triple<String, List<Block>, Double> {
-    val minutes = ((15 + 15.0 * week / wish.weeks) / 5).roundToInt() * 5
+private fun tempo(
+    wish: PlanWish,
+    week: Int,
+    mostKm: Double,
+): Triple<String, List<Block>, Double>? {
+    val wanted = ((15 + 15.0 * week / wish.weeks) / 5).roundToInt() * 5
+    val minutes = minOf(wanted, (mostKm - 3).toInt() * 5)
+    if (minutes < 10) return null
     val target = wish.vo2max?.let { around(speedAt(it, 0.86)) } ?: Target.Zone(4, 4)
     return Triple(
         "Tempo",

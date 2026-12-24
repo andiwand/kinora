@@ -88,7 +88,7 @@ class PlanException(val what: PlanError.What, val part: String) : Exception("$wh
 
 data class ReadPlan(val plan: Plan?, val errors: List<PlanError>)
 
-private const val NUMBER = """\d+(?:[.,]\d+)?"""
+private const val NUMBER = """[0-9]+(?:[.,][0-9]+)?"""
 private val DISTANCE =
     Regex(
         """^($NUMBER)\s*(kilometers?|kilometres?|km|meters?|metres?|m)\b""",
@@ -96,10 +96,10 @@ private val DISTANCE =
     )
 private val DURATION =
     Regex(
-        """^(\d+:\d{2}|$NUMBER)\s*(hours?|hrs?|h|minutes?|mins?|min|seconds?|secs?|sec|s)\b\.?""",
+        """^([0-9]+:[0-9]{2}|$NUMBER)\s*(hours?|hrs?|h|minutes?|mins?|min|seconds?|secs?|sec|s)\b\.?""",
         RegexOption.IGNORE_CASE,
     )
-private val REPEAT = Regex("""^(\d+)\s*[x×*]\s*(.+)$""", RegexOption.IGNORE_CASE)
+private val REPEAT = Regex("""^([0-9]+)\s*[x×*]\s*(.+)$""", RegexOption.IGNORE_CASE)
 private val WARM_UP = Regex("""\bwarm(ing)?[- ]?up\b""", RegexOption.IGNORE_CASE)
 private val COOL_DOWN = Regex("""\b(cool(ing)?|warm)[- ]?down\b""", RegexOption.IGNORE_CASE)
 private val REST =
@@ -107,7 +107,16 @@ private val REST =
 private val PLAIN = Regex("""\b(run|ride|work)\b""", RegexOption.IGNORE_CASE)
 private val OPEN = Regex("""^(open|until lap)\b""", RegexOption.IGNORE_CASE)
 
-private fun number(text: String) = text.replace(',', '.').toDouble()
+/** An amount in the middle of a text, where nothing should be left over. */
+private val AMOUNT =
+    Regex(
+        """[0-9]\s*(km|kilomet[a-z]+|m|met(er|re)s?|h|hours?|min|minutes?|s|sec|seconds?)\b|[0-9]\s*[x×*]""",
+        RegexOption.IGNORE_CASE,
+    )
+private val THOUSANDS = Regex("""^[0-9]{1,3},[0-9]{3}$""")
+
+private fun number(text: String): Double =
+    text.replace(',', '.').toDoubleOrNull() ?: fail(PlanError.What.AMOUNT, text)
 
 private fun fail(what: PlanError.What, part: String): Nothing = throw PlanException(what, part)
 
@@ -145,7 +154,7 @@ fun readTarget(text: String): Target {
         val high = it.groupValues[2].toIntOrNull() ?: low
         return Target.Zone(minOf(low, high), maxOf(low, high))
     }
-    Regex("""^(\d{2,3})(?:\s*-\s*(\d{2,3}))?\s*bpm$""").find(clean)?.let {
+    Regex("""^([0-9]{2,3})(?:\s*-\s*([0-9]{2,3}))?\s*bpm$""").find(clean)?.let {
         val low = it.groupValues[1].toInt()
         val high = it.groupValues[2].toIntOrNull()
         val range = if (high == null) low - 5 to low + 5 else minOf(low, high) to maxOf(low, high)
@@ -160,7 +169,9 @@ fun readTarget(text: String): Target {
         if (range.first < 1 || range.second > 100) wrong()
         return Target.Speed(range.first / 3.6, range.second / 3.6, asPace = false)
     }
-    Regex("""^(\d{1,2}:\d{2})(?:\s*-\s*(\d{1,2}:\d{2}))?\s*(?:min)?\s*(?:/|per)?\s*(?:km)?$""")
+    Regex(
+            """^([0-9]{1,2}:[0-9]{2})(?:\s*-\s*([0-9]{1,2}:[0-9]{2}))?\s*(?:min)?\s*(?:/|per)?\s*(?:km)?$"""
+        )
         .find(clean)
         ?.let {
             val one = seconds(it.groupValues[1]) ?: wrong()
@@ -183,7 +194,13 @@ private fun readStep(text: String): Step {
     val distance = DISTANCE.find(rest)
     if (distance != null) {
         val unit = distance.groupValues[2].lowercase(Locale.ROOT)
-        metres = number(distance.groupValues[1]) * if (unit.startsWith("k")) 1000 else 1
+        val value = distance.groupValues[1]
+        val far =
+            if (unit.startsWith("k")) number(value) * 1000
+            // 10,000 m are ten kilometres and not ten metres.
+            else if (THOUSANDS.matches(value)) number(value.replace(",", "")) else number(value)
+        // Or 16.1 km would be a hair more than that.
+        metres = (far * 10).roundToLong() / 10.0
         rest = rest.substring(distance.range.last + 1)
     } else
         while (true) {
@@ -207,6 +224,8 @@ private fun readStep(text: String): Step {
     if (open != null) rest = rest.trim().substring(open.range.last + 1)
     if (metres != null && metres !in 10.0..500_000.0 || time > 24 * 3_600_000L)
         fail(PlanError.What.AMOUNT, text.trim())
+    // "6 x 400 m with 90 s rest" says more than one step can hold.
+    if (AMOUNT.containsMatchIn(rest)) fail(PlanError.What.STEP, text.trim())
     val kind =
         when {
             WARM_UP.containsMatchIn(rest) -> StepKind.WARM_UP
@@ -217,7 +236,9 @@ private fun readStep(text: String): Step {
     val note =
         listOf(WARM_UP, COOL_DOWN, PLAIN)
             .fold(rest) { left, known -> left.replace(known, "") }
-            .replace(Regex("""\s+"""), " ")
+            // These mean something in the text of a plan, and it has to be readable again.
+            .replace(Regex("""[(),;@|\s]+"""), " ")
+            .take(60)
             .trim(' ', '-', '.')
     return Step(
         kind,
@@ -226,7 +247,7 @@ private fun readStep(text: String): Step {
         target,
         // "Rest" says no more than the kind, "easy jog" does.
         if (kind == StepKind.REST && note.lowercase(Locale.ROOT) in setOf("rest", "recovery")) ""
-        else note.take(60),
+        else note,
     )
 }
 
@@ -238,15 +259,22 @@ fun readSteps(text: String): List<Block> {
         if (single.isNotEmpty()) blocks += Block(1, single.toList())
         single.clear()
     }
-    for (part in parts(text)) {
+    // Brackets around everything, or around some steps that aren't repeated, change nothing.
+    val all =
+        parts(text).flatMap {
+            if (it.startsWith("(") && it.endsWith(")")) parts(it.substring(1, it.length - 1))
+            else listOf(it)
+        }
+    for (part in all) {
         val repeat = REPEAT.find(part)
         if (repeat == null) {
-            single += readStep(part.removeSurrounding("(", ")"))
+            single += readStep(part)
             continue
         }
         finish()
-        val times = repeat.groupValues[1].toInt()
-        if (times !in 1..100) fail(PlanError.What.REPEAT, part)
+        val times =
+            repeat.groupValues[1].toIntOrNull()?.takeIf { it in 1..100 }
+                ?: fail(PlanError.What.REPEAT, part)
         val inner = repeat.groupValues[2].trim()
         // Repeats inside repeats would be hard to follow while running, too.
         if (inner.drop(1).contains('(')) fail(PlanError.What.REPEAT, part)
@@ -302,10 +330,14 @@ fun readPlan(text: String): ReadPlan {
     val notes = mutableListOf<String>()
     val weeks = mutableListOf<Pair<String, MutableList<PlannedDay>>>()
     val errors = mutableListOf<PlanError>()
+    // A sentence between the days is an error, one behind them is only a goodbye.
+    val sentences = mutableListOf<PlanError>()
+    var over = false
     text.lines().forEachIndexed { i, raw ->
         // What chat programs put around a text, and the marks of lists and bold letters.
         val line = raw.replace("**", "").trim().removePrefix("- ").removePrefix("* ").trim()
-        if (line.isEmpty() || line.startsWith("```") || line.all { it == '-' })
+        if (line.startsWith("```") && weeks.isNotEmpty()) over = true
+        if (over || line.isEmpty() || line.startsWith("```") || line.all { it == '-' })
             return@forEachIndexed
         fun wrong(what: PlanError.What, part: String = line) {
             errors += PlanError(i + 1, part, what)
@@ -332,7 +364,14 @@ fun readPlan(text: String): ReadPlan {
                                 name.length >= 3 && it.name.lowercase(Locale.ROOT).startsWith(name)
                             }
                         }
-                if (day == null) return@forEachIndexed wrong(PlanError.What.DAY)
+                if (day == null) {
+                    if (colon < 0 && line.none { it.isDigit() || it == '|' })
+                        sentences += PlanError(i + 1, line, PlanError.What.DAY)
+                    else wrong(PlanError.What.DAY)
+                    return@forEachIndexed
+                }
+                errors += sentences
+                sentences.clear()
                 val rest = line.substring(colon + 1).trim()
                 if (Regex("""^(rest|off|free)( day)?\.?$""", RegexOption.IGNORE_CASE).matches(rest))
                     return@forEachIndexed
@@ -346,7 +385,7 @@ fun readPlan(text: String): ReadPlan {
     }
     if (errors.isEmpty() && weeks.all { it.second.isEmpty() })
         errors += PlanError(1, "", PlanError.What.EMPTY)
-    if (errors.isNotEmpty()) return ReadPlan(null, errors)
+    if (errors.isNotEmpty()) return ReadPlan(null, errors.sortedBy { it.line })
     return ReadPlan(
         Plan(
             title ?: "",

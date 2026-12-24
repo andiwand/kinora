@@ -79,6 +79,11 @@ data class RecordingInfo(
     }
 }
 
+/** The laps of one recording, from its start to its end, and the workout they followed. */
+data class LapPart(val from: Long, val to: Long, val laps: List<Long>, val planned: String?) {
+    fun moved(byMs: Long) = LapPart(from + byMs, to + byMs, laps.map { it + byMs }, planned)
+}
+
 /** What one device captured in one workout. Never changed after the end. */
 data class Recording(
     val info: RecordingInfo,
@@ -89,7 +94,21 @@ data class Recording(
      * The planned workout that was followed, as [readWorkout] reads it. Each step began with a lap.
      */
     val planned: String? = null,
+    /** Set when several recordings were put together: laps count in each of them alone. */
+    val merged: List<LapPart>? = null,
 ) {
+    val lapParts: List<LapPart>
+        get() =
+            merged
+                ?: listOf(
+                    LapPart(
+                        0,
+                        durationMs,
+                        marks.filter { it.type == MarkType.LAP }.map { it.timeMs },
+                        planned,
+                    )
+                )
+
     /** The end, or the last sign of life when the recording was cut off. */
     val durationMs: Long
         get() =
