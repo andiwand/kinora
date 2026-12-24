@@ -105,7 +105,8 @@ import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.Sky
-import at.stefl.kinora.shared.StrapEvent
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.StrapNow
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.drawLive
@@ -391,8 +392,8 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (settings.strapAddress != null) {
-                        val beating = (strap as? StrapEvent.Beat)?.beat?.heartRate
-                        val here = beating != null || strap is StrapEvent.Connected
+                        val beating = strap.rate
+                        val here = strap.connected
                         Icon(
                             if (here) Icons.Heart else Icons.Body,
                             stringResource(R.string.strap),
@@ -494,20 +495,17 @@ fun SettingsScreen(library: Library, open: (String) -> Unit, onDone: () -> Unit)
  * A workout connects by itself.
  */
 @Composable
-private fun strapState(address: String?, shown: Boolean): StrapEvent? {
+private fun strapState(address: String?, shown: Boolean): StrapNow {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val event by
-        produceState<StrapEvent?>(null, address, shown) {
-            if (address == null || !shown || !context.mayUseBluetooth()) return@produceState
+    LaunchedEffect(address, shown) {
+        if (address != null && shown)
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                Straps(context).beats(address).collect {
-                    // The battery comes once, the beats all the time.
-                    if (it !is StrapEvent.Beat || it.beat.contact) value = it
-                }
+                StrapLink.events(context).collect {}
             }
-        }
-    return event
+    }
+    val now by StrapLink.now.collectAsState()
+    return now
 }
 
 /** What this watch has recorded. Works without a phone. */
@@ -621,22 +619,32 @@ fun StrapScreen(library: Library, onDone: () -> Unit) {
                 item { Small(settings.strapName.orEmpty(), Modifier.padding(horizontal = 14.dp)) }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val beating = (now as? StrapEvent.Beat)?.beat?.heartRate
+                        val beating = now.rate
                         if (beating != null) {
                             Icon(Icons.Heart, null, Modifier.size(20.dp), palette.heart)
                             Big("$beating", 38, Modifier.padding(start = 6.dp))
                         } else
                             Text(
-                                if (now is StrapEvent.Connected)
-                                    stringResource(R.string.strap_connected)
+                                if (now.connected) stringResource(R.string.strap_connected)
                                 else stringResource(R.string.strap_searching),
                                 color = palette.text,
                                 style = type(20.sp),
                             )
                     }
                 }
-                if (now == null || now == StrapEvent.Lost)
-                    item { Small(stringResource(R.string.strap_hint)) }
+                if (!now.connected) item { Small(stringResource(R.string.strap_hint)) }
+                item {
+                    Wide(
+                        stringResource(R.string.strap_always),
+                        below =
+                            stringResource(
+                                if (settings.strapAlways) R.string.strap_always_on
+                                else R.string.strap_always_off
+                            ),
+                    ) {
+                        library.settings.change { it.copy(strapAlways = !it.strapAlways) }
+                    }
+                }
                 item {
                     Wide(stringResource(R.string.strap_other)) {
                         found.clear()

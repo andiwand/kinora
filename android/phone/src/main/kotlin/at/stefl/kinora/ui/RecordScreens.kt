@@ -50,7 +50,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -91,8 +90,8 @@ import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
@@ -148,17 +147,14 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val bluetooth = rememberPermission(PERMISSIONS_BLUETOOTH) { if (it) open(Route.Strap) }
     val accuracy = gpsAccuracy(mayLocate.granted)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val strap by
-        produceState<StrapEvent?>(null, settings.strapAddress, bluetooth.granted) {
-            val address = settings.strapAddress
-            if (address != null && bluetooth.granted)
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    Straps(context).beats(address).collect {
-                        // Keep "connected, 82 %" while the beats come in.
-                        if (it !is StrapEvent.Beat || value !is StrapEvent.Connected) value = it
-                    }
-                }
-        }
+    LaunchedEffect(settings.strapAddress, bluetooth.granted) {
+        if (settings.strapAddress != null && bluetooth.granted)
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { Sync(context).borrowStrap(8_000) }
+                StrapLink.events(context).collect {}
+            }
+    }
+    val strap by StrapLink.now.collectAsState()
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
     fun start() {
@@ -222,17 +218,15 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                         Line()
                         Ready(
                             settings.strapName ?: stringResource(R.string.strap),
-                            when (val now = strap) {
-                                is StrapEvent.Connected ->
-                                    now.battery?.let { stringResource(R.string.strap_battery, it) }
-                                        ?: stringResource(R.string.strap_ready)
-                                is StrapEvent.Beat -> stringResource(R.string.strap_ready)
-                                else ->
-                                    if (settings.strapAddress == null)
-                                        stringResource(R.string.strap_none)
-                                    else stringResource(R.string.strap_searching)
+                            when {
+                                strap.connected ->
+                                    strap.battery?.let {
+                                        stringResource(R.string.strap_battery, it)
+                                    } ?: stringResource(R.string.strap_ready)
+                                settings.strapAddress == null -> stringResource(R.string.strap_none)
+                                else -> stringResource(R.string.strap_searching)
                             },
-                            strap is StrapEvent.Connected || strap is StrapEvent.Beat,
+                            strap.connected,
                         ) {
                             if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
                         }

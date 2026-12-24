@@ -46,6 +46,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(libs.play.wearable)
     implementation(libs.health.services)
     implementation(libs.lifecycle.service)
     implementation(libs.complications)

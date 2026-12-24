@@ -177,6 +177,8 @@ class PassiveService : PassiveListenerService() {
         memory.edit { putLong(SHARED_AT, now) }
         Library.of(context).review()
         Sync(context).sendDays()
+        // Switching Bluetooth off and on ends the search.
+        if (!StrapService.running) StrapFinder.update(context)
     }
 
     /** Offers to record a walk or run that is under way. */

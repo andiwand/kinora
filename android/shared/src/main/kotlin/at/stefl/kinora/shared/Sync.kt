@@ -9,6 +9,7 @@ import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -20,6 +21,7 @@ import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -27,8 +29,12 @@ import kotlinx.coroutines.withContext
 private const val RECORDING = "/recording/"
 private const val DONE = "/done/"
 private const val DAY = "/day/"
+private const val STRAP_DAY = "/strapday/"
 private const val ASLEEP = "/asleep"
 private const val SETTINGS = "/settings"
+private const val BORROW = "/strap/borrow"
+/** Asked for again before it ends, so that a device that goes silent doesn't keep the strap. */
+private const val BORROW_MS = 3 * 60_000L
 
 suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation ->
     addOnSuccessListener { continuation.resume(it) }
@@ -83,7 +89,17 @@ class Sync(private val context: Context) {
             for (back in 0..days) {
                 val from = today.minusDays(back).firstMinute()
                 val to = today.minusDays(back - 1).firstMinute()
-                val rows = library.store.minutes(from, to).filter { it.source == "w" }
+                val all = library.store.minutes(from, to)
+                val strap = all.filter { it.source == "s" && it.heartRate != null }
+                if (strap.isNotEmpty())
+                    put(STRAP_DAY + today.minusDays(back).toEpochDay(), urgent = false) {
+                        dataMap.putLongArray("minute", strap.map { it.minute }.toLongArray())
+                        dataMap.putFloatArray(
+                            "heart",
+                            strap.map { it.heartRate!!.toFloat() }.toFloatArray(),
+                        )
+                    }
+                val rows = all.filter { it.source == "w" }
                 if (rows.isEmpty()) continue
                 put(DAY + today.minusDays(back).toEpochDay(), urgent = false) {
                     dataMap.putLongArray("minute", rows.map { it.minute }.toLongArray())
@@ -117,6 +133,25 @@ class Sync(private val context: Context) {
     private suspend fun done(id: String) =
         put(DONE + id, urgent = false) { dataMap.putBoolean("done", true) }
 
+    /**
+     * Runs while the phone wants the strap. The watch holds it all day, and most straps talk to one
+     * device at a time only, so the watch is asked to let go when none comes.
+     */
+    suspend fun borrowStrap(patienceMs: Long) {
+        if (library.settings.data.value.strapAddress == null) return
+        delay(patienceMs)
+        if (StrapLink.now.value.connected) return
+        while (true) {
+            quietly("strap") {
+                val messages = Wearable.getMessageClient(context)
+                for (node in Wearable.getNodeClient(context).connectedNodes.wait()) messages
+                    .sendMessage(node.id, BORROW, ByteArray(0))
+                    .wait()
+            }
+            delay(BORROW_MS * 2 / 3)
+        }
+    }
+
     // Both
 
     /**
@@ -143,7 +178,7 @@ class Sync(private val context: Context) {
             try {
                 receive(item)
                 val path = item.uri.path.orEmpty()
-                days = days || path == ASLEEP || path.startsWith(DAY)
+                days = days || path == ASLEEP || path.startsWith(DAY) || path.startsWith(STRAP_DAY)
             } catch (e: ApiException) {
                 Log.w("Kinora", "${item.uri.path}: ${e.statusCode}")
             } catch (e: IOException) {
@@ -198,6 +233,17 @@ class Sync(private val context: Context) {
                 val day = path.removePrefix(DAY).toLongOrNull() ?: return
                 if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
             }
+            path.startsWith(STRAP_DAY) -> {
+                val minutes = map.getLongArray("minute") ?: return
+                val heart = map.getFloatArray("heart") ?: return
+                library.store.putMinutes(
+                    minutes.indices.map { i ->
+                        MinuteRow(minutes[i], "s", 0, 0.0, 0.0, 0.0, heart[i].toInt())
+                    }
+                )
+                val day = path.removePrefix(STRAP_DAY).toLongOrNull() ?: return
+                if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
+            }
             path == ASLEEP -> {
                 val start = map.getLongArray("start") ?: return
                 val stop = map.getLongArray("stop") ?: return
@@ -212,7 +258,14 @@ class Sync(private val context: Context) {
 }
 
 /** Woken by the system when the other device has something new. */
-class SyncService : WearableListenerService() {
+open class SyncService : WearableListenerService() {
+    /** The other device wants the strap for so long. */
+    protected open fun lend(lengthMs: Long) = Unit
+
+    override fun onMessageReceived(message: MessageEvent) {
+        if (message.path == BORROW) lend(BORROW_MS)
+    }
+
     // Runs on a thread of its own, and the system waits for it to return.
     override fun onDataChanged(events: DataEventBuffer) {
         val items =

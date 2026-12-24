@@ -31,7 +31,8 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.label
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -153,9 +154,10 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
                 sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
         val settings = Library.of(this).settings.data.value
-        settings.strapAddress?.let { address ->
+        if (settings.strapAddress != null) {
+            lifecycleScope.launch { Sync(context).borrowStrap(20_000) }
             lifecycleScope.launch {
-                Straps(context).beats(address).collect {
+                StrapLink.forWorkout(context).collect {
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }

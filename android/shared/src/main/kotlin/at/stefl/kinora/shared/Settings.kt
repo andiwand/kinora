@@ -22,6 +22,8 @@ data class SettingsData(
     val addNoticed: Boolean = true,
     val strapAddress: String? = null,
     val strapName: String? = null,
+    /** On the watch: the strap also gives the heart rate of the day, not only of a workout. */
+    val strapAlways: Boolean = true,
     val scaleAddress: String? = null,
     val scaleName: String? = null,
     val healthConnect: Boolean = false,
@@ -74,6 +76,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 flag("addNoticed", d.addNoticed),
                 preferences.getString("strapAddress", null),
                 preferences.getString("strapName", null),
+                flag("strapAlways", d.strapAlways),
                 preferences.getString("scaleAddress", null),
                 preferences.getString("scaleName", null),
                 flag("healthConnect", d.healthConnect),
@@ -101,6 +104,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putBoolean("addNoticed", d.addNoticed)
             putString("strapAddress", d.strapAddress)
             putString("strapName", d.strapName)
+            putBoolean("strapAlways", d.strapAlways)
             putString("scaleAddress", d.scaleAddress)
             putString("scaleName", d.scaleName)
             putBoolean("healthConnect", d.healthConnect)

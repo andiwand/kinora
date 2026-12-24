@@ -17,11 +17,13 @@ import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.MonochromaticImage
+import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.data.SmallImage
 import androidx.wear.watchface.complications.data.SmallImageComplicationData
 import androidx.wear.watchface.complications.data.SmallImageType
+import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
@@ -30,7 +32,9 @@ import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.Sky
+import at.stefl.kinora.shared.StrapLink
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +99,34 @@ class CaloriesSource :
 
 class FloorsSource : TextSource(R.drawable.ic_floors, R.string.source_floors, "12") {
     override fun value(day: DayResult) = if (day.measured) "${day.floors}" else Format.NONE
+}
+
+/**
+ * The heart rate of the strap, or nothing: then the face shows the one the watch measures. See
+ * spec/watchface.md.
+ */
+class StrapSource : SuspendingComplicationDataSourceService() {
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = data(type, 64)
+
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData =
+        StrapLink.now.value.rate?.let { data(request.complicationType, it) }
+            ?: NoDataComplicationData()
+
+    private fun data(type: ComplicationType, rate: Int): ComplicationData? {
+        if (type != ComplicationType.SHORT_TEXT) return null
+        return ShortTextComplicationData.Builder(
+                PlainComplicationText.Builder("$rate").build(),
+                PlainComplicationText.Builder(getString(R.string.source_strap) + ": $rate").build(),
+            )
+            .setMonochromaticImage(
+                MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_strap))
+                    .build()
+            )
+            .setTapAction(Sources.open(this))
+            // If the app dies, an old heart rate must not stay.
+            .setValidTimeRange(TimeRange.before(Instant.now().plusSeconds(180)))
+            .build()
+    }
 }
 
 /** The hills of the day as a picture, for the horizon of the watch face. See spec/watchface.md. */

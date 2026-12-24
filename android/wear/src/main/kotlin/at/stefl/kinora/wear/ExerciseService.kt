@@ -55,10 +55,9 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.label
-import at.stefl.kinora.shared.mayUseBluetooth
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -358,10 +357,9 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             sensors.registerListener(this, pressure, 1_000_000, seconds * 1_000_000)
         }
         val settings = Library.of(this).settings.data.value
-        val strap = settings.strapAddress
-        if (strap != null && mayUseBluetooth())
+        if (settings.strapAddress != null)
             lifecycleScope.launch {
-                Straps(context).beats(strap).collect {
+                StrapLink.forWorkout(context).collect {
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }

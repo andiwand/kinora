@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -136,5 +137,46 @@ class DayTest {
         val beats =
             (0L until 480).map { Minute(it, Source.WATCH, heartRate = 50 + (it % 7).toInt()) }
         assertEquals(440, night(0, 480, beats, awake).asleep)
+    }
+
+    @Test
+    fun beatsBecomeTheAverageOfTheirMinute() {
+        val heart = MinuteHeart()
+        assertNull(heart.add(60_000, 60))
+        assertNull(heart.add(100_000, 71))
+        assertEquals(Minute(1, Source.STRAP, heartRate = 66), heart.add(120_000, 90))
+        assertEquals(Minute(2, Source.STRAP, heartRate = 90), heart.end())
+        assertNull(heart.end())
+    }
+
+    @Test
+    fun theStrapKnowsTheHeartBetterThanTheWatch() {
+        val minutes =
+            listOf(
+                Minute(0, Source.WATCH, steps = 80, heartRate = 120),
+                Minute(0, Source.STRAP, heartRate = 96),
+                Minute(1, Source.WATCH, heartRate = 70),
+            )
+        assertEquals(mapOf(0L to 96, 1L to 70), heartByMinute(minutes))
+    }
+
+    @Test
+    fun aStrapAloneCountsNoSteps() {
+        val day = day(listOf(Minute(5, Source.STRAP, heartRate = 60)), 0, 10, Profile(), 2026)
+        assertFalse(day.measured)
+        assertEquals(60, day.lowestHeartRate)
+    }
+
+    @Test
+    fun walkingWithAStrapIsNoRest() {
+        val walk =
+            (0L until 60).flatMap {
+                listOf(
+                    Minute(it, Source.WATCH, steps = 90, heartRate = 100),
+                    Minute(it, Source.STRAP, heartRate = 50),
+                )
+            }
+        val rest = (60L until 130).map { Minute(it, Source.STRAP, heartRate = 62) }
+        assertEquals(62, restingHeartRate(walk + rest))
     }
 }

@@ -33,6 +33,38 @@ data class DayResult(
 const val MOVING_STEPS = 60
 private const val BLOCK_MINUTES = 15
 
+/** For every minute the heart rate of the best source that measured one. */
+fun heartByMinute(minutes: List<Minute>): Map<Long, Int> =
+    minutes
+        .filter { it.heartRate != null }
+        .groupBy { it.minute }
+        .mapValues { (_, all) -> all.minBy { it.source.ordinal }.heartRate!! }
+
+/** Turns beats that arrive one by one into the average of each minute. */
+class MinuteHeart {
+    private var minute = -1L
+    private var sum = 0L
+    private var count = 0
+
+    /** The minute before, when this beat begins a new one. */
+    fun add(timeMs: Long, heartRate: Int): Minute? {
+        val now = timeMs / 60_000
+        val done = if (now != minute) end() else null
+        minute = now
+        sum += heartRate
+        count++
+        return done
+    }
+
+    /** What there is of the minute under way. */
+    fun end(): Minute? {
+        val rate = if (count > 0) Math.round(sum.toDouble() / count).toInt() else return null
+        sum = 0
+        count = 0
+        return Minute(minute, Source.STRAP, heartRate = rate)
+    }
+}
+
 /**
  * One day out of the minutes of all devices. Phone and watch see the same steps, so in each quarter
  * of an hour only the source that saw more counts: the other one lay on a table.
@@ -63,8 +95,7 @@ fun day(
     val byHour = IntArray(24)
     for (m in counted) byHour[minuteOfDay(m.minute) / 60] += m.steps
 
-    val beats = own.filter { it.heartRate != null }.groupBy { it.minute }
-    val bestBeats = beats.mapValues { (_, all) -> all.minBy { it.source.ordinal }.heartRate!! }
+    val bestBeats = heartByMinute(own)
     val slots = bestBeats.entries.groupBy({ minuteOfDay(it.key) / 5 }, { it.value })
     val line = (0 until 288).map { slots[it]?.average()?.toInt() }
 
@@ -95,18 +126,20 @@ fun day(
         heartRate = line,
         lowestHeartRate = line.filterNotNull().minOrNull(),
         highestHeartRate = line.filterNotNull().maxOrNull(),
-        measured = own.isNotEmpty(),
+        // A strap counts no steps.
+        measured = own.any { it.source != Source.STRAP },
     )
 }
 
 /** The calmest half hour of a day, or null with too little heart rate to tell. */
 fun restingHeartRate(minutes: List<Minute>): Int? {
-    val beats = minutes.filter { it.heartRate != null && it.steps == 0 }.sortedBy { it.minute }
+    val walked = minutes.filter { it.steps > 0 }.map { it.minute }.toSet()
+    val beats = heartByMinute(minutes).filter { it.key !in walked }.toSortedMap().toList()
     if (beats.size < 60) return null
     return beats
         .windowed(30, 5)
-        .filter { it.last().minute - it.first().minute < 60 }
-        .minOfOrNull { window -> window.map { it.heartRate!! }.average() }
+        .filter { it.last().first - it.first().first < 60 }
+        .minOfOrNull { window -> window.map { it.second }.average() }
         ?.toInt()
 }
 

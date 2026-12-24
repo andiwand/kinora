@@ -60,6 +60,9 @@ Planned: `server/` (see PLAN.md).
 - **Every live page with the widest numbers**, to see whether the texts have room. Look at them after a change:
   `adb shell am start -n at.stefl.kinora/.PreviewActivity --es sport RIDE --ei page 1` (on the watch
   `.wear.PreviewActivity`; `--ez usual true` shows an ordinary run)
+- **A made-up strap:** the phone emulator can be the strap of the watch emulator, because they share a made-up Bluetooth. Grant
+  `BLUETOOTH_ADVERTISE` and `BLUETOOTH_CONNECT`, then
+  `adb shell am start -n at.stefl.kinora/.DemoStrapActivity --ei bpm 77`
 - When the emulator has no room for the phone app, build it for one processor:
   `-Pandroid.injected.build.abi=arm64-v8a`; the APK is then in `build/intermediates/apk/debug/`.
 - Show the watch face: `adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es

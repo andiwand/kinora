@@ -9,6 +9,11 @@
     <string name="record">Record</string>
     <string name="source_calories">Calories burned</string>
     <string name="source_floors">Floors</string>
+    <string name="source_strap">Heart rate of the strap</string>
+    <string name="strap_in_use">Your strap is on</string>
+    <string name="strap_always">All day</string>
+    <string name="strap_always_on">Used whenever it is on</string>
+    <string name="strap_always_off">Only for workouts</string>
     <string name="source_hills">Hills of the day</string>
     <string name="tile">Today</string>
     <string name="start">Start</string>

@@ -111,6 +111,11 @@ nobody measured.
 - **A day** ends at the next local midnight, so it has 23 or 25 hours when the clocks change.
 - **Energy** is the resting energy (Mifflin–St Jeor) for the day so far, and what the watch measured above it.
   Without a watch: half a kilocalorie per kilogram and kilometre on foot.
+- **A strap that is switched on is used all day,** not only in a workout. The watch looks for it with little power, connects by
+  itself and keeps one value for each minute, the average of its beats. Where the strap says something, its value counts
+  and not the one of the watch, also for sleep and resting heart rate. The strap page of the watch can limit it to workouts.
+- **Most straps talk to one device at a time.** When the phone wants the strap and can't reach it, it asks the watch, which lets go of
+  it for three minutes, and longer when asked again. A workout on the watch itself comes first.
 - **Resting heart rate** is the calmest half hour without steps, of that day only.
 - **Rides nobody recorded** are recognised by Google Play services on the phone, from its motion. A stop of up to ten
   minutes doesn't end one. They have a time and the heart rate of the watch, but no distance: the user can enter it.

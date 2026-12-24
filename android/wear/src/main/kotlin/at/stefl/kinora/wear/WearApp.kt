@@ -14,16 +14,21 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
+import at.stefl.kinora.shared.SyncService
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 const val CHANNEL_RECORDING = "recording"
 const val CHANNEL_NOTICED = "noticed"
+const val CHANNEL_STRAP = "strap"
 
 class WearApp : Application() {
     override fun onCreate() {
@@ -42,6 +47,11 @@ class WearApp : Application() {
                         context.getString(R.string.channel_noticed),
                         NotificationManager.IMPORTANCE_DEFAULT,
                     ),
+                    NotificationChannel(
+                        CHANNEL_STRAP,
+                        context.getString(R.string.strap),
+                        NotificationManager.IMPORTANCE_MIN,
+                    ),
                 )
             )
         scope.launch {
@@ -50,6 +60,14 @@ class WearApp : Application() {
             Passive.register(context)
             Sync(context).catchUp()
             Sync(context).sendRecordings()
+        }
+        scope.launch {
+            Library.of(context)
+                .settings
+                .data
+                .map { it.strapAddress to it.strapAlways }
+                .distinctUntilChanged()
+                .collect { StrapFinder.update(context) }
         }
     }
 
@@ -69,6 +87,7 @@ class WearApp : Application() {
             Passive.register(context)
             Library.of(context).review()
             Sync(context).sendDays()
+            StrapFinder.update(context)
         }
     }
 
@@ -111,4 +130,16 @@ class RegisterWorker(context: Context, parameters: WorkerParameters) :
     override suspend fun doWork(): Result =
         if (Passive.register(applicationContext) || runAttemptCount > 6) Result.success()
         else Result.retry()
+}
+
+/** The phone may ask for the strap. It comes back by itself when the time is over. */
+class WatchSyncService : SyncService() {
+    override fun lend(lengthMs: Long) {
+        StrapLink.lend(lengthMs)
+        val context: Context = applicationContext
+        WearApp.scope.launch {
+            delay(lengthMs + 1000)
+            if (!StrapLink.lent) StrapFinder.update(context)
+        }
+    }
 }

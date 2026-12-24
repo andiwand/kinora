@@ -26,6 +26,7 @@ the database need a migration**. No real workout or night has been checked yet.
 - The maximum heart rate learned from the workouts, unless the user gives one
 - Shoes and bikes with their distance, and the usual life of shoes
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
+- A strap that is on is used all day. Tried with a made-up strap between two emulators; what it costs in battery is open
 - The website in `website/`
 
 ## What the devices give us
@@ -91,7 +92,9 @@ What follows from it:
   vibration or both, on phone and watch; a default, and a choice for each run
 - **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
   exported, in a documented text format. They contain the workouts above
-- **A strap that is switched on is always used,** also outside workouts: the day's heart rate and the watch face
+- **Charts:** every card opens to a large curve. A run shows pace, height, heart rate, cadence, step length, ground contact time
+  and vertical movement, each with the value of this workout beside one's own average. Health Services has data types for
+  them (`STRIDE_LENGTH`, `GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); whether the watch sends them is to be checked
 - **Calories:** first what one will probably burn today, from the resting energy, the day so far and one's usual days, shown
   as an estimate. Then a goal, and simple tracking of food with calories and macronutrients
 - **A nicer watch face,** above all at rest: more than the steps

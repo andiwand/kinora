@@ -6,6 +6,8 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- The strap is used whenever it is on, also outside workouts: the watch finds it by itself and takes the heart rate of the
+  day from it. The phone can borrow it for a workout. The strap page of the watch can limit it to workouts.
 - The watch starts a workout from six buttons with icons, and the watch face has a button that leads there. Everything
   on the face but the weather can be tapped.
 - The watch has a page for your strap: whether it is connected, its pulse, and a search for another one.
