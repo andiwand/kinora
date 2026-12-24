@@ -14,3 +14,6 @@ What changed for people who use Kinora, newest first.
   track is corrected, and the original is kept.
 - Heart rate straps like the Polar Verity Sense, RENPHO scales read directly over Bluetooth, Health
   Connect, import of GPX, TCX and FIT files, backups, and a widget.
+- The watch app records workouts all by itself, with GPS, heart rate and a strap of its own if you
+  like, and with the same screens for each sport. It counts the day, notices walks and runs,
+  estimates sleep, and has a tile.

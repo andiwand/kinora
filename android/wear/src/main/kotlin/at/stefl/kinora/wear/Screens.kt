@@ -1,0 +1,1011 @@
+package at.stefl.kinora.wear
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.items
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.material3.HorizontalPagerScaffold
+import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.Text
+import at.stefl.kinora.core.Night
+import at.stefl.kinora.core.Phase
+import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.zoneOf
+import at.stefl.kinora.shared.Format
+import at.stefl.kinora.shared.Hanken
+import at.stefl.kinora.shared.Icons
+import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.LivePage
+import at.stefl.kinora.shared.LiveSplit
+import at.stefl.kinora.shared.LiveState
+import at.stefl.kinora.shared.LiveValue
+import at.stefl.kinora.shared.Nearby
+import at.stefl.kinora.shared.Recorder
+import at.stefl.kinora.shared.Shore
+import at.stefl.kinora.shared.ShoreView
+import at.stefl.kinora.shared.Sky
+import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.ZONE_NAMES
+import at.stefl.kinora.shared.drawLive
+import at.stefl.kinora.shared.drawRoute
+import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.livePages
+import at.stefl.kinora.shared.mayUseBluetooth
+import at.stefl.kinora.shared.minuteTicks
+import at.stefl.kinora.shared.nowMinute
+import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.resting
+import at.stefl.kinora.shared.set
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+private fun type(size: TextUnit, weight: FontWeight = FontWeight.Normal, tight: Boolean = true) =
+    TextStyle(
+        fontFamily = Hanken,
+        fontSize = size,
+        // The font brings a lot of air above and below, too much for a small round screen.
+        lineHeight = size * 1.12f,
+        fontWeight = weight,
+        letterSpacing = if (tight) (-0.04).em else 0.em,
+    )
+
+@Composable
+private fun Small(text: String, modifier: Modifier = Modifier, color: Color = palette.quiet) =
+    Text(
+        text,
+        modifier,
+        color = color,
+        style = type(15.sp, tight = false),
+        textAlign = TextAlign.Center,
+    )
+
+@Composable
+private fun Big(
+    text: String,
+    size: Int,
+    modifier: Modifier = Modifier,
+    color: Color = palette.text,
+) = Text(text, modifier, color = color, style = type(size.sp, FontWeight.Light), maxLines = 1)
+
+@Composable
+private fun Wide(
+    text: String,
+    modifier: Modifier = Modifier,
+    back: Color = palette.pale,
+    ink: Color = palette.text,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(CircleShape)
+            .background(back)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = ink, style = type(19.sp, tight = false), maxLines = 1)
+    }
+}
+
+/** The permissions, with the reason, once. Everything else works without questions. */
+@Composable
+fun WelcomeScreen(library: Library) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var second by remember { mutableStateOf(false) }
+    fun done() {
+        library.settings.change { it.copy(welcomed = true) }
+        scope.launch { Passive.register(context) }
+    }
+    val always = rememberLauncherForActivityResult(RequestPermission()) { done() }
+    val first =
+        rememberLauncherForActivityResult(RequestMultiplePermissions()) {
+            if (context.may(PERMISSION_HEART)) second = true else done()
+        }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Text("Kinora", style = type(26.sp), color = palette.text) }
+            item {
+                Small(
+                    if (second) stringResource(R.string.why_always)
+                    else stringResource(R.string.why_first)
+                )
+            }
+            item {
+                Wide(stringResource(R.string.allow), back = palette.lake, ink = palette.onLake) {
+                    if (second) always.launch(PERMISSION_BACKGROUND)
+                    else first.launch(PERMISSIONS.toTypedArray())
+                }
+            }
+            item { Wide(stringResource(R.string.later)) { done() } }
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String) -> Unit) {
+    val pager = rememberPagerState { 4 }
+    val asked by wish.collectAsState()
+    LaunchedEffect(asked) {
+        if (asked == MainActivity.PAGE_START) pager.scrollToPage(1)
+        wish.value = null
+    }
+    HorizontalPagerScaffold(pager) {
+        HorizontalPager(pager) { page ->
+            when (page) {
+                0 -> Fixed { DayPage(library) }
+                1 -> StartPage(library, open)
+                2 -> WorkoutsPage(library, open)
+                else -> Fixed { NightPage(library) }
+            }
+        }
+    }
+}
+
+/**
+ * A page that can't scroll. Its text is large already, and with an even larger font of the system
+ * the lines would run into each other. Lists follow the system all the way.
+ */
+@Composable
+internal fun Fixed(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val capped = Density(density.density, density.fontScale.coerceAtMost(1f))
+    CompositionLocalProvider(LocalDensity provides capped, content = content)
+}
+
+@Composable
+private fun hour(): Float {
+    val now by remember { minuteTicks() }.collectAsState(nowMinute())
+    return remember(now) { LocalTime.now().let { it.hour + it.minute / 60f } }
+}
+
+@Composable
+private fun DayPage(library: Library) {
+    val today = LocalDate.now()
+    val day by remember(today) { library.watchDay(today) }.collectAsState(null)
+    val settings by library.settings.data.collectAsState()
+    val hour = hour()
+    val p = palette
+    val steps = day?.steps ?: 0
+    ScreenScaffold {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val night = hour < 5 || hour > 21.5f
+            ShoreView(
+                Shore(
+                    Sky.NIGHT,
+                    day?.stepsByHour.orEmpty(),
+                    hour,
+                    0.41f,
+                    0.17f,
+                    moon = night,
+                    bodyX = if (night) 0.76f else (hour / 24).coerceIn(0.14f, 0.86f),
+                    bodyY = 0.31f,
+                ),
+                Modifier.fillMaxSize().clearAndSetSemantics {},
+            )
+            Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+                val width = 7.dp.toPx()
+                val edge = width / 2 + 3.dp.toPx()
+                val arc = Size(size.width - 2 * edge, size.height - 2 * edge)
+                val stroke = Stroke(width, cap = StrokeCap.Round)
+                drawArc(p.pale, 0f, 360f, false, Offset(edge, edge), arc, style = stroke)
+                val part = (steps.toFloat() / settings.stepGoal).coerceIn(0f, 1f)
+                if (part > 0)
+                    drawArc(
+                        p.lake,
+                        -90f,
+                        360 * part,
+                        false,
+                        Offset(edge, edge),
+                        arc,
+                        style = stroke,
+                    )
+            }
+            Column(
+                Modifier.fillMaxSize().padding(top = maxHeight * 0.415f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Big(Format.count(steps), 46)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    day?.heartRate
+                        ?.lastOrNull { it != null }
+                        ?.let { Fact(Icons.Body, p.heart, "$it") }
+                    day?.energy?.let { Fact(Icons.Flame, p.sun, Format.orNone(it)) }
+                }
+                Spacer(Modifier.height(2.dp))
+                Small(
+                    pluralStringResource(
+                        R.plurals.moving_floors,
+                        day?.floors ?: 0,
+                        day?.movingMinutes ?: 0,
+                        day?.floors ?: 0,
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fact(icon: ImageVector, color: Color, text: String) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(17.dp), color)
+        Text(text, Modifier.padding(start = 4.dp), color = palette.text, style = type(18.sp))
+    }
+
+@Composable
+private fun StartPage(library: Library, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val settings by library.settings.data.collectAsState()
+    val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 22.dp),
+        ) {
+            item { Small(stringResource(R.string.start), Modifier.padding(top = 18.dp)) }
+            val sports =
+                listOf(Sport.RUN, Sport.WALK, Sport.RIDE, Sport.HIKE, Sport.STRENGTH, Sport.OTHER)
+            for (sport in sports) item {
+                val first = sport == Sport.RUN
+                Wide(
+                    stringResource(sport.label),
+                    back = if (first) Color(0xFF1C626B) else palette.pale,
+                ) {
+                    ExerciseService.start(context, sport)
+                }
+            }
+            item {
+                Wide(
+                    settings.strapName ?: stringResource(R.string.strap),
+                    back = Color.Transparent,
+                    ink = palette.quiet,
+                ) {
+                    open(STRAP)
+                }
+            }
+        }
+    }
+}
+
+/** What this watch has recorded. Works without a phone. */
+@Composable
+private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
+    val rows by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+        ) {
+            item { Small(stringResource(R.string.workouts), Modifier.padding(top = 18.dp)) }
+            if (rows.isEmpty()) item { Small(stringResource(R.string.no_workouts)) }
+            items(rows.take(30), key = { it.id }) { row ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(palette.pale)
+                        .clickable { open(row.id) }
+                        .padding(horizontal = 20.dp, vertical = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val main =
+                        if (row.metres > 50)
+                            stringResource(R.string.km_value, Format.kilometres(row.metres))
+                        else Format.clock(row.movingMs)
+                    Text(main, color = palette.text, style = type(21.sp))
+                    val date = Instant.ofEpochMilli(row.startedAt).atZone(ZoneId.systemDefault())
+                    Small(
+                        stringResource(row.kind.label) +
+                            ", " +
+                            date.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+                    )
+                }
+            }
+        }
+    }
+}
+
+const val STRAP = "strap"
+
+/** Connects a strap to the watch itself, so that it needs no phone for that either. */
+@Composable
+fun StrapScreen(library: Library, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val settings by library.settings.data.collectAsState()
+    val found = remember { mutableStateListOf<Nearby>() }
+    var allowed by remember { mutableStateOf(context.mayUseBluetooth()) }
+    val ask =
+        rememberLauncherForActivityResult(RequestMultiplePermissions()) {
+            allowed = context.mayUseBluetooth()
+        }
+    LaunchedEffect(allowed) {
+        if (allowed)
+            Straps(context).nearby().collect { new ->
+                if (found.none { it.address == new.address }) found += new
+            }
+    }
+    BackHandler { onDone() }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item {
+                Small(
+                    if (found.isEmpty()) stringResource(R.string.strap_hint)
+                    else stringResource(R.string.strap_choose),
+                    Modifier.padding(horizontal = 14.dp),
+                )
+            }
+            if (!allowed)
+                item {
+                    Wide(
+                        stringResource(R.string.allow),
+                        back = palette.lake,
+                        ink = palette.onLake,
+                    ) {
+                        ask.launch(
+                            arrayOf(
+                                Manifest.permission.BLUETOOTH_SCAN,
+                                Manifest.permission.BLUETOOTH_CONNECT,
+                            )
+                        )
+                    }
+                }
+            items(found, key = { it.address }) { strap ->
+                Wide(strap.name) {
+                    library.settings.change {
+                        it.copy(strapAddress = strap.address, strapName = strap.name)
+                    }
+                    onDone()
+                }
+            }
+            settings.strapName?.let { name ->
+                item {
+                    Wide(stringResource(R.string.strap_forget, name), ink = palette.heart) {
+                        library.settings.change { it.copy(strapAddress = null, strapName = null) }
+                        onDone()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NightPage(library: Library) {
+    val nights by remember { library.store.watchNights(1) }.collectAsState(emptyList())
+    val night = remember(nights) { nights.firstOrNull()?.toNight() }
+    ScreenScaffold {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val high = maxHeight
+            val wide = maxWidth
+            ShoreView(
+                Shore(
+                    Sky.NIGHT,
+                    emptyList(),
+                    3f,
+                    0.46f,
+                    0.15f,
+                    moon = true,
+                    bodyX = 0.78f,
+                    bodyY = 0.27f,
+                    bodySize = 0.045f,
+                ),
+                Modifier.fillMaxSize().clearAndSetSemantics {},
+            )
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(high * 0.17f))
+                if (night == null) {
+                    Text(
+                        stringResource(R.string.no_night),
+                        color = palette.text,
+                        style = type(22.sp),
+                    )
+                    Spacer(Modifier.height(high * 0.22f))
+                    Small(stringResource(R.string.no_night_hint))
+                } else {
+                    val (h, m) = Format.hours(night.asleep)
+                    Big(
+                        stringResource(R.string.hours_minutes, h, m),
+                        34,
+                        Modifier.padding(end = 34.dp),
+                    )
+                    Spacer(Modifier.height(high * 0.09f))
+                    Dive(night, Modifier.width(wide * 0.76f).height(high * 0.3f))
+                    Small(
+                        stringResource(
+                            R.string.deep_dream,
+                            night.minutes(Phase.DEEP) / 60,
+                            night.minutes(Phase.DEEP) % 60,
+                        ),
+                        Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dive(night: Night, modifier: Modifier) {
+    Canvas(modifier.clearAndSetSemantics {}) {
+        if (night.phases.isEmpty()) return@Canvas
+        val length = (night.to - night.from).toFloat()
+        val path = Path().apply { moveTo(0f, 0f) }
+        var before = 0f
+        for (span in night.phases) {
+            val y =
+                when (span.phase) {
+                    Phase.AWAKE -> 0.03f
+                    Phase.DREAM -> 0.3f
+                    Phase.LIGHT -> 0.62f
+                    Phase.DEEP -> 0.97f
+                } * size.height
+            val x = (span.from - night.from) / length * size.width
+            val end = (span.to - night.from) / length * size.width
+            val soft = minOf(7.dp.toPx(), (end - x) / 2)
+            path.cubicTo(x + soft * 0.4f, before, x + soft * 0.4f, y, x + soft, y)
+            path.lineTo((end - soft * 0.2f).coerceAtLeast(x + soft), y)
+            before = y
+        }
+        path.lineTo(size.width, before)
+        path.lineTo(size.width, 0f)
+        drawPath(
+            path,
+            Color(0xFFCFE0F2),
+            style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/**
+ * While recording: the buttons to the left, then pages with everything that is known, chosen by
+ * what one does. The crown turns the pages too, for wet or gloved hands.
+ */
+@Composable
+fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Unit) {
+    val live by recorder.live.collectAsState()
+    val settings by library.settings.data.collectAsState()
+    val pages = remember(recorder) { livePages(recorder.info.sport) }
+    val pager = rememberPagerState(1) { pages.size + 1 }
+    val scope = rememberCoroutineScope()
+    var split by remember { mutableStateOf<LiveSplit?>(null) }
+    LaunchedEffect(live.split) {
+        val new = live.split ?: return@LaunchedEffect
+        split = new
+        delay(7000)
+        split = null
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var active by remember { mutableLongStateOf(recorder.live.value.activeMs()) }
+    LaunchedEffect(recorder) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                active = recorder.live.value.activeMs()
+                delay(250)
+            }
+        }
+    }
+    val max = settings.profile.maxHeartRateOr(LocalDate.now().year) ?: 190
+    HorizontalPagerScaffold(pager) {
+        HorizontalPager(
+            pager,
+            rotaryScrollableBehavior = RotaryScrollableDefaults.snapBehavior(pager),
+        ) { index ->
+            ScreenScaffold(timeText = {}) {
+                val shown = split
+                val page = pages.getOrNull(index - 1)
+                Fixed {
+                    when {
+                        page == null ->
+                            Controls(
+                                recorder,
+                                live,
+                                { scope.launch { pager.animateScrollToPage(1) } },
+                                onFinished,
+                            )
+                        shown != null -> SplitPage(shown)
+                        else -> LiveContent(page, live, active, max) { recorder.lap() }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LiveContent(
+    page: LivePage,
+    live: LiveState,
+    active: Long,
+    max: Int,
+    lap: () -> Unit,
+) =
+    when (page) {
+        is LivePage.Main -> MainPage(page, live, active, max)
+        is LivePage.Numbers -> NumbersPage(page, live, active)
+        is LivePage.Route -> RoutePage(page, live, active)
+        LivePage.Heart -> HeartPage(live, max)
+        LivePage.Splits -> SplitsPage(live, active)
+        LivePage.Sets -> SetsPage(live, active, lap)
+    }
+
+private val SOFT = Color(0xFFC4D6D4)
+
+@Composable
+private fun Labelled(text: String, label: String, size: Int, modifier: Modifier = Modifier) =
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, color = Color.White, style = type(size.sp), maxLines = 1)
+        Small(label, color = SOFT)
+    }
+
+@Composable
+private fun MainPage(page: LivePage.Main, live: LiveState, active: Long, max: Int) {
+    var phase by remember { mutableFloatStateOf(0f) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        // The water only moves while somebody can look at it.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                phase = (phase + 0.006f) % 1f
+                delay(100)
+            }
+        }
+    }
+    val rate = live.heartRate
+    val level by
+        animateFloatAsState(
+            if (rate == null) 0.3f else 0.3f + 0.08f * ((rate - 60f) / (max - 60)).coerceIn(0f, 1f),
+            tween(2500),
+            label = "level",
+        )
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
+        val high = maxHeight
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            drawIntoCanvas { drawWater(it.nativeCanvas, size.width, size.height, level, phase) }
+        }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(high * 0.1f))
+            val left = page.left.text(live, active)
+            val right = page.right.text(live, active)
+            // The circle is narrow up here: long numbers get smaller.
+            val small = if (left.length + right.length > 10) 19 else 23
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Labelled(left, stringResource(page.left.label), small)
+                Labelled(right, stringResource(page.right.label), small)
+            }
+            val large = page.large.text(live, active)
+            Big(large, if (large.length > 5) 46 else 58, color = Color.White)
+            Small(
+                if (live.paused) stringResource(R.string.paused)
+                else stringResource(page.large.label),
+                color = if (live.paused) palette.sun else SOFT,
+            )
+            Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Heart, null, Modifier.size(19.dp), palette.heart)
+                Text(
+                    LiveValue.HEART.text(live, active),
+                    Modifier.padding(start = 6.dp),
+                    color = Color.White,
+                    style = type(30.sp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NumbersPage(page: LivePage.Numbers, live: LiveState, active: Long) {
+    Column(
+        Modifier.fillMaxSize().background(palette.background).padding(horizontal = 20.dp),
+        Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        for (pair in page.values.take(4).chunked(2)) Row {
+            for (value in pair) Labelled(
+                value.text(live, active),
+                stringResource(value.label),
+                32,
+                Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** The heart rate, with the time in each zone as a ring: the zone of this moment is lit. */
+@Composable
+private fun HeartPage(live: LiveState, max: Int) {
+    val p = palette
+    val rate = live.heartRate
+    val zone = rate?.let { zoneOf(it.toDouble(), max) }
+    Box(Modifier.fillMaxSize().background(p.background)) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            val width = 9.dp.toPx()
+            val edge = width / 2 + 5.dp.toPx()
+            val arc = Size(size.width - 2 * edge, size.height - 2 * edge)
+            for (i in 0..4) drawArc(
+                p.zones[i].copy(alpha = if (i == zone) 1f else 0.3f),
+                150f + i * 48.6f,
+                44f,
+                false,
+                Offset(edge, edge),
+                arc,
+                style = Stroke(if (i == zone) width * 1.4f else width, cap = StrokeCap.Round),
+            )
+        }
+        Column(
+            Modifier.fillMaxSize(),
+            Arrangement.Center,
+            Alignment.CenterHorizontally,
+        ) {
+            Big(LiveValue.HEART.text(live, 0), 58, color = Color.White)
+            Small(
+                if (zone == null) stringResource(R.string.bpm)
+                else stringResource(ZONE_NAMES[zone]),
+                color = if (zone == null) SOFT else p.zones[zone],
+            )
+            Canvas(
+                Modifier.padding(vertical = 5.dp)
+                    .fillMaxWidth(0.62f)
+                    .height(34.dp)
+                    .clearAndSetSemantics {}
+            ) {
+                drawLive(live.stats.heartLine, p.heart, 30.0)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Labelled(
+                    LiveValue.AVERAGE_HEART.text(live, 0),
+                    stringResource(LiveValue.AVERAGE_HEART.label),
+                    20,
+                )
+                Labelled(LiveValue.ENERGY.text(live, 0), stringResource(LiveValue.ENERGY.label), 20)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoutePage(page: LivePage.Route, live: LiveState, active: Long) {
+    val p = palette
+    BoxWithConstraints(Modifier.fillMaxSize().background(p.background)) {
+        val high = maxHeight
+        if (live.stats.route.size > 1)
+            Canvas(
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = high * 0.08f)
+                    .size(high * 0.62f)
+                    .clearAndSetSemantics {}
+            ) {
+                drawRoute(live.stats.route, p.lake, p.sun, 14.dp.toPx())
+            }
+        else
+            Small(
+                stringResource(R.string.route_waiting),
+                Modifier.align(Alignment.Center).padding(bottom = 30.dp),
+            )
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = high * 0.1f),
+            Arrangement.spacedBy(18.dp),
+        ) {
+            for (value in listOf(page.left, page.right)) Labelled(
+                value.text(live, active),
+                stringResource(value.label),
+                21,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SplitsPage(live: LiveState, active: Long) {
+    val onFoot = live.info.sport.onFoot
+    val fastest = live.splits.minOfOrNull { it.timeMs }
+    val now = if (onFoot) LiveValue.SPLIT_PACE else LiveValue.AVERAGE_SPEED
+    Column(
+        Modifier.fillMaxSize().background(palette.background).padding(horizontal = 46.dp),
+        Arrangement.Center,
+    ) {
+        SplitRow(live.splits.size + 1, now.text(live, active), palette.quiet)
+        for (split in live.splits.asReversed().take(4)) SplitRow(
+            split.number,
+            if (onFoot) Format.clock(split.timeMs) else Format.speed(1_000_000.0 / split.timeMs),
+            if (split.timeMs == fastest) palette.sun else Color.White,
+        )
+        live.laps.lastOrNull()?.let {
+            Small(
+                stringResource(R.string.last_lap, it.number, Format.clock(it.timeMs)),
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SplitRow(number: Int, text: String, colour: Color) =
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Small(stringResource(R.string.km_number, number))
+        Text(text, color = colour, style = type(25.sp))
+    }
+
+/** Strength training: one tap ends the set or the rest. */
+@Composable
+private fun SetsPage(live: LiveState, active: Long, next: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(palette.background).padding(horizontal = 34.dp),
+        Arrangement.Center,
+        Alignment.CenterHorizontally,
+    ) {
+        Small(
+            if (live.paused) stringResource(R.string.paused)
+            else if (live.resting) stringResource(R.string.rest_after, live.set)
+            else stringResource(R.string.set_number, live.set),
+            color = if (live.resting || live.paused) palette.sun else SOFT,
+        )
+        Big(LiveValue.LAP_TIME.text(live, active), 54, color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Heart, null, Modifier.size(17.dp), palette.heart)
+            Text(
+                LiveValue.HEART.text(live, active),
+                Modifier.padding(start = 5.dp, end = 14.dp),
+                color = Color.White,
+                style = type(23.sp),
+            )
+            Text(Format.clock(active), color = SOFT, style = type(23.sp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Wide(
+            if (live.resting) stringResource(R.string.next_set)
+            else stringResource(R.string.set_done),
+            back = Color.White,
+            ink = Color(0xFF0D3B45),
+            onClick = next,
+        )
+    }
+}
+
+@Composable
+private fun SplitPage(split: LiveSplit) {
+    Column(
+        Modifier.fillMaxSize().background(palette.background),
+        Arrangement.Center,
+        Alignment.CenterHorizontally,
+    ) {
+        Small(stringResource(R.string.kilometre, split.number))
+        Big(Format.clock(split.timeMs), 62)
+        split.differenceMs?.let {
+            val seconds = (abs(it) / 1000).toInt()
+            Box(
+                Modifier.clip(CircleShape)
+                    .background(palette.pale)
+                    .padding(horizontal = 18.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    if (it < 0) stringResource(R.string.faster, seconds)
+                    else stringResource(R.string.slower, seconds),
+                    color = palette.text,
+                    style = type(17.sp, tight = false),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Controls(
+    recorder: Recorder,
+    live: LiveState,
+    back: () -> Unit,
+    onFinished: (String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ending by remember { mutableStateOf(false) }
+    fun end(keep: Boolean) {
+        if (ending) return
+        ending = true
+        scope.launch { onFinished(ExerciseService.stop(context, keep)) }
+    }
+    Column(
+        Modifier.fillMaxSize().background(palette.background).padding(horizontal = 26.dp),
+        Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+        Alignment.CenterHorizontally,
+    ) {
+        if (live.paused) {
+            Wide(stringResource(R.string.go_on), back = palette.lake, ink = palette.onLake) {
+                recorder.resume()
+                back()
+            }
+            Wide(stringResource(R.string.finish)) { end(true) }
+            Wide(
+                stringResource(R.string.throw_away),
+                Modifier.padding(horizontal = 8.dp),
+                ink = palette.heart,
+            ) {
+                end(false)
+            }
+        } else {
+            Wide(stringResource(R.string.pause), back = Color.White, ink = Color(0xFF0D3B45)) {
+                recorder.pause()
+            }
+            Wide(stringResource(R.string.lap)) {
+                recorder.lap()
+                back()
+            }
+        }
+    }
+}
+
+@Composable
+fun SummaryScreen(library: Library, id: String, onDone: () -> Unit) {
+    val row by remember(id) { library.store.watchWorkout(id) }.collectAsState(null)
+    val result by produceState<WorkoutResult?>(null, id) { value = library.result(id) }
+    BackHandler { onDone() }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(Modifier.fillMaxSize().background(palette.background), state = list) {
+            val done = row
+            item { Small(done?.let { stringResource(it.kind.label) }.orEmpty()) }
+            if (done != null) {
+                val far = done.metres > 50
+                item {
+                    Big(
+                        if (far) stringResource(R.string.km_value, Format.kilometres(done.metres))
+                        else Format.clock(done.movingMs),
+                        42,
+                    )
+                }
+                item {
+                    Row(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(16.dp)) {
+                        if (far) {
+                            Value(Format.clock(done.movingMs), stringResource(R.string.time))
+                            val speed =
+                                if (done.movingMs > 0) done.metres / (done.movingMs / 1000.0)
+                                else null
+                            if (done.kind.onFoot)
+                                Value(Format.pace(speed), stringResource(R.string.per_km))
+                            else Value(Format.speed(speed), stringResource(R.string.kmh))
+                        }
+                        done.heartRate?.let { Value("$it", stringResource(R.string.bpm)) }
+                    }
+                }
+                item {
+                    val more =
+                        listOfNotNull(
+                            done.climbed
+                                ?.takeIf { it >= 1 }
+                                ?.let { stringResource(R.string.climbed, Format.orNone(it)) },
+                            done.energy?.let {
+                                stringResource(R.string.kcal_value, Format.orNone(it))
+                            },
+                        )
+                    if (more.isNotEmpty()) Small(more.joinToString(", "))
+                }
+                val splits = result?.splits.orEmpty().filter { it.distance >= 999 }
+                items(splits) { split ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 40.dp),
+                        Arrangement.SpaceBetween,
+                    ) {
+                        Small("${split.number}")
+                        Text(
+                            if (done.kind.onFoot) Format.clock((split.pace * 1000).toLong())
+                            else Format.speed(1000 / split.pace),
+                            color =
+                                if (split.pace == splits.minOf { it.pace }) palette.sun
+                                else palette.text,
+                            style = type(18.sp),
+                        )
+                    }
+                }
+            }
+            item {
+                Wide(
+                    stringResource(R.string.done),
+                    Modifier.padding(horizontal = 20.dp),
+                    palette.lake,
+                    palette.onLake,
+                    onDone,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Value(value: String, label: String) =
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = palette.text, style = type(22.sp))
+        Small(label)
+    }

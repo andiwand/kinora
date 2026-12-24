@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "at.stefl.kinora"
-        minSdk = 33
+        minSdk = 34
         targetSdk = 37
         // The phone app has the same application ID, so this is its code plus one.
         versionCode = 1001
@@ -42,10 +42,15 @@ android {
 }
 
 dependencies {
-    implementation(project(":core"))
-
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
+    implementation(project(":shared"))
+    implementation(libs.health.services)
+    implementation(libs.lifecycle.service)
+    implementation(libs.complications)
+    implementation(libs.tiles)
+    implementation(libs.protolayout)
+    implementation(libs.protolayout.material3)
+    implementation(libs.concurrent.futures)
+    implementation(libs.ongoing)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.material3)
     implementation(libs.activity.compose)

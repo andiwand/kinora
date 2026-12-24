@@ -1,5 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Kinora</string>
-    <string name="no_data">No data yet</string>
+    <string name="channel_recording">While a workout runs</string>
+    <string name="channel_noticed">When you start to move</string>
+    <string name="noticed_run">Out for a run?</string>
+    <string name="noticed_walk">Out for a walk?</string>
+    <string name="noticed_since">Started %1$d min ago</string>
+    <string name="record">Record</string>
+    <string name="source_calories">Calories burned</string>
+    <string name="source_floors">Floors</string>
+    <string name="source_hills">Hills of the day</string>
+    <string name="tile">Today</string>
+    <string name="start">Start</string>
+    <string name="steps">steps</string>
+    <string name="minutes_moving">%1$d min moving</string>
+    <string name="why_always">One more: allow the heart rate all the time. That is how nights and your resting heart rate come about.</string>
+    <string name="why_first">Kinora counts steps, heart rate and routes. All of it stays on your watch and phone.</string>
+    <string name="allow">Allow</string>
+    <string name="later">Later</string>
+    <plurals name="moving_floors">
+        <item quantity="one">%1$d min, %2$d floor</item>
+        <item quantity="other">%1$d min, %2$d floors</item>
+    </plurals>
+    <string name="no_night">No night yet</string>
+    <string name="no_night_hint">Wear the watch in bed</string>
+    <string name="hours_minutes">%1$d h %2$02d</string>
+    <!-- "Deep" is the sleep, nothing one can count. -->
+    <string name="deep_dream" tools:ignore="PluralsCandidate">%1$d h %2$02d deep</string>
+    <string name="paused">paused</string>
+    <string name="time">time</string>
+    <string name="bpm">bpm</string>
+    <string name="kilometre">Kilometre %1$d</string>
+    <string name="faster">%1$d s faster</string>
+    <string name="slower">%1$d s slower</string>
+    <string name="go_on">Go on</string>
+    <string name="finish">Finish</string>
+    <string name="throw_away">Throw away</string>
+    <string name="pause">Pause</string>
+    <string name="lap">Lap</string>
+    <string name="km_value">%1$s km</string>
+    <string name="per_km">per km</string>
+    <string name="kmh">km/h</string>
+    <string name="done">Done</string>
+    <string name="strap">Heart rate strap</string>
+    <string name="workouts">Workouts</string>
+    <string name="no_workouts">Your workouts will be here.</string>
+    <string name="strap_hint">Switch on your strap and put it on.</string>
+    <string name="strap_choose">Which one is yours?</string>
+    <string name="strap_forget">Forget %1$s</string>
+    <string name="climbed">%1$s m climbed</string>
+    <string name="kcal_value">%1$s kcal</string>
+    <string name="route_waiting">Waiting for GPS</string>
+    <string name="last_lap">Lap %1$d: %2$s</string>
+    <string name="km_number">km %1$d</string>
+    <string name="rest_after">Rest after set %1$d</string>
+    <string name="set_number">Set %1$d</string>
+    <string name="next_set">Next set</string>
+    <string name="set_done">Set done</string>
 </resources>
