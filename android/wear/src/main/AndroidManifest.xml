@@ -37,7 +37,7 @@
     <!-- Whether there is a Wi-Fi, for the watch face. The app itself never goes online. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- To find the weather app, and the alarms. -->
+    <!-- To find the weather app. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />

@@ -146,6 +146,8 @@ data class Shore(
     val bodyX: Float? = null,
 ) {
     fun draw(canvas: Canvas, width: Float, height: Float) {
+        // In the north a summer evening can end after midnight: 0:10 is 24:10 of the day before.
+        val hour = if (hour + 24 <= day.set) hour + 24 else hour
         val light = Light.at(hour, day)
         val line = horizon * width
         val unit = width / Land.WIDTH * zoom

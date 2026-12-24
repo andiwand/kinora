@@ -223,23 +223,77 @@
                                 <Expression name="storm">[WEATHER.CONDITION] == 9</Expression>
                                 <Expression name="wind">[WEATHER.CONDITION] == 15</Expression>
                             </Expressions>
-                            <Compare expression="clear_day"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_sun" /></PartImage></Compare>
-                            <Compare expression="clear_night"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_moon" /></PartImage></Compare>
-                            <Compare expression="cloudy"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_cloud" /></PartImage></Compare>
-                            <Compare expression="partly"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_partly" /></PartImage></Compare>
-                            <Compare expression="fog"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_fog" /></PartImage></Compare>
-                            <Compare expression="rain"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_rain" /></PartImage></Compare>
-                            <Compare expression="snow"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_snow" /></PartImage></Compare>
-                            <Compare expression="storm"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_storm" /></PartImage></Compare>
-                            <Compare expression="wind"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_wind" /></PartImage></Compare>
+                            <Compare expression="clear_day"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_sun" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="clear_night"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_moon" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="cloudy"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_cloud" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="partly"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_partly" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="fog"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_fog" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="rain"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_rain" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="snow"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_snow" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="storm"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_storm" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Compare expression="wind"><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <InlineImage resource="w_wind" width="32" height="32" /><Template> %s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Compare>
+                            <Default><PartText x="45" y="48" width="360" height="40" name="weather_and_date">
+                                <Text align="CENTER">
+                                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                                        <Template>%s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                                    </Font>
+                                </Text>
+                            </PartText></Default>
                         </Condition>
-                        <PartText x="65" y="50" width="320" height="36" name="weather_and_date">
-                <Text align="CENTER">
-                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
-                        <Template>%s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
-                    </Font>
-                </Text>
-            </PartText>
                     </Group>
                 </Compare>
                 <Default><PartText x="65" y="50" width="320" height="36" name="date">
@@ -301,8 +355,8 @@
             <RoundRectangle x="0" y="0" width="0" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5"><Transform target="width" value="clamp([STEP_PERCENT], 0, 100) * 0.84" /><Fill color="#FF63B3B1" /></RoundRectangle>
         </PartDraw>
 
-        <!-- Right of it the battery. -->
-        <Group x="254" y="14" width="76" height="36" name="battery">
+        <!-- Right of phone and Wi-Fi. -->
+        <Group x="231" y="14" width="76" height="36" name="battery">
             <Variant mode="AMBIENT" target="alpha" value="150" />
             <PartDraw x="0" y="0" width="30" height="36">
                 <RoundRectangle x="1" y="11" width="23" height="14" cornerRadiusX="4" cornerRadiusY="4"><Stroke color="#FFCFE6E3" thickness="2.2" /></RoundRectangle>
@@ -320,13 +374,13 @@
 
 
         <!-- Every value can be tapped, and leads to where it comes from. -->
-        <PartDraw x="195" y="4" width="60" height="48" name="tap_weather">
+        <PartDraw x="85" y="50" width="113" height="42" name="tap_weather">
             <Launch target="at.stefl.kinora/at.stefl.kinora.wear.WeatherPage" />
-            <Rectangle x="0" y="0" width="60" height="48"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="113" height="42"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
-        <PartDraw x="105" y="52" width="240" height="40" name="tap_date">
+        <PartDraw x="200" y="50" width="165" height="42" name="tap_date">
             <Launch target="CALENDAR" />
-            <Rectangle x="0" y="0" width="240" height="40"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="165" height="42"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
         <PartDraw x="70" y="104" width="310" height="100" name="tap_time">
             <Launch target="ALARM" />
@@ -336,9 +390,9 @@
             <Launch target="at.stefl.kinora/at.stefl.kinora.wear.MainActivity" />
             <Rectangle x="0" y="0" width="146" height="70"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
-        <PartDraw x="256" y="6" width="80" height="44" name="tap_battery">
+        <PartDraw x="226" y="4" width="84" height="44" name="tap_battery">
             <Launch target="BATTERY_STATUS" />
-            <Rectangle x="0" y="0" width="80" height="44"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="84" height="44"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
 
         <ComplicationSlot slotId="1" name="calories" displayName="slot_calories" x="300" y="284" width="96" height="76" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
@@ -399,8 +453,8 @@
         </ComplicationSlot>
 
         <!-- The watch remembers the source of a slot by the order in this file. A new one goes last, and none may move. -->
-        <!-- Left of the weather: the phone and the Wi-Fi. -->
-        <ComplicationSlot slotId="6" name="links" displayName="slot_links" x="125" y="0" width="70" height="48" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+        <!-- Above the weather, with the battery: the phone and the Wi-Fi. -->
+        <ComplicationSlot slotId="6" name="links" displayName="slot_links" x="148" y="0" width="70" height="48" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
             <Variant mode="AMBIENT" target="alpha" value="150" />
             <BoundingBox x="0" y="0" width="70" height="48" />
             <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.LinkSource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />

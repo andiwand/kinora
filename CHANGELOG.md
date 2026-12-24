@@ -7,7 +7,7 @@ What changed for people who use Kinora, newest first.
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
 - A new watch face: a lake in the mountains, with a sun that rises and sets when the real one does, and the moon in its real phase at night. The weather
-  stands in the middle and opens the weather app, with phone and Wi-Fi on its left and the battery on its right. Last night's sleep and the next alarm, of the
+  stands beside the temperature and opens the weather app. Above it are phone, Wi-Fi and battery. Last night's sleep and the next alarm, of the
   watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
   band. If some of it stays empty after this update, pick the face once more.
 - Phone and watch app show the same lake as the watch face, under the real sun and moon. The curve of the night has a line with a name for each depth.

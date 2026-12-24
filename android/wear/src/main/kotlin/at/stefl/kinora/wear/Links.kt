@@ -100,10 +100,13 @@ class LinkReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         val pending = goAsync()
         WearApp.scope.launch {
-            // Google's services need a moment to notice the phone.
-            delay(4_000)
-            Sources.refreshLinks(app)
-            pending.finish()
+            try {
+                // Google's services need a moment to notice the phone.
+                delay(4_000)
+                Sources.refreshLinks(app)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }

@@ -28,7 +28,7 @@ The steps can therefore differ a little from the app, which takes the best sourc
 | 3, over the heart rate | `StrapSource` | `SHORT_TEXT` | No |
 | 4, the whole picture | `SunSource` | `RANGED_VALUE` | No |
 | 5, below on the right | `AlarmSource` | `SHORT_TEXT` | No |
-| 6, left of the weather | `LinkSource` | `RANGED_VALUE` | No |
+| 6, above the weather | `LinkSource` | `RANGED_VALUE` | No |
 | 7, below on the left | `SleepSource` | `SHORT_TEXT` | Yes |
 
 **The order of the slots in the file must never change, and a new one goes last.** The watch remembers the source of a slot by its place in the file, not by its
@@ -58,7 +58,8 @@ which would keep it to itself.
 Without the watch app the slots stay empty, and the face still works.
 
 **Everything stands on the middle axis or the same distance left and right of it:** three values at x = 105, 225 and 345; sleep and alarm with their icons outside
-and their text inside; phone and Wi-Fi left of the weather, the battery right of it.
+and their text inside; phone, Wi-Fi and battery centred at the top, and below them one
+centred line with the weather, the temperature and the date. The weather is a picture inside the text, so it moves with its width.
 
 ## What the picture means
 
