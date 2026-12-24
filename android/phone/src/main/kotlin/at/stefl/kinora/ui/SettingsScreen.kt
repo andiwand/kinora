@@ -495,6 +495,7 @@ fun WelcomeScreen(library: Library) {
         rememberPermission(PERMISSIONS_STEPS + PERMISSIONS_LOCATION + PERMISSIONS_NOTIFY) { done() }
     val shore = nightShore(0.86f, 0.74f, palette.background.toArgb(), PHONE_ZOOM)
     Box(Modifier.fillMaxSize().background(palette.background)) {
+        StatusIcons(true)
         ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(300f / 400).clearAndSetSemantics {})
         Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 40.dp).width(300.dp)) {
             Text(stringResource(R.string.welcome), style = Type.headline, color = SKY_INK)

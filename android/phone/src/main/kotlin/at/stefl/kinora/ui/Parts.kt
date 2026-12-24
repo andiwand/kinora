@@ -74,6 +74,7 @@ import at.stefl.kinora.core.Phase
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
+import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.curve
 import at.stefl.kinora.shared.palette
 import java.util.Locale
@@ -219,12 +220,13 @@ fun IconButton(icon: ImageVector, label: String, tint: Color = palette.text, onC
 val locale: Locale
     @Composable get() = LocalConfiguration.current.locales[0]
 
-/** Keeps the clock and the battery readable while a page scrolls below them. */
+/**
+ * Keeps the clock and the battery readable while a page scrolls below them, [from] so many pixels.
+ */
 @Composable
-fun BoxScope.TopFade(scroll: ScrollState) {
-    val moved by remember(scroll) { derivedStateOf { scroll.value > 40 } }
+fun BoxScope.TopFade(scroll: ScrollState, from: Int = 40, back: Color = palette.background) {
+    val moved by remember(scroll, from) { derivedStateOf { scroll.value > from } }
     val shown by animateFloatAsState(if (moved) 1f else 0f, label = "fade")
-    val back = palette.background
     Box(
         Modifier.align(Alignment.TopCenter)
             .fillMaxWidth()
@@ -239,6 +241,17 @@ fun BoxScope.TopFade(scroll: ScrollState) {
             .statusBarsPadding()
             .height(18.dp)
     )
+}
+
+/**
+ * The same for a page that begins with the [sky], until it has scrolled away by [height] pixels.
+ * The icons of the status bar change with it.
+ */
+@Composable
+fun BoxScope.SkyFade(scroll: ScrollState, sky: Shore, height: Int) {
+    val above by remember(scroll, height) { derivedStateOf { scroll.value <= height } }
+    StatusIcons(above || palette.dark)
+    if (above) TopFade(scroll, back = Color(sky.top)) else TopFade(scroll, height)
 }
 
 /** Light or dark icons in the status bar, by what is behind them. */

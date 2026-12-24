@@ -8,7 +8,10 @@ import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Sunrise and sunset in hours of the local day, such as 7.75. */
+/**
+ * Sunrise and sunset in hours of the local day, such as 7.75. In the far north the sun can set
+ * after 24.
+ */
 data class Daylight(val rise: Double, val set: Double)
 
 /**
@@ -28,7 +31,8 @@ fun daylight(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId)
         0.006918 - 0.399912 * cos(year) + 0.070257 * sin(year) - 0.006758 * cos(2 * year) +
             0.000907 * sin(2 * year) - 0.002697 * cos(3 * year) + 0.00148 * sin(3 * year)
     val offset = zone.rules.getOffset(date.atTime(12, 0).atZone(zone).toInstant()).totalSeconds
-    val noon = 12 - minutes / 60 - longitude / 15 + offset / 3600.0
+    // Beyond the date line a clock can be a day ahead of its sun.
+    val noon = (12 - minutes / 60 - longitude / 15 + offset / 3600.0).mod(24.0)
     val north = Math.toRadians(latitude.coerceIn(-89.0, 89.0))
     val edge = sin(Math.toRadians(-0.833))
     val angle = (edge - sin(north) * sin(declination)) / (cos(north) * cos(declination))

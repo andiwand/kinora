@@ -248,7 +248,7 @@
     <string name="why_activity">Physical activity</string>
     <string name="why_activity_hint">to count your steps, and to notice walks, runs and rides</string>
     <string name="why_location">Location</string>
-    <string name="why_location_hint">for the route while you record a workout, and to find the satellites just before</string>
+    <string name="why_location_hint">for the route while you record a workout, to find the satellites just before, and roughly for sunrise and sunset</string>
     <string name="why_notify">Notifications</string>
     <string name="why_notify_hint">to show that a workout is running</string>
     <string name="why_private">No account, no ads, no tracking. Kinora has no server. Only the map behind a route comes from the internet.</string>
@@ -256,7 +256,7 @@
     <string name="privacy_kept">Kept on this phone</string>
     <string name="privacy_kept_hint">Workouts, routes, heart rate, sleep and weight are in the storage of the app. There is no account and no server, and nothing goes into the cloud backup of the phone. It leaves only when you share or save a file.</string>
     <string name="privacy_watch">Between watch and phone</string>
-    <string name="privacy_watch_hint">Watch and phone exchange what they recorded through the services of Google. When they aren\'t near each other this can go over Google\'s servers, encrypted so that only your devices can read it.</string>
+    <string name="privacy_watch_hint">Watch and phone exchange what they recorded, your next alarm and your place to about ten kilometres, for sunrise and sunset, through the services of Google. When they aren\'t near each other this can go over Google\'s servers, encrypted so that only your devices can read it.</string>
     <string name="privacy_health">Health Connect</string>
     <string name="privacy_health_hint">Only when you switch it on. Kinora reads weight, body fat, sleep and heart rate variability to show them, and writes your workouts with distance and heart rate, and your weight, so that other apps you allow can use them.</string>
     <string name="privacy_map">Map</string>

@@ -210,126 +210,130 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         ownVoice = null
     }
 
-    Column(
-        Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
-    ) {
-        Box {
-            val shore = shoreAt(hour, 0.56f, palette.background.toArgb(), PHONE_ZOOM)
-            ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
-            StatusIcons(true)
-            val ink = SKY_INK
-            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Text(
-                    stringResource(sport.label),
-                    Modifier.padding(horizontal = 32.dp).height(190.dp),
-                    style = Type.headline,
-                    color = ink,
-                )
-                Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
-                    Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        for (line in Sport.entries.chunked(3)) Row {
-                            for (choice in line) {
-                                val on = choice == sport
-                                Box(
-                                    Modifier.weight(1f)
-                                        .height(68.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(if (on) palette.lake else Color.Transparent)
-                                        .selectable(on, role = Role.RadioButton) {
-                                            ownSport = choice
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    val ink = if (on) palette.onLake else palette.quiet
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(choice.icon, null, Modifier.size(26.dp), ink)
-                                        Text(
-                                            stringResource(choice.label),
-                                            style = Type.label,
-                                            color = ink,
-                                        )
+    val scroll = rememberScrollState()
+    // Until the first card reaches the clock.
+    val sky = with(LocalDensity.current) { 200.dp.roundToPx() }
+    val shore = shoreAt(hour, 0.56f, palette.background.toArgb(), PHONE_ZOOM)
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box {
+                ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
+                val ink = SKY_INK
+                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
+                    Text(
+                        stringResource(sport.label),
+                        Modifier.padding(horizontal = 32.dp).height(190.dp),
+                        style = Type.headline,
+                        color = ink,
+                    )
+                    Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
+                        Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
+                            for (line in Sport.entries.chunked(3)) Row {
+                                for (choice in line) {
+                                    val on = choice == sport
+                                    Box(
+                                        Modifier.weight(1f)
+                                            .height(68.dp)
+                                            .clip(RoundedCornerShape(24.dp))
+                                            .background(if (on) palette.lake else Color.Transparent)
+                                            .selectable(on, role = Role.RadioButton) {
+                                                ownSport = choice
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val ink = if (on) palette.onLake else palette.quiet
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(choice.icon, null, Modifier.size(26.dp), ink)
+                                            Text(
+                                                stringResource(choice.label),
+                                                style = Type.label,
+                                                color = ink,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    Card(Modifier.fillMaxWidth(), padding = PaddingValues(21.dp, 8.dp)) {
-                        Ready(
-                            stringResource(R.string.gps),
-                            when {
-                                !mayLocate.granted -> stringResource(R.string.gps_off)
-                                accuracy == null -> stringResource(R.string.gps_searching)
-                                else -> stringResource(R.string.gps_ready, accuracy.toInt())
-                            },
-                            accuracy != null && accuracy < 15,
-                            if (mayLocate.granted) null else location.ask,
-                        )
-                        Line()
-                        Ready(
-                            settings.strapName ?: stringResource(R.string.strap),
-                            when {
-                                strap.connected ->
-                                    strap.battery?.let {
-                                        stringResource(R.string.strap_battery, it)
-                                    } ?: stringResource(R.string.strap_ready)
-                                settings.strapAddress == null -> stringResource(R.string.strap_none)
-                                else -> stringResource(R.string.strap_searching)
-                            },
-                            strap.connected,
-                        ) {
-                            if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
+                        Card(Modifier.fillMaxWidth(), padding = PaddingValues(21.dp, 8.dp)) {
+                            Ready(
+                                stringResource(R.string.gps),
+                                when {
+                                    !mayLocate.granted -> stringResource(R.string.gps_off)
+                                    accuracy == null -> stringResource(R.string.gps_searching)
+                                    else -> stringResource(R.string.gps_ready, accuracy.toInt())
+                                },
+                                accuracy != null && accuracy < 15,
+                                if (mayLocate.granted) null else location.ask,
+                            )
+                            Line()
+                            Ready(
+                                settings.strapName ?: stringResource(R.string.strap),
+                                when {
+                                    strap.connected ->
+                                        strap.battery?.let {
+                                            stringResource(R.string.strap_battery, it)
+                                        } ?: stringResource(R.string.strap_ready)
+                                    settings.strapAddress == null ->
+                                        stringResource(R.string.strap_none)
+                                    else -> stringResource(R.string.strap_searching)
+                                },
+                                strap.connected,
+                            ) {
+                                if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
+                            }
                         }
-                    }
-                    if (sport != Sport.STRENGTH || choices.isNotEmpty())
+                        if (sport != Sport.STRENGTH || choices.isNotEmpty())
+                            Card(Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.what_today), style = Type.title)
+                                Pick(
+                                    stringResource(R.string.just_go),
+                                    stringResource(R.string.just_go_hint),
+                                    chosen == null,
+                                ) {
+                                    picked = ""
+                                }
+                                for (workout in choices) Pick(
+                                    workout.title,
+                                    LocalResources.current.summary(workout),
+                                    chosen == workout,
+                                ) {
+                                    picked = writeWorkout(workout)
+                                }
+                                TextButton({ open(Route.Make(sport, null)) }) {
+                                    Text(stringResource(R.string.make_workout))
+                                }
+                            }
                         Card(Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.what_today), style = Type.title)
-                            Pick(
-                                stringResource(R.string.just_go),
-                                stringResource(R.string.just_go_hint),
-                                chosen == null,
-                            ) {
-                                picked = ""
-                            }
-                            for (workout in choices) Pick(
-                                workout.title,
-                                LocalResources.current.summary(workout),
-                                chosen == workout,
-                            ) {
-                                picked = writeWorkout(workout)
-                            }
-                            TextButton({ open(Route.Make(sport, null)) }) {
-                                Text(stringResource(R.string.make_workout))
-                            }
+                            Text(stringResource(R.string.cues), style = Type.title)
+                            Quiet(stringResource(R.string.cues_hint))
+                            Toggle(stringResource(R.string.cue_buzz), "", buzz) { ownBuzz = it }
+                            Toggle(stringResource(R.string.cue_voice), "", voice) { ownVoice = it }
                         }
-                    Card(Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.cues), style = Type.title)
-                        Quiet(stringResource(R.string.cues_hint))
-                        Toggle(stringResource(R.string.cue_buzz), "", buzz) { ownBuzz = it }
-                        Toggle(stringResource(R.string.cue_voice), "", voice) { ownVoice = it }
-                    }
-                    Box(
-                        Modifier.padding(top = 6.dp)
-                            .fillMaxWidth()
-                            .height(84.dp)
-                            .clip(CircleShape)
-                            .background(palette.lake)
-                            .clickable(role = Role.Button) { start() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(R.string.start),
-                            style = Type.sentence,
-                            color = palette.onLake,
+                        Box(
+                            Modifier.padding(top = 6.dp)
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .clip(CircleShape)
+                                .background(palette.lake)
+                                .clickable(role = Role.Button) { start() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.start),
+                                style = Type.sentence,
+                                color = palette.onLake,
+                            )
+                        }
+                        Quiet(
+                            stringResource(R.string.watch_too),
+                            Modifier.padding(horizontal = 12.dp),
                         )
+                        Spacer(Modifier.height(bottom.dp))
                     }
-                    Quiet(
-                        stringResource(R.string.watch_too),
-                        Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(bottom.dp))
                 }
             }
         }
+        SkyFade(scroll, shore, sky)
     }
 }
 

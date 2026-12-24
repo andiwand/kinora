@@ -23,17 +23,24 @@ class Around private constructor(private val context: Context) {
         context.getSharedPreferences("around", Context.MODE_PRIVATE)
 
     /** Latitude and longitude to a tenth of a degree, about ten kilometres. That is enough here. */
-    var place: Pair<Float, Float>?
+    val place: Pair<Float, Float>?
         get() =
             if (!memory.contains("latitude")) null
             else memory.getFloat("latitude", 0f) to memory.getFloat("longitude", 0f)
-        set(value) {
-            if (value == null) return
-            memory.edit {
-                putFloat("latitude", (value.first * 10).roundToInt() / 10f)
-                putFloat("longitude", (value.second * 10).roundToInt() / 10f)
-            }
+
+    /** When somebody was at [place]. */
+    val placeTime: Long
+        get() = memory.getLong("placeTime", 0)
+
+    /** Phone and watch both know places. The newer one counts, so a journey is noticed. */
+    fun wasAt(latitude: Float, longitude: Float, time: Long) {
+        if (time <= placeTime) return
+        memory.edit {
+            putFloat("latitude", (latitude * 10).roundToInt() / 10f)
+            putFloat("longitude", (longitude * 10).roundToInt() / 10f)
+            putLong("placeTime", time)
         }
+    }
 
     /** The next alarm of the phone, on the watch. 0 is none. */
     var phoneAlarm: Long
@@ -59,7 +66,7 @@ class Around private constructor(private val context: Context) {
         manager.allProviders
             .mapNotNull { manager.getLastKnownLocation(it) }
             .maxByOrNull { it.time }
-            ?.let { place = it.latitude.toFloat() to it.longitude.toFloat() }
+            ?.let { wasAt(it.latitude.toFloat(), it.longitude.toFloat(), it.time) }
     }
 
     /** Without a known place the day is twelve hours long. */

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,137 +98,139 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     var weighing by rememberSaveable { mutableStateOf(false) }
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
-    Column(
-        Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
-    ) {
-        Box {
-            val shore =
-                shoreAt(hour, 0.553f, palette.background.toArgb(), PHONE_ZOOM, bodyX = 0.84f)
-            ShoreView(
-                shore,
-                Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
-            )
-            StatusIcons(true)
-            val ink = SKY_INK
-            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
-                    Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
-                    Text(
-                        bodySentence(resting, variability),
-                        Modifier.width(270.dp),
-                        style = Type.headline,
-                        color = ink,
-                    )
-                }
-                Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
-                    Pair2(
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.vo2max),
-                                vo2max.lastOrNull()?.let { (_, e) -> Format.orNone(e.value) },
-                                "",
-                                vo2max.map { (_, e) -> e.value },
-                                palette.lake,
-                                stringResource(R.string.vo2max_none),
-                            ) {
-                                open(Route.Vo2max)
+    val scroll = rememberScrollState()
+    // Until the first card reaches the clock.
+    val sky = with(LocalDensity.current) { 160.dp.roundToPx() }
+    val shore = shoreAt(hour, 0.553f, palette.background.toArgb(), PHONE_ZOOM, bodyX = 0.84f)
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box {
+                ShoreView(
+                    shore,
+                    Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
+                )
+                val ink = SKY_INK
+                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
+                    Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
+                        Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
+                        Text(
+                            bodySentence(resting, variability),
+                            Modifier.width(270.dp),
+                            style = Type.headline,
+                            color = ink,
+                        )
+                    }
+                    Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
+                        Pair2(
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.vo2max),
+                                    vo2max.lastOrNull()?.let { (_, e) -> Format.orNone(e.value) },
+                                    "",
+                                    vo2max.map { (_, e) -> e.value },
+                                    palette.lake,
+                                    stringResource(R.string.vo2max_none),
+                                ) {
+                                    open(Route.Vo2max)
+                                }
+                            },
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.resting_heart),
+                                    resting.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                    stringResource(R.string.bpm),
+                                    resting.reversed().map { r -> r.value },
+                                    palette.heart,
+                                    stringResource(R.string.resting_none),
+                                ) {
+                                    open(Route.Follow(Trend.RESTING))
+                                }
+                            },
+                        )
+                        Pair2(
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.variability),
+                                    variability.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                    stringResource(R.string.ms),
+                                    variability.reversed().map { r -> r.value },
+                                    palette.dusk,
+                                    stringResource(R.string.variability_none),
+                                ) {
+                                    open(Route.Follow(Trend.VARIABILITY))
+                                }
+                            },
+                            {
+                                val asleep = nights.map { n -> n.toNight().asleep.toDouble() }
+                                Tile(
+                                    it,
+                                    stringResource(R.string.sleep_average),
+                                    if (asleep.isEmpty()) null
+                                    else hoursText(asleep.average().toLong()),
+                                    "",
+                                    asleep.reversed(),
+                                    palette.dusk,
+                                    stringResource(R.string.resting_none),
+                                ) {
+                                    open(Route.Follow(Trend.SLEEP))
+                                }
+                            },
+                        )
+                        Pair2(
+                            {
+                                val highest = workouts.mapNotNull { w ->
+                                    w.highestHeartRate?.toDouble()
+                                }
+                                Tile(
+                                    it,
+                                    stringResource(R.string.highest_heart),
+                                    highest.maxOrNull()?.let { h -> Format.orNone(h) },
+                                    stringResource(R.string.bpm),
+                                    highest.reversed().takeLast(20),
+                                    palette.heart,
+                                    stringResource(R.string.highest_none),
+                                ) {
+                                    open(Route.Follow(Trend.HIGHEST))
+                                }
+                            },
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.weight),
+                                    weight.firstOrNull()?.let { r -> Format.decimal(r.value, 1) },
+                                    stringResource(R.string.kg),
+                                    weight.reversed().map { r -> r.value },
+                                    palette.moss,
+                                    stringResource(R.string.weight_none),
+                                ) {
+                                    if (weight.isEmpty()) weighing = true
+                                    else open(Route.Follow(Trend.WEIGHT))
+                                }
+                            },
+                        )
+                        if (fat.isNotEmpty())
+                            Card(Modifier.fillMaxWidth(), { open(Route.Follow(Trend.FAT)) }) {
+                                Quiet(stringResource(R.string.body_fat))
+                                Number(Format.decimal(fat.first().value, 1), "%")
+                                Spark(
+                                    fat.reversed().map { it.value },
+                                    palette.moss,
+                                    Modifier.padding(top = 8.dp),
+                                )
                             }
-                        },
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.resting_heart),
-                                resting.firstOrNull()?.let { r -> Format.orNone(r.value) },
-                                stringResource(R.string.bpm),
-                                resting.reversed().map { r -> r.value },
-                                palette.heart,
-                                stringResource(R.string.resting_none),
-                            ) {
-                                open(Route.Follow(Trend.RESTING))
-                            }
-                        },
-                    )
-                    Pair2(
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.variability),
-                                variability.firstOrNull()?.let { r -> Format.orNone(r.value) },
-                                stringResource(R.string.ms),
-                                variability.reversed().map { r -> r.value },
-                                palette.dusk,
-                                stringResource(R.string.variability_none),
-                            ) {
-                                open(Route.Follow(Trend.VARIABILITY))
-                            }
-                        },
-                        {
-                            val asleep = nights.map { n -> n.toNight().asleep.toDouble() }
-                            Tile(
-                                it,
-                                stringResource(R.string.sleep_average),
-                                if (asleep.isEmpty()) null
-                                else hoursText(asleep.average().toLong()),
-                                "",
-                                asleep.reversed(),
-                                palette.dusk,
-                                stringResource(R.string.resting_none),
-                            ) {
-                                open(Route.Follow(Trend.SLEEP))
-                            }
-                        },
-                    )
-                    Pair2(
-                        {
-                            val highest = workouts.mapNotNull { w ->
-                                w.highestHeartRate?.toDouble()
-                            }
-                            Tile(
-                                it,
-                                stringResource(R.string.highest_heart),
-                                highest.maxOrNull()?.let { h -> Format.orNone(h) },
-                                stringResource(R.string.bpm),
-                                highest.reversed().takeLast(20),
-                                palette.heart,
-                                stringResource(R.string.highest_none),
-                            ) {
-                                open(Route.Follow(Trend.HIGHEST))
-                            }
-                        },
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.weight),
-                                weight.firstOrNull()?.let { r -> Format.decimal(r.value, 1) },
-                                stringResource(R.string.kg),
-                                weight.reversed().map { r -> r.value },
-                                palette.moss,
-                                stringResource(R.string.weight_none),
-                            ) {
-                                if (weight.isEmpty()) weighing = true
-                                else open(Route.Follow(Trend.WEIGHT))
-                            }
-                        },
-                    )
-                    if (fat.isNotEmpty())
-                        Card(Modifier.fillMaxWidth(), { open(Route.Follow(Trend.FAT)) }) {
-                            Quiet(stringResource(R.string.body_fat))
-                            Number(Format.decimal(fat.first().value, 1), "%")
-                            Spark(
-                                fat.reversed().map { it.value },
-                                palette.moss,
-                                Modifier.padding(top = 8.dp),
-                            )
-                        }
-                    Quiet(
-                        stringResource(R.string.not_medical),
-                        Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(bottom.dp))
+                        Quiet(
+                            stringResource(R.string.not_medical),
+                            Modifier.padding(horizontal = 12.dp),
+                        )
+                        Spacer(Modifier.height(bottom.dp))
+                    }
                 }
             }
         }
+        SkyFade(scroll, shore, sky)
     }
     if (weighing) WeighDialog(library, weight.firstOrNull()) { weighing = false }
 }

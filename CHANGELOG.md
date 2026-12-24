@@ -9,7 +9,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - A new watch face: a lake in the mountains, with a sun that rises and sets when the real one does, and the moon in its real phase at night. The weather
   stands beside the temperature and opens the weather app. Above it are phone, Wi-Fi and battery. Last night's sleep and the next alarm, of the
   watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
-  band. If some of it stays empty after this update, pick the face once more.
+  band. If a value is missing after this update, or your alarm doesn't show, pick the face once more.
 - Phone and watch app show the same lake as the watch face, under the real sun and moon. The curve of the night has a line with a name for each depth.
 - Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
   model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.

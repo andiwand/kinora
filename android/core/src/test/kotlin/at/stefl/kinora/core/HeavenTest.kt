@@ -28,6 +28,13 @@ class HeavenTest {
     }
 
     @Test
+    fun theDateLineMovesNoSunrise() {
+        val samoa = daylight(LocalDate.of(2026, 12, 21), -13.8, -171.8, ZoneId.of("Pacific/Apia"))
+        assertEquals(hour(5, 58), samoa.rise, 0.1)
+        assertEquals(hour(18, 53), samoa.set, 0.1)
+    }
+
+    @Test
     fun farNorthHasDaysWithoutNight() {
         val zone = ZoneId.of("Europe/Oslo")
         assertEquals(Daylight(0.0, 24.0), daylight(LocalDate.of(2026, 6, 21), 69.6, 18.9, zone))

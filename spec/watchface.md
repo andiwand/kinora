@@ -63,10 +63,10 @@ centred line with the weather, the temperature and the date. The weather is a pi
 
 ## What the picture means
 
-- **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. Behind clouds, rain and snow it is pale.
+- **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. In the far north it can set after midnight. Behind clouds, rain and snow it is pale.
 - **The moon** goes the same way from sunset to sunrise, in one of eight phases as seen from the north. When the real moon rises isn't shown.
 - **The sky and the land** fade into each other: morning and evening colours within 1.3 hours of sunrise and sunset, day between them, else night.
-- **The place** is known to a tenth of a degree, from the last position the phone or the watch has. Nothing switches a receiver on for it. Without a place
+- **The place** is known to a tenth of a degree, from the last position the phone or the watch has; the newer one counts. Nothing switches a receiver on for it. Without a place
   the sun shines from 6:00 to 18:00.
 - **The apps** draw the same lake (`Shore.kt`, `Land.kt`), with the outlines from `land_day.svg`. Change both together.
 - Rain and snow are drawn into the sky when the weather says so.

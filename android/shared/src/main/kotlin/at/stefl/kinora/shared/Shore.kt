@@ -145,6 +145,10 @@ data class Shore(
     /** Where the sun or moon stands, for places where text would meet it. */
     val bodyX: Float? = null,
 ) {
+    /** The colour at the upper edge. */
+    val top: Int
+        get() = Light.at(hour, day).sky[0]
+
     fun draw(canvas: Canvas, width: Float, height: Float) {
         // In the north a summer evening can end after midnight: 0:10 is 24:10 of the day before.
         val hour = if (hour + 24 <= day.set) hour + 24 else hour

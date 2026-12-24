@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -100,14 +101,15 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
         val width = maxWidth
         val scroll = rememberScrollState()
+        // Until the first card reaches the clock.
+        val sky = with(LocalDensity.current) { (width * (250f / 300) - 50.dp).roundToPx() }
+        val shore = shoreAt(hour, 0.72f, palette.background.toArgb(), PHONE_ZOOM)
         Column(Modifier.verticalScroll(scroll)) {
             Box {
-                val shore = shoreAt(hour, 0.72f, palette.background.toArgb(), PHONE_ZOOM)
                 ShoreView(
                     shore,
                     Modifier.fillMaxWidth().aspectRatio(300f / 330).clearAndSetSemantics {},
                 )
-                StatusIcons(true)
                 val ink = SKY_INK
                 Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 14.dp)) {
                     Row(Modifier.fillMaxWidth()) {
@@ -151,7 +153,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 }
             }
         }
-        TopFade(scroll)
+        SkyFade(scroll, shore, sky)
     }
 }
 

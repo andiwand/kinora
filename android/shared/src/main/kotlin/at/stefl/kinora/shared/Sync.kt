@@ -142,6 +142,7 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
                 around.place?.let { (latitude, longitude) ->
                     dataMap.putFloat("latitude", latitude)
                     dataMap.putFloat("longitude", longitude)
+                    dataMap.putLong("placeTime", around.placeTime)
                 }
             }
         }
@@ -271,7 +272,11 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
                 val around = Around.of(context)
                 around.phoneAlarm = map.getLong("alarm")
                 if (map.containsKey("latitude"))
-                    around.place = map.getFloat("latitude") to map.getFloat("longitude")
+                    around.wasAt(
+                        map.getFloat("latitude"),
+                        map.getFloat("longitude"),
+                        map.getLong("placeTime"),
+                    )
                 aroundChanged()
             }
             path == SETTINGS ->

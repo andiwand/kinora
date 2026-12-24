@@ -67,10 +67,6 @@ object Sources {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-
-    /** A day like any other, for the lists where one chooses a source. */
-    val EXAMPLE =
-        listOf(0, 0, 0, 0, 0, 0, 180, 3400, 640, 210, 320, 160, 1240, 380, 190, 270, 240, 980, 476)
 }
 
 abstract class TextSource(

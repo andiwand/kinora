@@ -20,7 +20,6 @@ import at.stefl.kinora.core.TrackPoint
 import java.time.LocalDate
 import java.util.Random
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
@@ -158,8 +157,6 @@ class DemoReceiver : BroadcastReceiver() {
         val seconds = if (back == 0L) 2590 else 1700 + random.nextInt(1500)
         val pace = 3.05 + (42 - back) * 0.003 + random.nextDouble() * 0.12
         val fitness = 152 - (42 - back) * 0.12
-        // An invented loop. The place is Central Park, the hills are not.
-        val radius = seconds * pace / 7.6
         val track = mutableListOf<TrackPoint>()
         val heart = mutableListOf<Sample>()
         val steps = mutableListOf<Sample>()
@@ -169,15 +166,15 @@ class DemoReceiver : BroadcastReceiver() {
         var total = 0.0
         val style = random.nextGaussian()
         for (s in 0..seconds) {
-            val part = s.toDouble() / seconds + 0.012 * sin(s / 170.0) * sin(PI * s / seconds)
-            val a = part * 2 * PI
-            val r = radius * (1 + 0.22 * sin(3 * a + 1) + 0.12 * sin(5 * a))
-            val height = 260 + 34 * sin(a - 1.2) + 9 * sin(a * 3)
+            // A little faster and slower on the way, as people run.
+            val metres = pace * (s + 9 * sin(s / 170.0) * sin(PI * s / seconds))
+            val (latitude, longitude) = DemoLoop.at(metres)
+            val height = DemoLoop.height(metres)
             track +=
                 TrackPoint(
                     s * 1000L,
-                    40.7825 + (r * sin(a) + random.nextGaussian()) / 111_195,
-                    -73.9655 + (r * cos(a) + random.nextGaussian()) / 84_200,
+                    latitude + random.nextGaussian() / 111_195,
+                    longitude + random.nextGaussian() / 84_200,
                     height + random.nextGaussian(),
                     3.5,
                 )
