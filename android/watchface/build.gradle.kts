@@ -10,16 +10,12 @@ android {
         applicationId = "at.stefl.kinora.watchface"
         minSdk = 34
         targetSdk = 37
-        versionCode = 1000
-        versionName = "0.1.0"
     }
 
     // The format allows no code at all: no Kotlin library, and R8 drops the generated classes.
     enableKotlin = false
     buildTypes {
         configureEach { isMinifyEnabled = true }
-        if (providers.gradleProperty("debugKey").isPresent)
-            release { signingConfig = signingConfigs.getByName("debug") }
     }
 
     lint {

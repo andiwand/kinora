@@ -10,10 +10,10 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
   stands beside the temperature and opens the weather app. Above it are phone, Wi-Fi and battery. Last night's sleep and the next alarm, of the
   watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
   band. If a value is missing after this update, or your alarm doesn't show, pick the face once more.
-- Import a whole Google Takeout, with everything from Google Fit and Google Health at once: workouts with route, heart rate and running form, sleep, steps and heart rate of
+- Import a whole Google Takeout at once: workouts with route, heart rate and running form, sleep, steps and heart rate of
   every minute, weight and the values of your nights. Settings, Import files. It takes some minutes, and doing it again changes nothing.
 - Readiness: a number each morning from your variability, resting heart rate and sleep against your own last month, and what to do with the day. When breathing or skin temperature leave
-  your usual too, you may be getting ill, and Kinora advises against sports. You can also say yourself that you don't feel well.
+  your usual too, it suggests an easy day or a rest. You can also say yourself that you don't feel well.
 - Breathing rate, blood oxygen and skin temperature stand on the body page and beside each night, from Health Connect or an import. If you use Health Connect already, allow them
   once more in the settings.
 - Stress signs: how long your heart beat clearly faster than usual while you were still. It can't tell stress from coffee or heat, and says so.
@@ -43,7 +43,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - A strap that is connected but says nothing for a minute is connected anew, and a lost one is tried again and again.
 - Steps made while a workout is paused no longer raise its cadence.
 - After a backup is restored, the watch gets your goals and settings too.
-- A page in the settings says where your data is kept and where it goes.
+- A page in the settings says where your data is kept and where it goes. Another lists what Kinora is built with, and the licences.
 
 - Walks, runs and rides of ten minutes and more become workouts even when you didn't press start,
   without a route. For a ride you can enter the distance. Delete what you don't want, or switch it off in the settings to be asked first.

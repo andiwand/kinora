@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Advice
 import at.stefl.kinora.core.Away
-import at.stefl.kinora.core.Illness
 import at.stefl.kinora.core.NightSign
 import at.stefl.kinora.core.Readiness
+import at.stefl.kinora.core.Unusual
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.palette
 import java.time.LocalDate
@@ -33,8 +33,8 @@ fun adviceOf(readiness: Readiness): String =
     stringResource(
         when {
             readiness.unwell -> R.string.advice_unwell
-            readiness.illness == Illness.POSSIBLE -> R.string.advice_ill
-            readiness.illness == Illness.UNUSUAL -> R.string.advice_unusual
+            readiness.unusual == Unusual.CLEARLY -> R.string.advice_rest
+            readiness.unusual == Unusual.ONCE -> R.string.advice_unusual
             readiness.advice == Advice.EASY -> R.string.advice_easy
             readiness.advice == Advice.NORMAL && readiness.signs.any { it.strain >= 2 } ->
                 R.string.advice_one
@@ -122,7 +122,7 @@ fun ReadinessScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit)
         Card(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.how_worked_out), style = Type.title)
             Quiet(stringResource(R.string.what_readiness), Modifier.padding(top = 6.dp))
-            Quiet(stringResource(R.string.readiness_ill), Modifier.padding(top = 10.dp))
+            Quiet(stringResource(R.string.readiness_unusual), Modifier.padding(top = 10.dp))
         }
         Quiet(stringResource(R.string.not_medical), Modifier.padding(horizontal = 12.dp))
     }

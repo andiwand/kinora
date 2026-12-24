@@ -144,7 +144,7 @@ Minutes of a day in which the heart beat at least 15 beats faster than usual, fo
 awake and still. Still means no step in the last ten minutes, no sleep, and no workout or its first half hour afterwards. Usual is the median of the days'
 medians while still, over the last 14 days; with fewer than five of them nothing is said, nor with less than two hours of such minutes.
 
-**This isn't a measure of stress.** Coffee, heat, an illness or a film do the same, and the app says so. Compared with four months of the
+**This isn't a measure of stress.** Coffee, heat or a film do the same, and the app says so. Compared with four months of the
 moments that Google's app noticed with the skin sensor of a Pixel Watch, the two agreed no more often than by chance, so they are never shown as one.
 That sensor isn't open to other apps; its moments come only with an import, as a value of their own.
 
@@ -165,14 +165,14 @@ easy, from 65 on it is a day for something hard.
 The first two weights come from 734 days of one Pixel Watch wearer: fitted to Google's own readiness on the first half, they gave the second half with a correlation of 0.94 and 5 points
 off on average. How sleep counts is a decision, not a measurement: Google's number hardly moves with it.
 
-**Signs of an illness** are breathing rate or skin temperature two standard deviations above the usual, together with at least one more of the five values (also resting heart
+**Unusual nights** are those with a breathing rate or skin temperature two standard deviations above the usual, together with at least one more of the five values (also resting heart
 rate up, variability or oxygen down). Hard training moves only the heart, so the heart alone is no such sign.
 
 - One night like that is **unusual**: the number stays below 30, and the advice is to take it easy. Most often the next night is ordinary again.
-- Three signs at once, or a second night after one with signs from 1.5 on, mean **maybe getting ill**: at most 15, and no sports.
+- Three signs at once, or a second night after one with signs from 1.5 on, count as **clearly unusual**: at most 15, and the advice is to rest.
 
-These limits are not tested: nobody had written down when they were ill. That breathing, temperature and resting heart rate rise with an infection is well known, but so does alcohol
-raise them. The app says "may", names the values, and is no diagnosis.
+These limits are not tested: nobody had written down how they felt. An infection moves these values, and so do alcohol, heat and a late meal, which the app can't tell apart.
+So it shows the values and suggests rest, and **never names an illness**: it is no medical device.
 
 **The user knows best.** "I don't feel well" means rest on that day and easy on the next, whatever was measured. It is kept, so that the limits can be tested one day.
 

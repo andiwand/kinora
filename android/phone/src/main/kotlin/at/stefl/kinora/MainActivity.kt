@@ -44,6 +44,7 @@ import at.stefl.kinora.ui.FormScreen
 import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
+import at.stefl.kinora.ui.LicencesScreen
 import at.stefl.kinora.ui.LiveScreen
 import at.stefl.kinora.ui.MakePlanScreen
 import at.stefl.kinora.ui.MakeScreen
@@ -156,6 +157,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             Route.Readiness -> navigation.navigate("readiness")
             Route.Gear -> navigation.navigate("gear")
             Route.Privacy -> navigation.navigate("privacy")
+            Route.Licences -> navigation.navigate("licences")
         }
     }
 
@@ -279,6 +281,7 @@ private fun Pages(
         composable("strap") { StrapScreen(library, back) }
         composable("gear") { GearScreen(library, back) }
         composable("privacy") { PrivacyScreen(back) }
+        composable("licences") { LicencesScreen(back) }
         composable("vo2max") { Vo2maxScreen(library, back) }
         composable("readiness") { ReadinessScreen(library, open, back) }
     }

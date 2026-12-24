@@ -271,6 +271,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 if (!busy && read == null) importing.launch(arrayOf("*/*"))
             }
             Choice(stringResource(R.string.privacy), "") { open(Route.Privacy) }
+            Choice(stringResource(R.string.licences), "") { open(Route.Licences) }
             Choice(stringResource(R.string.bring_back), "") {
                 scope.launch {
                     val count = library.restoreDeleted()

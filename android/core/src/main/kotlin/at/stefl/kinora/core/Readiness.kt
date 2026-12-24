@@ -45,19 +45,19 @@ enum class Advice {
     REST,
 }
 
-enum class Illness {
-    NONE,
+enum class Unusual {
+    NO,
     /** One night out of the ordinary. Often it was the evening before. */
-    UNUSUAL,
+    ONCE,
     /** Many signs at once, or for the second night. */
-    POSSIBLE,
+    CLEARLY,
 }
 
 data class Readiness(
     /** 1 to 100. Null when only the user said how they feel. */
     val score: Int?,
     val advice: Advice,
-    val illness: Illness,
+    val unusual: Unusual,
     val signs: List<Away>,
     /** Minutes of sleep missing against the usual. */
     val shortBy: Long,
@@ -98,30 +98,29 @@ fun readiness(
             else -> 61 - part(variability, 13.5) - part(resting, 4.5)
         }
     if (body == null && !unwell) return null
-    val illness =
+    val unusual =
         when {
-            odd(signs, 2.0) >= 3 || odd(signs, 2.0) >= 2 && odd(before, 1.5) >= 2 ->
-                Illness.POSSIBLE
-            odd(signs, 2.0) >= 2 -> Illness.UNUSUAL
-            else -> Illness.NONE
+            odd(signs, 2.0) >= 3 || odd(signs, 2.0) >= 2 && odd(before, 1.5) >= 2 -> Unusual.CLEARLY
+            odd(signs, 2.0) >= 2 -> Unusual.ONCE
+            else -> Unusual.NO
         }
     // An hour less now and then is nothing.
     val slept = body?.minus(((shortBy - 60) / 60.0 * 5).coerceIn(0.0, 20.0))
     val most =
         when {
-            unwell || illness == Illness.POSSIBLE -> 15
-            illness == Illness.UNUSUAL -> LOW - 1
+            unwell || unusual == Unusual.CLEARLY -> 15
+            unusual == Unusual.ONCE -> LOW - 1
             else -> 100
         }
     val score = slept?.roundToInt()?.coerceIn(1, most)
     val advice =
         when {
-            unwell || illness == Illness.POSSIBLE -> Advice.REST
+            unwell || unusual == Unusual.CLEARLY -> Advice.REST
             unwellBefore || score!! < LOW -> Advice.EASY
             score < HIGH -> Advice.NORMAL
             else -> Advice.GO
         }
-    return Readiness(score, advice, illness, signs, shortBy, unwell)
+    return Readiness(score, advice, unusual, signs, shortBy, unwell)
 }
 
 private const val LOW = 30

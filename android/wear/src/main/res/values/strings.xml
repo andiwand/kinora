@@ -20,7 +20,7 @@
     <string name="minutes_moving">%1$d min moving</string>
     <string name="why_always">One more: allow the heart rate all the time. That is how nights and your resting heart rate come about.</string>
     <string name="why_first">Kinora counts steps, heart rate and routes. It has no account and no server.</string>
-    <string name="why_data">The numbers are kept on this watch and go to Kinora on your phone. When the phone isn\'t near, Google may pass them on, encrypted so that only your devices can read them.</string>
+    <string name="why_data">The numbers are kept on this watch and go to Kinora on your phone. When the phone isn\'t near they can go over the internet, encrypted so that only your devices can read them.</string>
     <string name="allow">Allow</string>
     <string name="later">Later</string>
     <plurals name="moving_floors">

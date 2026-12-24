@@ -38,7 +38,7 @@ class ReadinessTest {
         assertEquals(Advice.GO, fresh.advice)
         val tired = readiness(night(NightSign.VARIABILITY to 2.5, NightSign.RESTING to 1.0))!!
         assertEquals(Advice.EASY, tired.advice)
-        assertEquals(Illness.NONE, tired.illness)
+        assertEquals(Unusual.NO, tired.unusual)
         assertNull(readiness(emptyList()))
         assertNull(readiness(night(NightSign.BREATHING to 0.0)))
     }
@@ -52,7 +52,7 @@ class ReadinessTest {
     }
 
     @Test
-    fun signsOfAnIllness() {
+    fun unusualNights() {
         val odd =
             night(
                 NightSign.VARIABILITY to 0.0,
@@ -60,20 +60,20 @@ class ReadinessTest {
                 NightSign.TEMPERATURE to 2.4,
             )
         val once = readiness(odd)!!
-        assertEquals(Illness.UNUSUAL, once.illness)
+        assertEquals(Unusual.ONCE, once.unusual)
         assertEquals(Advice.EASY, once.advice)
         assertEquals(29, once.score)
         val twice = readiness(odd, before = odd)!!
-        assertEquals(Illness.POSSIBLE, twice.illness)
+        assertEquals(Unusual.CLEARLY, twice.unusual)
         assertEquals(Advice.REST, twice.advice)
         assertEquals(15, twice.score)
         assertEquals(
-            Illness.POSSIBLE,
-            readiness(odd + away(NightSign.BREATHING, 2.0))!!.illness,
+            Unusual.CLEARLY,
+            readiness(odd + away(NightSign.BREATHING, 2.0))!!.unusual,
         )
-        // Hard training does this too, so it is no sign of an illness.
+        // Hard training does this too, so it is not unusual.
         val trained = night(NightSign.VARIABILITY to 2.5, NightSign.RESTING to 2.5)
-        assertEquals(Illness.NONE, readiness(trained, before = trained)!!.illness)
+        assertEquals(Unusual.NO, readiness(trained, before = trained)!!.unusual)
     }
 
     @Test

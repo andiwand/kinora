@@ -3,7 +3,7 @@
 **See how your day went.** Your training, sleep and every step, on your own devices.
 
 Kinora is an open-source fitness and health app for Android phones and Wear OS watches, with its own
-watch face. It is meant to replace Google Fit, Google Health and the training side of Strava. No account, no
+watch face. It records your workouts, days and nights. No account, no
 ads, no tracking.
 
 Above your day lies a lake in the mountains. The sun rises and sets there when the real one does, and at night the moon takes over.
@@ -14,7 +14,7 @@ Above your day lies a lake in the mountains. The sun rises and sets there when t
 - **All day** steps, floors, moving minutes, calories and heart rate; walks, runs and rides you forgot to start
   become workouts by themselves, and workouts can be joined
 - **At night** when and how long you slept, with an estimate of the phases
-- **In the morning** how ready you are for something hard, and a word of caution when you may be getting ill
+- **In the morning** how ready you are for something hard
 - **Connects** to heart rate straps such as the Polar Verity Sense, RENPHO scales and Health Connect
 - **Yours:** import GPX, TCX and a whole Google Takeout, export GPX, back up everything into one file
 

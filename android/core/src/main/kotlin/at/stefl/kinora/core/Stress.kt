@@ -26,7 +26,7 @@ fun usualStill(still: Map<Long, Int>): Double? =
 
 /**
  * The minutes in which the heart beat clearly faster than [usual], for five of them at least,
- * though nobody moved. Stress does that, and so do coffee, heat, an illness or a good film.
+ * though nobody moved. Stress does that, and so do coffee, heat or a good film.
  */
 fun raisedMinutes(still: Map<Long, Int>, usual: Double): Int {
     var sum = 0

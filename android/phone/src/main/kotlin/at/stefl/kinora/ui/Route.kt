@@ -43,4 +43,6 @@ sealed interface Route {
     data object Gear : Route
 
     data object Privacy : Route
+
+    data object Licences : Route
 }

@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.about.libraries)
 }
 
 android {
@@ -11,9 +12,6 @@ android {
         applicationId = "at.stefl.kinora"
         minSdk = 34
         targetSdk = 37
-        // The phone app has the same application ID, so this is its code plus one.
-        versionCode = 1001
-        versionName = "0.1.0"
     }
 
     buildTypes {
@@ -21,9 +19,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // For one's own devices: as fast as a real release, without a key for it.
-            if (providers.gradleProperty("debugKey").isPresent)
-                signingConfig = signingConfigs.getByName("debug")
         }
     }
 
