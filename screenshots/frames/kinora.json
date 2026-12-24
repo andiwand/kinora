@@ -1,0 +1,100 @@
+{
+  "_comment": [
+    "The store pictures of Kinora: the background and the headline of each screen. storeframe draws",
+    "them (https://github.com/andiwand/storeframe). One entry per screen, in the order of the store,",
+    "with the names that scripts/screenshots/capture.py writes. `headline` has two lines: the first is",
+    "light, the second bold. The backgrounds are the lake, from day to night."
+  ],
+  "style": "plain",
+  "font": "../../assets/font/HankenGrotesk.ttf",
+  "backgrounds": {
+    "day": [
+      "#5FA3A7",
+      "#2F7F84"
+    ],
+    "lake": [
+      "#3E8E92",
+      "#1F626B"
+    ],
+    "deep": [
+      "#2F7F84",
+      "#17505A"
+    ],
+    "night": [
+      "#1A454F",
+      "#07181C"
+    ]
+  },
+  "screens": [
+    {
+      "name": "01-day",
+      "background": "day",
+      "headline": {
+        "en-US": [
+          "See how",
+          "your day went."
+        ]
+      }
+    },
+    {
+      "name": "02-live",
+      "background": "deep",
+      "headline": {
+        "en-US": [
+          "While you train,",
+          "only what matters."
+        ]
+      }
+    },
+    {
+      "name": "03-route",
+      "background": "day",
+      "headline": {
+        "en-US": [
+          "Afterwards,",
+          "the whole way."
+        ]
+      }
+    },
+    {
+      "name": "04-sleep",
+      "background": "night",
+      "headline": {
+        "en-US": [
+          "Then rest,",
+          "and see how deep."
+        ]
+      }
+    },
+    {
+      "name": "05-readiness",
+      "background": "lake",
+      "headline": {
+        "en-US": [
+          "In the morning,",
+          "how ready you are."
+        ]
+      }
+    },
+    {
+      "name": "06-training",
+      "background": "lake",
+      "headline": {
+        "en-US": [
+          "Week by week,",
+          "what it adds up to."
+        ]
+      }
+    },
+    {
+      "name": "07-body",
+      "background": "deep",
+      "headline": {
+        "en-US": [
+          "And over months,",
+          "the long view."
+        ]
+      }
+    }
+  ]
+}

@@ -37,7 +37,9 @@ person. The devices it is made for: Pixel 9 Pro, Pixel Watch and Polar Verity Se
 | `design/` | The design, as HTML pages that need no build. `2026-12-24-still-soft.html` is the chosen look: Still's shore above, Soft's cards below. Follow it. `2026-12-24-directions.html` is how we got there. |
 | `assets/` | The font (Hanken Grotesk, OFL) and the sources of the watch face's pictures, with `render.sh`. |
 | `website/` | The website, for GitHub Pages: plain HTML and CSS, no build step. Its pictures are screenshots with made-up data. |
-| `.github/workflows/` | CI, with path filters. |
+| `screenshots/`, `scripts/screenshots/` | The store pictures: how they are taken, framed and checked. `screenshots/README.md`. |
+| `android/fastlane/` | The lanes for Google Play, the store listings (`metadata/`), and the forms to fill in by hand (`play-console.md`). |
+| `.github/workflows/` | CI, with path filters: `android.yml`, `website.yml`, `screenshots.yml`, `android-release.yml`. |
 
 Planned: `server/` (see PLAN.md).
 
@@ -71,6 +73,29 @@ Planned: `server/` (see PLAN.md).
   tested only there.
 - Tests use made-up or synthetic data. Never commit a real track, heart rate or export; `/data/` is
   ignored for local ones.
+
+## Releasing
+
+Kinora belongs to the private developer account of Andreas Stefl on Google Play, not to a company.
+
+1. In `CHANGELOG.md`, turn `## Unreleased` into the version. Write what is new into
+   `android/fastlane/metadata/*/en-US/changelogs/default.txt` (at most 500 characters).
+2. Publish a GitHub release with the tag `android-vX.Y.Z`. `android-release.yml` builds and signs the three apps, attaches the
+   APKs, uploads the bundles to internal testing (the watch has its own track, `wear:internal`), takes the store pictures
+   and fills the listings. Its head says which secrets it needs.
+3. Move it on to more testers or to everyone in the Play Console.
+
+- The version code is `(major * 10000 + minor * 100 + patch) * 10`, for the watch app one more. The tag gives the version.
+- A release can be tried with a manual run of the workflow: track `none` uploads nothing.
+- **Changing the signature deletes the data.** Android installs an app only over one with the same signature. There are three: the debug
+  key, the upload key (APKs of the GitHub release) and Google's key (Google Play). To move a device from one to another:
+  1. Open Kinora on the watch and the phone, near each other, until the last workout of the watch is on the phone.
+     The phone never sends old days back to the watch.
+  2. On the phone: Settings, Save a backup. Copy the file off the phone too.
+  3. Uninstall on both, install the new ones, both with the same signature. On the phone: Decide later, Settings, Restore a backup.
+  4. Give the permissions again, switch Health Connect on again, choose the watch face, connect the strap on the watch.
+
+  Tried on a phone emulator on 2026-12-24: every row, recording and setting was the same afterwards. Not tried with a watch.
 
 ## Conventions
 

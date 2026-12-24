@@ -1,0 +1,4 @@
+# Development tools for the store screenshots. CI installs the same versions.
+#   python3 -m venv .venv && .venv/bin/pip install -r scripts/requirements-dev.txt
+pillow==13.0.0
+storeframe==0.2.3

@@ -1,0 +1,200 @@
+# Builds the three apps when a release android-vX.Y.Z is published, attaches the APKs to it, uploads
+# the bundles to Google Play (internal testing) and fills the store listings.
+#
+# The secrets: KINORA_KEYSTORE (base64 of the upload key; Play App Signing keeps the app signing
+# key), KINORA_KEYSTORE_PASSWORD, KINORA_KEY_ALIAS, KINORA_KEY_PASSWORD. Without them, the release
+# gets debug builds, named so, and nothing is uploaded.
+#
+# The upload needs the secret GOOGLE_PLAY_JSON_KEY: the JSON key of the service account play-release,
+# invited in the Play Console to both apps, with "Release apps to testing tracks" and "Manage store
+# presence". Both apps must exist there. Without the key, the upload is skipped with a notice. The
+# repository variable PLAY_RELEASE_STATUS is draft (the default; an app that was never published
+# takes only drafts) or completed.
+#
+# A manual run with listing_only fills the listings again and builds nothing.
+name: android-release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to build (nothing is attached)
+        type: string
+        default: 0.1.0
+      track:
+        description: The track of Google Play (none uploads nothing)
+        type: choice
+        options: [none, internal, alpha, beta, production]
+        default: none
+      listing_only:
+        description: Fill the store listings again and build nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apps:
+    if: (github.event_name == 'workflow_dispatch' && !inputs.listing_only) || startsWith(github.event.release.tag_name, 'android-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      track: ${{ steps.app.outputs.track }}
+      uploaded: ${{ steps.play.outputs.upload }}
+    defaults:
+      run:
+        working-directory: android
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      INPUT_VERSION: ${{ inputs.version }}
+      INPUT_TRACK: ${{ inputs.track }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version and track
+        id: app
+        run: |
+          version="${INPUT_VERSION}"
+          track="${INPUT_TRACK}"
+          if [ -n "${TAG}" ]; then
+            version="${TAG#android-v}"
+            track=internal
+          fi
+          if ! printf '%s' "${version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::The version must be X.Y.Z"
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "track=${track}" >> "${GITHUB_OUTPUT}"
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # build.gradle.kts reads KINORA_VERSION and the signing variables KINORA_*.
+      - name: Build
+        env:
+          KINORA_VERSION: ${{ steps.app.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.KINORA_KEYSTORE }}
+          KINORA_KEYSTORE_PASSWORD: ${{ secrets.KINORA_KEYSTORE_PASSWORD }}
+          KINORA_KEY_ALIAS: ${{ secrets.KINORA_KEY_ALIAS }}
+          KINORA_KEY_PASSWORD: ${{ secrets.KINORA_KEY_PASSWORD }}
+        run: |
+          mkdir -p out
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "${KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+            export KINORA_KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            ./gradlew :core:test assembleRelease bundleRelease
+            for app in phone wear watchface; do
+              cp "${app}/build/outputs/apk/release/${app}-release.apk" "out/kinora-${app}-${KINORA_VERSION}.apk"
+              cp "${app}/build/outputs/bundle/release/${app}-release.aab" "out/kinora-${app}-${KINORA_VERSION}.aab"
+            done
+            for app in phone wear; do
+              cp "${app}/build/outputs/mapping/release/mapping.txt" "out/kinora-${app}-${KINORA_VERSION}-mapping.txt"
+            done
+            rm "${KINORA_KEYSTORE_FILE}"
+          else
+            echo "::notice::No signing secrets; the release gets debug builds"
+            ./gradlew :core:test assembleDebug
+            for app in phone wear watchface; do
+              cp "${app}/build/outputs/apk/debug/${app}-debug.apk" "out/kinora-${app}-${KINORA_VERSION}-debug.apk"
+            done
+          fi
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${TAG}" out/*.apk --clobber
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kinora
+          path: android/out/*
+
+      - name: Is there something to upload, and may we?
+        id: play
+        env:
+          TRACK: ${{ steps.app.outputs.track }}
+          HAS_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY != '' }}
+        run: |
+          upload=false
+          if [ "${TRACK}" = none ] || [ -z "${TRACK}" ]; then
+            :
+          elif [ "${HAS_KEY}" != true ]; then
+            echo "::notice::No GOOGLE_PLAY_JSON_KEY; nothing goes to Google Play"
+          elif ! ls out/*.aab > /dev/null 2>&1; then
+            echo "::notice::No signed bundles; nothing goes to Google Play"
+          else
+            upload=true
+          fi
+          echo "upload=${upload}" >> "${GITHUB_OUTPUT}"
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        if: steps.play.outputs.upload == 'true'
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Upload to Google Play
+        if: steps.play.outputs.upload == 'true'
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          VERSION: ${{ steps.app.outputs.version }}
+          TRACK: ${{ steps.app.outputs.track }}
+          RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+        run: |
+          for app in phone wear watchface; do
+            bundle exec fastlane deploy "app:${app}" "version:${VERSION}" "folder:${PWD}/out" \
+              "track:${TRACK}" "release_status:${RELEASE_STATUS}"
+          done
+
+  screenshots:
+    if: >-
+      startsWith(github.event.release.tag_name, 'android-v') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.listing_only || inputs.track != 'none'))
+    uses: ./.github/workflows/screenshots.yml
+
+  # After the upload, because a listing needs a release on the track.
+  listing:
+    needs: [apps, screenshots]
+    if: >-
+      !cancelled() && needs.screenshots.result == 'success' &&
+      (needs.apps.outputs.uploaded == 'true' || (github.event_name == 'workflow_dispatch' && inputs.listing_only))
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: store-pictures
+          path: android/fastlane/metadata/phone/en-US/images
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+
+      - name: Fill the store listings
+        env:
+          SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
+          TRACK: ${{ needs.apps.outputs.track || 'internal' }}
+          RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+        run: |
+          for app in phone watchface; do
+            bundle exec fastlane listing "app:${app}" "track:${TRACK}" "release_status:${RELEASE_STATUS}"
+          done

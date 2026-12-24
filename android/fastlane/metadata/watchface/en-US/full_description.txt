@@ -1,0 +1,13 @@
+A lake in the mountains. The sun rises and sets on it when the real one does, and at night the moon stands there in its real phase.
+
+• Large, light digits that are easy to read
+• Heart rate, steps with your goal, calories
+• Date and weather
+• Battery, phone and Wi-Fi
+• A quiet version for the display that is always on
+
+With the Kinora app on your watch, the face also shows last night's sleep, your floors or the next alarm, your calories, the exact times of sun and moon, and a button that starts a workout. Without the app, these places stay empty and the day is twelve hours long.
+
+No ads, no tracking. The face has no code of its own; your watch draws it. Open source under the MIT licence: github.com/andiwand/kinora
+
+For Wear OS 5 or later.

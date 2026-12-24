@@ -1,0 +1,92 @@
+# The lanes that bring Kinora to Google Play (android-release.yml).
+#
+#   SUPPLY_JSON_KEY_DATA=... bundle exec fastlane deploy app:phone version:0.1.0 folder:out track:internal
+#   SUPPLY_JSON_KEY_DATA=... bundle exec fastlane listing app:phone track:internal
+#
+# Google Play has two apps: Kinora, with the bundles of the phone and the watch, and the watch face.
+# The bundles for watches have tracks of their own (wear:internal). The listings are in metadata/;
+# the pictures of the phone and the watch come from screenshots.yml.
+
+default_platform(:android)
+skip_docs
+
+APPS = {
+  "phone" => { package: "at.stefl.kinora", wear: false },
+  "wear" => { package: "at.stefl.kinora", wear: true },
+  "watchface" => { package: "at.stefl.kinora.watchface", wear: true }
+}.freeze
+TRACKS = %w[internal alpha beta production].freeze
+RELEASE_STATUSES = %w[draft completed].freeze
+
+# Absolute, because a lane and an action can have different working directories.
+METADATA = File.expand_path("metadata", __dir__).freeze
+
+def one_of(options, key, allowed, default = nil)
+  value = (options[key] || default).to_s
+  UI.user_error!("#{key} must be one of #{allowed.join(', ')}") unless allowed.include?(value)
+  value
+end
+
+def play_key
+  key = ENV["SUPPLY_JSON_KEY_DATA"].to_s
+  UI.user_error!("SUPPLY_JSON_KEY_DATA is not set") if key.empty?
+  key
+end
+
+def track_of(app, options)
+  track = one_of(options, :track, TRACKS, "internal")
+  app[:wear] ? "wear:#{track}" : track
+end
+
+platform :android do
+  desc "Upload a bundle to a track (app:, version:, folder:, track:, release_status:)"
+  lane :deploy do |options|
+    name = one_of(options, :app, APPS.keys)
+    app = APPS[name]
+    version = options[:version].to_s
+    base = File.join(File.expand_path(options[:folder].to_s), "kinora-#{name}-#{version}")
+    UI.user_error!("no bundle: #{base}.aab") unless File.file?("#{base}.aab")
+    mapping = "#{base}-mapping.txt"
+
+    upload_to_play_store(
+      package_name: app[:package],
+      json_key_data: play_key,
+      aab: "#{base}.aab",
+      # The watch face has no code.
+      mapping: File.file?(mapping) ? mapping : nil,
+      track: track_of(app, options),
+      release_status: one_of(options, :release_status, RELEASE_STATUSES, "draft"),
+      version_name: version,
+      # What is new: metadata/<app>/en-US/changelogs/default.txt
+      metadata_path: File.join(METADATA, name == "wear" ? "phone" : name),
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  # The service account needs "Manage store presence". The app needs a release on the track first.
+  desc "Fill a store listing: texts, icon and pictures (app:, track:, release_status:)"
+  lane :listing do |options|
+    name = one_of(options, :app, %w[phone watchface])
+    app = APPS[name]
+    track = track_of(app, options)
+    codes = google_play_track_version_codes(package_name: app[:package], json_key_data: play_key, track: track)
+    UI.user_error!("the track #{track} has no release; upload a bundle first") if codes.empty?
+
+    upload_to_play_store(
+      package_name: app[:package],
+      json_key_data: play_key,
+      metadata_path: File.join(METADATA, name),
+      track: track,
+      version_code: codes.max,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      sync_image_upload: true,
+      # A published app sends its changes for review in the Play Console; a draft app rejects the flag.
+      changes_not_sent_for_review: one_of(options, :release_status, RELEASE_STATUSES, "draft") == "completed"
+    )
+  end
+end

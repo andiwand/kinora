@@ -1,0 +1,32 @@
+Kinora shows how your day went: your training, your sleep and every step, calmly and on your own devices.
+
+Above your day lies a lake in the mountains. The sun rises and sets there when the real one does, and at night the moon takes over.
+
+WHILE YOU TRAIN
+• Run, walk, hike, ride or lift, on the phone or on the watch alone
+• Pages made for each sport: pace or speed, heart rate zones, the route, kilometres, sets
+• Workouts with steps: intervals, a warm-up, a target pace or heart zone, with cues by vibration or voice
+• Training plans for running longer or faster, as plain text that you can change
+
+AFTERWARDS
+• The route on a map, splits, elevation, cadence and running form
+• Training load, fitness and fatigue, an estimate of VO2max, your best efforts
+• Shoes and bikes with their distance
+
+ALL DAY AND ALL NIGHT
+• Steps, floors, moving minutes, calories and heart rate
+• Walks, runs and rides you forgot to start become workouts by themselves
+• When and how long you slept, with an estimate of the phases
+• Each morning a number for how ready you are, measured against your own last month
+• A food diary, if you want one
+
+ON YOUR WATCH
+Kinora for Wear OS records without the phone and hands over when they meet. There is also a watch face of its own, "Kinora Watch Face".
+
+WORKS WITH
+Heart rate straps over Bluetooth, RENPHO scales and Health Connect. Bring your GPX and TCX files, or a whole Google Takeout. Take your workouts with you as GPX, and everything as one backup file.
+
+YOURS
+No account, no ads, no tracking, and no server of ours. The map behind a route comes from the internet and can be switched off. The weather of a workout is off until you want it. Kinora is open source under the MIT licence: github.com/andiwand/kinora
+
+Kinora is not a medical device. It shows trends and estimates for sport and everyday life, no diagnoses. For questions about your health, ask a doctor.

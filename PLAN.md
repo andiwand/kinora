@@ -34,7 +34,7 @@ the database need a migration**. No real workout or night has been checked yet.
 - Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
   gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
   the curves are missing
-- **Readiness** with signs of an illness, stress signs, breathing, blood oxygen and skin temperature; weather and town of a workout; import of a whole
+- **Readiness** with a hint for unusual nights, stress signs, breathing, blood oxygen and skin temperature; weather and town of a workout; import of a whole
   Google Takeout. Tried with one real Takeout on the emulator: 6,600 workouts in about three minutes. **Open:** whether Google Health writes the values of
   the night into Health Connect; without that, readiness goes on with the resting heart rate of the watch alone
 - The website in `website/`
@@ -109,7 +109,7 @@ What follows from it:
   the background, and battery; to be measured
 - Heart rate that arrives after a noticed workout was made should still get into it
 - Correct start and end of what was detected
-- Test the limits for "maybe getting ill" against days on which the user said so. Readiness is done; show it on the watch too
+- Test the limits for unusual nights against days on which the user said so. Readiness is done; show it on the watch too
 - Heart rate variability from the intervals of a strap, which are recorded already
 - The GPS of the watch searching before the start
 - Pace corrected for slope, drift of heart rate against pace
@@ -126,8 +126,9 @@ What follows from it:
 - Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
 - Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
-- The licences of the libraries and the font, on a page in the apps
-- A release: signing, CI, Google Play or only a file
+- **Google Play:** signing, workflows, listings and store pictures are there (AGENTS.md, Releasing). Open: create the two apps in the
+  Play Console, fill in the forms (`android/fastlane/play-console.md`), record the videos for the foreground services, invite the
+  service account, then the first release. Then move the real devices over, with a backup first
 
 ### 5. Import, backup and server
 
@@ -160,8 +161,8 @@ watch, matched runs, photos, a year in review, cycling power and other Bluetooth
 - **Offline maps** for the phone, and a map on the watch?
 - **Google Health API:** it has the night values, but all its permissions are restricted and need a review by
   Google. Is it usable for one's own account without one?
-- **Public or only for us?** Google Play has extra rules for health data. Health Services and the Data
-  Layer need Google's services, so F-Droid would get less. Check the name "Kinora" in a trademark
+- **Public or only for us?** Health Services and the Data
+  Layer need Google's services, so F-Droid would get less. Before going public, check the name "Kinora" in a trademark
   register first; Kinea and Kinera are fitness apps with close names.
 
 ## Later: iPhone
