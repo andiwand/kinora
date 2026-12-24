@@ -1,0 +1,349 @@
+package at.stefl.kinora.core
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class Sex {
+    FEMALE,
+    MALE,
+}
+
+/** The person. Unknown values stay null, and what needs them isn't calculated. */
+data class Profile(
+    val sex: Sex? = null,
+    val birthYear: Int? = null,
+    val heightCm: Double? = null,
+    val weightKg: Double? = null,
+    val maxHeartRate: Int? = null,
+    val restingHeartRate: Int? = null,
+) {
+    fun age(year: Int): Int? = birthYear?.let { year - it }
+
+    /** What the user gave, or the average for the age (Tanaka 2001). */
+    fun maxHeartRateOr(year: Int): Int? =
+        maxHeartRate ?: age(year)?.let { (208 - 0.7 * it).roundToInt() }
+
+    /** Energy at rest in kcal per day (Mifflin-St Jeor). */
+    fun restingEnergy(year: Int): Double? {
+        val weight = weightKg ?: return null
+        val height = heightCm ?: return null
+        val age = age(year) ?: return null
+        return 10 * weight + 6.25 * height - 5 * age + if (sex == Sex.MALE) 5 else -161
+    }
+}
+
+data class Split(val number: Int, val distance: Double, val timeMs: Long, val heartRate: Int?) {
+    /** Seconds per kilometre. */
+    val pace: Double
+        get() = timeMs / distance
+}
+
+/** One moment of a workout, everything on one clock. */
+data class Moment(
+    val timeMs: Long,
+    val distance: Double,
+    val speed: Double?,
+    val heartRate: Double?,
+    val altitude: Double?,
+)
+
+data class WorkoutResult(
+    val durationMs: Long,
+    /** Without pauses and without standing still. */
+    val movingMs: Long,
+    val distance: Double,
+    val climbed: Double?,
+    val averageHeartRate: Int?,
+    val highestHeartRate: Int?,
+    val heartRateSource: Source?,
+    val steps: Int?,
+    val energy: Double?,
+    val load: Double?,
+    /** Milliseconds in each of the five zones. */
+    val zonesMs: List<Long>,
+    val splits: List<Split>,
+    val moments: List<Moment>,
+    val track: List<CorrectedPoint>,
+) {
+    /** Metres per second while moving. */
+    val averageSpeed: Double
+        get() = if (movingMs > 0) distance / (movingMs / 1000.0) else 0.0
+}
+
+/** The lower ends of zones 2 to 5, as a part of the maximum heart rate. */
+private val ZONE_EDGES = doubleArrayOf(0.6, 0.7, 0.8, 0.9)
+
+/** 0 (very easy) to 4 (very hard). */
+fun zoneOf(heartRate: Double, maxHeartRate: Int): Int = ZONE_EDGES.count {
+    heartRate >= it * maxHeartRate
+}
+
+/**
+ * For every stretch of time the best source that has something to say. A worse one only fills the
+ * gaps of a better one.
+ */
+fun chooseHeartRate(samples: List<Sample>, gapMs: Long = 10_000): List<Sample> {
+    var chosen = emptyList<Sample>()
+    for (source in Source.entries) {
+        val own =
+            samples.filter { it.source == source && it.value in 25.0..240.0 }.sortedBy { it.timeMs }
+        if (own.isEmpty()) continue
+        if (chosen.isEmpty()) {
+            chosen = own
+            continue
+        }
+        val times = chosen.map { it.timeMs }
+        val fill = own.filter { s ->
+            val i = times.binarySearch(s.timeMs).let { if (it < 0) -it - 1 else it }
+            val next = times.getOrNull(i)?.let { it - s.timeMs } ?: Long.MAX_VALUE
+            val before = times.getOrNull(i - 1)?.let { s.timeMs - it } ?: Long.MAX_VALUE
+            min(next, before) > gapMs / 2
+        }
+        chosen = (chosen + fill).sortedBy { it.timeMs }
+    }
+    return chosen
+}
+
+/** Puts recordings of one workout on the clock of the first and into one. */
+fun merge(recordings: List<Recording>): Recording {
+    val first = recordings.minBy { it.info.startedAt }
+    if (recordings.size == 1) return first
+    val track = mutableListOf<TrackPoint>()
+    val streams = mutableMapOf<Stream, MutableList<Sample>>()
+    for (recording in recordings) {
+        val shift = recording.info.startedAt - first.info.startedAt
+        track += recording.track.map { it.copy(timeMs = it.timeMs + shift) }
+        for ((stream, samples) in recording.streams) {
+            // Counts are never added across devices: the watch, on the body, counts.
+            if (stream == Stream.STEPS && streams[stream]?.isNotEmpty() == true) {
+                if (recording.info.source != Source.WATCH) continue
+                streams.remove(stream)
+            }
+            streams.getOrPut(stream) { mutableListOf() } += samples.map {
+                it.copy(timeMs = it.timeMs + shift)
+            }
+        }
+    }
+    // The pauses of the watch, because its buttons are the ones at hand.
+    val lead = recordings.firstOrNull { it.info.source == Source.WATCH } ?: first
+    val shift = lead.info.startedAt - first.info.startedAt
+    val end = recordings.maxOf { it.durationMs + it.info.startedAt - first.info.startedAt }
+    val marks =
+        lead.marks.filter { it.type != MarkType.END }.map { it.copy(timeMs = it.timeMs + shift) } +
+            Mark(end, MarkType.END)
+    return Recording(
+        first.info.copy(sport = lead.info.sport),
+        track.sortedBy { it.timeMs },
+        streams.mapValues { (_, samples) -> samples.sortedBy { it.timeMs } },
+        marks,
+    )
+}
+
+/** Do two recordings show the same workout? See "Recordings" in spec/data.md. */
+fun sameWorkout(a: RecordingInfo, aMs: Long, b: RecordingInfo, bMs: Long): Boolean {
+    if (a.id == b.id) return true
+    // The same device can't do two workouts at once, but it can be restarted.
+    if (a.source == b.source) return false
+    val foot = setOf(Sport.RUN, Sport.WALK, Sport.HIKE)
+    val fits =
+        a.sport == b.sport ||
+            a.sport == Sport.OTHER ||
+            b.sport == Sport.OTHER ||
+            (a.sport in foot && b.sport in foot)
+    if (!fits) return false
+    val overlap = min(a.startedAt + aMs, b.startedAt + bMs) - maxOf(a.startedAt, b.startedAt)
+    return overlap > 0 && overlap * 2 > min(aMs, bMs)
+}
+
+fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
+    val duration = recording.durationMs
+    val pauses = recording.pauses()
+    val pausedMs = pauses.sumOf { it.last - it.first }
+    fun paused(time: Long) = pauses.any { time > it.first && time < it.last }
+
+    val track = correctTrack(recording.track, recording.info.sport, pauses)
+    val heart =
+        chooseHeartRate(recording.streams[Stream.HEART_RATE].orEmpty()).filter {
+            !paused(it.timeMs)
+        }
+    val pressure = recording.streams[Stream.PRESSURE].orEmpty().filter { !paused(it.timeMs) }
+    // The barometer sees a staircase; the GPS doesn't. Tie its level to the GPS.
+    val altitudes: List<Pair<Long, Double>> =
+        if (pressure.size > 10) {
+            val raw = pressure.map { it.timeMs to altitudeOf(it.value) }
+            val known = track.mapNotNull { it.altitude }
+            val offset =
+                if (known.isEmpty()) 0.0 else known.average() - raw.map { it.second }.average()
+            smooth(raw.map { (time, value) -> time to value + offset }, 10_000)
+        } else smooth(track.mapNotNull { p -> p.altitude?.let { p.timeMs to it } }, 30_000)
+
+    val distance = track.lastOrNull()?.distance ?: 0.0
+    var standingMs = 0L
+    track.zipWithNext { a, b ->
+        val dt = b.timeMs - a.timeMs
+        if (!b.afterGap && b.speed == 0.0) standingMs += dt
+    }
+    val moving = (duration - pausedMs - standingMs).coerceAtLeast(0)
+
+    val max = profile.maxHeartRateOr(year)
+    val zones = LongArray(5)
+    var beats = 0.0
+    var beatsMs = 0L
+    var load = 0.0
+    var energy = 0.0
+    val weight = profile.weightKg
+    val age = profile.age(year)
+    heart.zipWithNext { a, b ->
+        val dt = (b.timeMs - a.timeMs).coerceAtMost(15_000)
+        beats += a.value * dt
+        beatsMs += dt
+        if (max != null) {
+            zones[zoneOf(a.value, max)] += dt
+            val rest = profile.restingHeartRate ?: 60
+            val part = ((a.value - rest) / (max - rest)).coerceIn(0.0, 1.0)
+            // Training impulse (Banister): minutes, weighted by how hard they were.
+            load +=
+                dt / 60_000.0 *
+                    part *
+                    0.64 *
+                    exp((if (profile.sex == Sex.FEMALE) 1.67 else 1.92) * part)
+        }
+        if (weight != null && age != null)
+            energy += (energyPerMinute(a.value, weight, age, profile.sex) * dt / 60_000.0)
+    }
+    // Too little heart rate to stand for the whole workout.
+    val covered = beatsMs > (duration - pausedMs) * 0.6
+    val kcal =
+        when {
+            covered && energy > 0 -> energy * (duration - pausedMs) / beatsMs
+            weight != null -> recording.info.sport.met * weight * moving / 3_600_000.0
+            else -> null
+        }
+
+    val steps = recording.streams[Stream.STEPS]?.lastOrNull()?.value?.roundToInt()
+    return WorkoutResult(
+        durationMs = duration,
+        movingMs = moving,
+        distance = distance,
+        climbed = if (altitudes.size > 10) climb(altitudes.map { it.second }).first else null,
+        averageHeartRate = if (beatsMs > 0) (beats / beatsMs).roundToInt() else null,
+        highestHeartRate = heart.maxOfOrNull { it.value }?.roundToInt(),
+        heartRateSource = heart.groupingBy { it.source }.eachCount().maxByOrNull { it.value }?.key,
+        steps = steps,
+        energy = kcal,
+        load = if (covered && max != null) load else null,
+        zonesMs = zones.toList(),
+        splits = splits(track, heart, pauses),
+        moments = moments(duration, track, heart, altitudes),
+        track = track,
+    )
+}
+
+/**
+ * Kilocalories per minute from heart rate (Keytel 2005). Not made for rest, so never below zero.
+ */
+fun energyPerMinute(heartRate: Double, weightKg: Double, age: Int, sex: Sex?): Double {
+    val male = -55.0969 + 0.6309 * heartRate + 0.1988 * weightKg + 0.2017 * age
+    val female = -20.4022 + 0.4472 * heartRate - 0.1263 * weightKg + 0.074 * age
+    val joule =
+        when (sex) {
+            Sex.MALE -> male
+            Sex.FEMALE -> female
+            null -> (male + female) / 2
+        }
+    return (joule / 4.184).coerceAtLeast(0.0)
+}
+
+private fun smooth(values: List<Pair<Long, Double>>, windowMs: Long): List<Pair<Long, Double>> {
+    var from = 0
+    var to = 0
+    var sum = 0.0
+    return values.map { (time, _) ->
+        while (to < values.size && values[to].first <= time + windowMs / 2) sum +=
+            values[to++].second
+        while (values[from].first < time - windowMs / 2) sum -= values[from++].second
+        time to sum / (to - from)
+    }
+}
+
+/** Kilometre by kilometre, the last one as long as it is. */
+fun splits(
+    track: List<CorrectedPoint>,
+    heart: List<Sample>,
+    pauses: List<LongRange> = emptyList(),
+    length: Double = 1000.0,
+): List<Split> {
+    if (track.size < 2) return emptyList()
+    val result = mutableListOf<Split>()
+    fun add(from: Double, to: Double, distance: Double) {
+        val paused =
+            pauses
+                .filter { it.first >= from - 1000 && it.last <= to + 1000 }
+                .sumOf { it.last - it.first }
+        val beats = heart.filter { it.timeMs >= from && it.timeMs < to }.map { it.value }
+        result +=
+            Split(
+                result.size + 1,
+                distance,
+                (to - from).toLong() - paused,
+                if (beats.isEmpty()) null else beats.average().roundToInt(),
+            )
+    }
+    var start = track.first().timeMs.toDouble()
+    var next = length
+    track.zipWithNext { a, b ->
+        while (b.distance >= next) {
+            val part =
+                if (b.distance > a.distance) (next - a.distance) / (b.distance - a.distance)
+                else 1.0
+            val at = a.timeMs + part * (b.timeMs - a.timeMs)
+            add(start, at, length)
+            start = at
+            next += length
+        }
+    }
+    val rest = track.last().distance - (next - length)
+    if (rest > 50) add(start, track.last().timeMs.toDouble(), rest)
+    return result
+}
+
+/** The value at [time] between its neighbours, or null when they are too far apart. */
+private fun at(values: List<Pair<Long, Double>>, time: Long, reachMs: Long): Double? {
+    if (values.isEmpty()) return null
+    val i = values.binarySearchBy(time) { it.first }
+    if (i >= 0) return values[i].second
+    val after = values.getOrNull(-i - 1)
+    val before = values.getOrNull(-i - 2)
+    if (before == null || after == null)
+        return (before ?: after)?.takeIf { abs(it.first - time) <= reachMs }?.second
+    if (after.first - before.first > 2 * reachMs) return null
+    val part = (time - before.first).toDouble() / (after.first - before.first)
+    return before.second + part * (after.second - before.second)
+}
+
+private fun moments(
+    duration: Long,
+    track: List<CorrectedPoint>,
+    heart: List<Sample>,
+    altitudes: List<Pair<Long, Double>>,
+    count: Int = 240,
+): List<Moment> {
+    if (duration <= 0) return emptyList()
+    val step = maxOf(1000L, duration / count)
+    val distances = track.map { it.timeMs to it.distance }
+    val speeds = smooth(track.map { it.timeMs to it.speed }, maxOf(20_000, step))
+    val beats = smooth(heart.map { it.timeMs to it.value }, maxOf(5_000, step))
+    var last = 0.0
+    return (0..duration step step).map { time ->
+        last = at(distances, time, 60_000) ?: last
+        Moment(
+            time,
+            last,
+            at(speeds, time, 15_000),
+            at(beats, time, 15_000),
+            at(altitudes, time, 30_000),
+        )
+    }
+}

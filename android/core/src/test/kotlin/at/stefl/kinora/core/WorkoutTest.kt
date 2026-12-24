@@ -1,0 +1,213 @@
+package at.stefl.kinora.core
+
+import java.util.Random
+import kotlin.math.abs
+import kotlin.math.cos
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private const val METRE = 1 / 111_195.08
+
+class WorkoutTest {
+    private val profile = Profile(Sex.MALE, 1990, 180.0, 75.0, 190, 50)
+
+    /** Straight to the north at [speed], one point a second, with the noise of a real receiver. */
+    private fun line(
+        seconds: Int,
+        speed: Double,
+        noise: Double = 0.0,
+        from: Int = 0,
+        seed: Long = 1,
+    ): List<TrackPoint> {
+        val random = Random(seed)
+        var driftX = 0.0
+        var driftY = 0.0
+        return (0..seconds).map { s ->
+            driftX = 0.9 * driftX + noise * random.nextGaussian() * 0.44
+            driftY = 0.9 * driftY + noise * random.nextGaussian() * 0.44
+            TrackPoint(
+                (from + s) * 1000L,
+                48.0 + (s * speed + driftY) * METRE,
+                16.0 + driftX * METRE / cos(Math.toRadians(48.0)),
+                200.0,
+                maxOf(3.0, noise),
+            )
+        }
+    }
+
+    @Test
+    fun aCleanTrackKeepsItsLength() {
+        val track = correctTrack(line(600, 3.0), Sport.RUN)
+        assertEquals(1800.0, track.last().distance, 10.0)
+        assertEquals(3.0, track[300].speed, 0.05)
+    }
+
+    @Test
+    fun noiseIsRemoved() {
+        val noisy = line(1200, 3.0, noise = 4.0)
+        val raw = rawLength(noisy)
+        val corrected = correctTrack(noisy, Sport.RUN).last().distance
+        assertTrue("raw $raw", raw > 3800)
+        assertEquals(3600.0, corrected, 3600 * 0.015)
+    }
+
+    @Test
+    fun standingStillIsNoDistance() {
+        val corrected = correctTrack(line(900, 0.0, noise = 4.0), Sport.WALK)
+        assertTrue("${corrected.last().distance}", corrected.last().distance < 60)
+    }
+
+    @Test
+    fun aJumpIsThrownOut() {
+        val track = line(300, 3.0).toMutableList()
+        track[150] = track[150].copy(latitude = track[150].latitude + 500 * METRE)
+        assertEquals(900.0, correctTrack(track, Sport.RUN).last().distance, 10.0)
+    }
+
+    @Test
+    fun aSecondReceiverMakesItBetter() {
+        fun error(points: List<TrackPoint>) =
+            correctTrack(points, Sport.RUN).map { abs(it.longitude - 16.0) / METRE }.average()
+        val one = line(900, 3.0, noise = 5.0, seed = 3)
+        val other = line(900, 3.0, noise = 5.0, seed = 4)
+        assertTrue(error(one + other) < error(one))
+    }
+
+    @Test
+    fun aTunnelCountsAndAPauseDoesNot() {
+        val before = line(100, 3.0)
+        val after = line(100, 3.0, from = 200).map { it.copy(latitude = it.latitude + 600 * METRE) }
+        val tunnel = correctTrack(before + after, Sport.RUN)
+        assertEquals(900.0, tunnel.last().distance, 10.0)
+        assertEquals(1, tunnel.count { it.afterGap })
+        val paused = correctTrack(before + after, Sport.RUN, listOf(100_000L..200_000L))
+        assertEquals(600.0, paused.last().distance, 10.0)
+    }
+
+    private fun run(): Recording {
+        val heart = (0..1800).map { Sample(it * 1000L, 150.0, Source.STRAP) }
+        val watch = (0..1800).map { Sample(it * 1000L, 90.0, Source.WATCH) }
+        return Recording(
+            RecordingInfo("r", Source.WATCH, Sport.RUN, 0, "Z"),
+            line(1800, 3.0),
+            mapOf(Stream.HEART_RATE to heart + watch),
+            listOf(Mark(1_800_000, MarkType.END)),
+        )
+    }
+
+    @Test
+    fun aWholeRun() {
+        val result = analyse(run(), profile, 2026)
+        assertEquals(5400.0, result.distance, 20.0)
+        assertEquals(150, result.averageHeartRate)
+        assertEquals(Source.STRAP, result.heartRateSource)
+        assertEquals(6, result.splits.size)
+        assertEquals(333.3, result.splits[1].pace, 1.5)
+        assertEquals(1_800_000.0, result.movingMs.toDouble(), 5000.0)
+        // 150 of 190 is 79 %: the third zone.
+        assertEquals(1_800_000, result.zonesMs[2])
+        assertEquals(0.0, result.climbed!!, 0.0)
+        assertEquals(400.0, result.energy!!, 100.0)
+        assertTrue(result.load!! in 40.0..90.0)
+    }
+
+    @Test
+    fun anEmptyRecordingHasNoValues() {
+        val result =
+            analyse(Recording(RecordingInfo("e", Source.PHONE, Sport.RUN, 0, "Z")), Profile(), 2026)
+        assertEquals(0.0, result.distance, 0.0)
+        assertNull(result.averageHeartRate)
+        assertNull(result.energy)
+        assertNull(result.load)
+        assertTrue(result.splits.isEmpty())
+    }
+
+    @Test
+    fun aWorseSourceOnlyFillsGaps() {
+        val strap = (0..60).filter { it !in 20..40 }.map { Sample(it * 1000L, 150.0, Source.STRAP) }
+        val watch = (0..60).map { Sample(it * 1000L, 100.0, Source.WATCH) }
+        val chosen = chooseHeartRate(strap + watch)
+        assertTrue(chosen.filter { it.timeMs < 15_000 }.all { it.source == Source.STRAP })
+        assertEquals(Source.WATCH, chosen.single { it.timeMs == 30_000L }.source)
+    }
+
+    @Test
+    fun climbingIgnoresWobbles() {
+        val stairs = (0..100).map { it + if (it % 2 == 0) 1.0 else -1.0 }
+        assertEquals(100.0, climb(stairs).first, 5.0)
+        assertEquals(0.0, climb((0..100).map { it % 2 * 2.0 }).first, 0.0)
+    }
+
+    @Test
+    fun vo2maxOfASteadyRun() {
+        // 3 m/s cost 36 ml/kg/min above rest; 150 is 71 % of the reserve from 50 to 190.
+        assertEquals(53.9, vo2maxOf(3.0, 0.0, 150.0, 50, 190)!!, 0.1)
+        assertEquals(53.9, vo2maxOf(analyse(run(), profile, 2026), Sport.RUN, 50, 190)!!, 0.6)
+        assertNull(vo2maxOf(3.0, 0.0, 80.0, 50, 190))
+        assertNull(vo2maxOf(analyse(run(), profile, 2026), Sport.RIDE, 50, 190))
+    }
+
+    @Test
+    fun raceTimesMatchTheTables() {
+        // Daniels' table: VDOT 50 runs 5 km in 19:57 and 10 km in 41:21.
+        assertEquals(1197.0, raceTime(50.0, 5000.0), 4.0)
+        assertEquals(2481.0, raceTime(50.0, 10_000.0), 6.0)
+    }
+
+    @Test
+    fun fitnessGrowsSlowerThanFatigue() {
+        val form = form(List(14) { 80.0 } + List(14) { 0.0 })
+        assertTrue(form[13].balance < 0)
+        assertTrue(form.last().balance > 0)
+    }
+
+    @Test
+    fun usualNeedsTwoWeeks() {
+        val before = List(20) { 50.0 + it % 3 }
+        assertEquals(Usual.UNKNOWN, usual(60.0, before.take(10)))
+        assertEquals(Usual.USUAL, usual(51.0, before))
+        assertEquals(Usual.ABOVE, usual(60.0, before))
+        assertEquals(Usual.BELOW, usual(44.0, before))
+    }
+
+    @Test
+    fun bestKilometre() {
+        val slow = line(400, 2.5)
+        val fast =
+            line(300, 4.0, from = 401).map { it.copy(latitude = it.latitude + 1002.5 * METRE) }
+        val track = correctTrack(slow + fast, Sport.RUN)
+        assertEquals(250_000.0, bestEffort(track, 1000.0)!!.toDouble(), 4000.0)
+        assertNull(bestEffort(track, 5000.0))
+    }
+
+    @Test
+    fun gpxGoesOutAndComesBack() {
+        val recording = run()
+        val gpx = writeGpx("Up & <down>", recording.info, analyse(recording, profile, 2026))
+        val read = readExchange(gpx.byteInputStream())
+        assertNotNull(read)
+        assertEquals(Sport.RUN, read!!.info.sport)
+        assertEquals(recording.track.size, read.track.size)
+        assertEquals(150.0, read.streams[Stream.HEART_RATE]!!.first().value, 0.0)
+        assertEquals(read.info.id, readExchange(gpx.byteInputStream())!!.info.id)
+    }
+
+    @Test
+    fun tcxFromTakeout() {
+        val tcx =
+            """<?xml version="1.0"?><TrainingCenterDatabase><Activities><Activity Sport="Running"><Lap>
+            <Track><Trackpoint><Time>2026-05-21T07:02:00Z</Time><Position><LatitudeDegrees>48.1</LatitudeDegrees>
+            <LongitudeDegrees>16.2</LongitudeDegrees></Position><AltitudeMeters>210</AltitudeMeters>
+            <HeartRateBpm><Value>121</Value></HeartRateBpm></Trackpoint><Trackpoint><Time>2026-05-21T07:02:05.500Z</Time>
+            </Trackpoint></Track></Lap></Activity></Activities></TrainingCenterDatabase>"""
+        val read = readExchange(tcx.byteInputStream())!!
+        assertEquals(Sport.RUN, read.info.sport)
+        assertEquals(TrackPoint(0, 48.1, 16.2, 210.0), read.track.single())
+        assertEquals(5500, read.durationMs)
+        assertNull(readExchange("not xml".byteInputStream()))
+        assertNull(readExchange("<gpx/>".byteInputStream()))
+    }
+}

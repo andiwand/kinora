@@ -1,0 +1,101 @@
+package at.stefl.kinora.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DayTest {
+    private val start = 29_000_160L
+    private val profile = Profile(Sex.MALE, 1990, 180.0, 75.0, 190, 50)
+
+    private fun walk(from: Int, count: Int, steps: Int, source: Source = Source.WATCH) =
+        (0 until count).map { Minute(start + from + it, source, steps, metres = steps * 0.75) }
+
+    @Test
+    fun twoDevicesCountTheSameStepsOnce() {
+        val minutes =
+            walk(480, 30, 100) + walk(480, 30, 95, Source.PHONE) + walk(600, 15, 80, Source.PHONE)
+        val day = day(minutes, start, start + 1440, profile, 2026)
+        assertEquals(30 * 100 + 15 * 80, day.steps)
+        assertEquals(3000, day.stepsByHour[8])
+        assertEquals(45, day.movingMinutes)
+    }
+
+    @Test
+    fun energyGrowsWithTheClock() {
+        val resting = profile.restingEnergy(2026)!!
+        assertEquals(1700.0, resting, 60.0)
+        val noon = day(emptyList(), start, start + 720, profile, 2026)
+        assertEquals(resting / 2, noon.energy!!, 0.1)
+        assertNull(day(emptyList(), start, start + 720, Profile(), 2026).energy)
+        assertNull(noon.lowestHeartRate)
+    }
+
+    @Test
+    fun findsWalksAndRuns() {
+        val minutes = walk(100, 6, 100) + walk(108, 8, 100) + walk(300, 20, 165) + walk(400, 5, 100)
+        val found = detect(minutes)
+        assertEquals(listOf(Sport.WALK, Sport.RUN), found.map { it.sport })
+        assertEquals(start + 100, found[0].from)
+        assertEquals(start + 116, found[0].to)
+    }
+
+    @Test
+    fun restingHeartRateIsTheCalmestHalfHour() {
+        val minutes =
+            (0 until 200).map {
+                Minute(start + it, Source.WATCH, heartRate = if (it in 100..139) 52 else 64)
+            }
+        assertEquals(52, restingHeartRate(minutes))
+        assertNull(restingHeartRate(minutes.take(40)))
+    }
+
+    @Test
+    fun aNightInOnePiece() {
+        val spans = listOf(0L..200L, 215L..480L, 900L..910L)
+        assertEquals(listOf(0L..480L), joinSleep(spans))
+    }
+
+    @Test
+    fun aNightHasPhases() {
+        // Calm and slow early, restless and faster late, a walk in between.
+        val minutes =
+            (0 until 480).map { m ->
+                val rate =
+                    when {
+                        m < 30 -> 62
+                        m < 180 -> 50
+                        m % 90 in 40..70 -> 62 + (m * 7) % 9
+                        else -> 56 + m % 2
+                    }
+                Minute(start + m, Source.WATCH, if (m in 240..243) 20 else 0, heartRate = rate)
+            }
+        val night = night(start, start + 480, minutes)
+        assertEquals(480, night.phases.sumOf { it.minutes })
+        assertTrue(night.minutes(Phase.DEEP) > 60)
+        assertTrue(night.minutes(Phase.DREAM) > 30)
+        assertEquals(5, night.minutes(Phase.AWAKE))
+        assertEquals(50, night.lowestHeartRate)
+        assertTrue(night(start, start + 480, emptyList()).phases.isEmpty())
+        assertEquals(480, night(start, start + 480, emptyList()).asleep)
+    }
+
+    @Test
+    fun variability() {
+        val beats = List(200) { if (it % 2 == 0) 1000.0 else 1050.0 }
+        assertEquals(50.0, rmssd(beats)!!, 0.01)
+        assertNull(rmssd(beats.take(20)))
+        assertNotNull(rmssd(beats + 400.0 + beats))
+    }
+
+    @Test
+    fun spreadKeepsTheSum() {
+        val parts = spread(90_000L, 330_000L, 101)
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L), parts.map { it.first })
+        assertEquals(101, parts.sumOf { it.second })
+        assertEquals(listOf(1L to 7), spread(60_000L, 60_000L, 7))
+        assertEquals(1.0, spread(0L, 120_000L, 2.0).first().second, 1e-9)
+    }
+}
