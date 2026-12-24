@@ -28,7 +28,6 @@ concurrentFutures = "1.3.0"
 ongoing = "1.1.1"
 glance = "1.2.0"
 maplibre = "13.8.1"
-# 9 and later need a newer Android SDK than Compose does.
 mapsCompose = "10.0.0"
 
 [libraries]
