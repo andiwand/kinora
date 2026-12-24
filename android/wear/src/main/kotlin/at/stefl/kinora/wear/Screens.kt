@@ -266,6 +266,7 @@ private fun DayPage(library: Library) {
                     moon = night,
                     bodyX = if (night) 0.76f else (hour / 24).coerceIn(0.14f, 0.86f),
                     bodyY = 0.31f,
+                    glints = 2,
                 ),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )

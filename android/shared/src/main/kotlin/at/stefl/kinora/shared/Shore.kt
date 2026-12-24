@@ -101,6 +101,8 @@ class Shore(
     val bodySize: Float = height * 0.17f,
     /** What the water fades to at the bottom. */
     val floor: Int? = null,
+    /** Reflections of the sun or moon, fewer where text follows closely. */
+    val glints: Int = 5,
 ) {
     /** The line of today's hills, in the size of [width]. */
     fun hills(width: Float): Path {
@@ -199,7 +201,7 @@ class Shore(
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND
         if (sky != Sky.RAIN) {
-            for (i in 0 until 5) {
+            for (i in 0 until glints) {
                 val length = r * (1.7f - 0.12f * i) * if (i % 2 == 1) 0.7f else 1.1f
                 val at = line + (6 + i * i * 1.1f) * unit
                 paint.color = alpha(colour(if (moon) 0xDFE9F2 else 0xFFE0B4), 0.8f - i * 0.12f)

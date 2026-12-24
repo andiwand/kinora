@@ -166,6 +166,6 @@ class HillsSource : SuspendingComplicationDataSourceService() {
 
     private companion object {
         const val SIZE = 450
-        const val HEIGHT = 0.15f
+        const val HEIGHT = 0.125f
     }
 }

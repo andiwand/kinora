@@ -5,11 +5,48 @@ import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Stats
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 
 /** A very long workout with the widest numbers there are, to see whether the texts have room. */
 object DemoLive {
     const val ACTIVE = 11_565_000L
+    const val USUAL = 1_682_000L
+
+    /** A usual run, for pictures. */
+    fun usual(): LiveState {
+        val wide = state(Sport.RUN)
+        return wide.copy(
+            distance = 5310.0,
+            speed = 1000 / 312.0,
+            heartRate = 151,
+            steps = 4710,
+            lap = 1,
+            split = LiveSplit(5, 312_000, -9_000),
+            splits =
+                listOf(329, 324, 318, 321, 312).mapIndexed { i, s ->
+                    LiveSplit(i + 1, s * 1000L, null)
+                },
+            laps = emptyList(),
+            lapStartMs = 0,
+            lapStartMetres = 0.0,
+            splitStartMs = USUAL - 97_000,
+            stats =
+                wide.stats.copy(
+                    averageHeartRate = 146,
+                    highestHeartRate = 164,
+                    zonesMs = listOf(60_000, 312_000, 870_000, 402_000, 38_000),
+                    energy = 412.0,
+                    cadence = 168,
+                    altitude = 38.0,
+                    climbed = 46.0,
+                    descended = 31.0,
+                    heartLine =
+                        (0..89).map { 132 + 14 * (1 - exp(-it / 12.0)) + 6 * sin(it / 5.0) },
+                    heightLine = (0..119).map { 30 + 9 * sin(it / 17.0) + 4 * sin(it / 6.0) },
+                ),
+        )
+    }
 
     fun state(sport: Sport): LiveState {
         val metres = if (sport == Sport.RIDE) 128_400.0 else 42_195.0
