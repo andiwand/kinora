@@ -40,7 +40,11 @@ enum class Stream(val key: Char) {
     /** Steps since the start of the recording. */
     STEPS('s'),
     /** Air pressure in hectopascal. */
-    PRESSURE('p');
+    PRESSURE('p'),
+    /** How long the foot stays on the ground in one step, in milliseconds. */
+    CONTACT('c'),
+    /** How far the body goes up and down in one step, in metres. */
+    BOUNCE('o');
 
     companion object {
         fun of(key: Char) = entries.firstOrNull { it.key == key }
@@ -75,13 +79,36 @@ data class RecordingInfo(
     }
 }
 
+/** The laps of one recording, from its start to its end, and the workout they followed. */
+data class LapPart(val from: Long, val to: Long, val laps: List<Long>, val planned: String?) {
+    fun moved(byMs: Long) = LapPart(from + byMs, to + byMs, laps.map { it + byMs }, planned)
+}
+
 /** What one device captured in one workout. Never changed after the end. */
 data class Recording(
     val info: RecordingInfo,
     val track: List<TrackPoint> = emptyList(),
     val streams: Map<Stream, List<Sample>> = emptyMap(),
     val marks: List<Mark> = emptyList(),
+    /**
+     * The planned workout that was followed, as [readWorkout] reads it. Each step began with a lap.
+     */
+    val planned: String? = null,
+    /** Set when several recordings were put together: laps count in each of them alone. */
+    val merged: List<LapPart>? = null,
 ) {
+    val lapParts: List<LapPart>
+        get() =
+            merged
+                ?: listOf(
+                    LapPart(
+                        0,
+                        durationMs,
+                        marks.filter { it.type == MarkType.LAP }.map { it.timeMs },
+                        planned,
+                    )
+                )
+
     /** The end, or the last sign of life when the recording was cut off. */
     val durationMs: Long
         get() =
@@ -149,6 +176,11 @@ class RecordingWriter(
         flush()
     }
 
+    fun planned(workout: String) {
+        line('w', 0, workout.replace('\n', ' '))
+        flush()
+    }
+
     fun flush() = out.flush()
 
     override fun close() = out.close()
@@ -176,6 +208,7 @@ fun readRecording(reader: Reader): Recording? {
     val track = mutableListOf<TrackPoint>()
     val streams = mutableMapOf<Stream, MutableList<Sample>>()
     val marks = mutableListOf<Mark>()
+    var planned: String? = null
     for (line in lines.drop(1)) {
         val f = line.split(' ')
         if (f.size < 3 || f[0].length != 1) continue
@@ -194,6 +227,7 @@ fun readRecording(reader: Reader): Recording? {
                         f[5].toDoubleOrNull(),
                     )
             }
+            'w' -> planned = f.drop(2).joinToString(" ")
             'm' -> MarkType.entries.firstOrNull { it.name == f[2] }?.let { marks += Mark(time, it) }
             else -> {
                 val stream = Stream.of(key) ?: continue
@@ -203,5 +237,5 @@ fun readRecording(reader: Reader): Recording? {
             }
         }
     }
-    return Recording(info, track, streams, marks)
+    return Recording(info, track, streams, marks, planned)
 }

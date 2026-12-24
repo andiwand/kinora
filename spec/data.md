@@ -54,7 +54,8 @@ recorded the same run, that is one workout with two recordings.
   other one lay on a table.
 - **Height** comes from the barometer of one device, never of two mixed. Its level comes from the GPS of the same time.
   What changes during a pause isn't climbed.
-- **Pauses and laps** come from the watch when both recorded.
+- **Pauses** come from the watch when both recorded. **Laps and steps** come from the device that followed a plan, else from the watch. Each recording's laps
+  count from its own start to its own end, also when several become one workout.
 - **A gap is a gap.** Heart rate is never invented.
 
 ## Distance
@@ -89,7 +90,10 @@ h <ms> <beats per minute> <source>
 b <ms> <one beat-to-beat interval in ms> <source>
 s <ms> <steps since the start> <source>
 p <ms> <air pressure in hPa> <source>
+c <ms> <time the foot is on the ground in one step, in ms> <source>
+o <ms> <up and down of the body in one step, in m> <source>
 m <ms> PAUSE | RESUME | LAP | END
+w 0 <the planned workout, see plan.md>
 ```
 
 `<ms>` counts from the start. Sources are `s` strap, `w` watch, `p` phone, `i` imported. Samples are not
@@ -111,6 +115,12 @@ nobody measured.
 - **A day** ends at the next local midnight, so it has 23 or 25 hours when the clocks change.
 - **Energy** is the resting energy (Mifflin–St Jeor) for the day so far, and what the watch measured above it.
   Without a watch: half a kilocalorie per kilogram and kilometre on foot.
+- **A strap that is switched on is used all day,** not only in a workout. The watch looks for it with little power, connects by
+  itself and keeps one value for each minute, the average of its beats. Where the strap says something, its value counts
+  and not the one of the watch, also for sleep and resting heart rate. A connected strap that says nothing for a minute is
+  connected anew, and after three minutes without one the watch goes back to looking. The strap page of the watch can limit it to workouts.
+- **Most straps talk to one device at a time.** When the phone wants the strap and can't reach it, it asks the watch, which lets go of
+  it for three minutes, and longer when asked again. A workout on the watch itself comes first.
 - **Resting heart rate** is the calmest half hour without steps, of that day only.
 - **Rides nobody recorded** are recognised by Google Play services on the phone, from its motion. A stop of up to ten
   minutes doesn't end one. They have a time and the heart rate of the watch, but no distance: the user can enter it.
@@ -133,6 +143,29 @@ five minutes: awake with movement, deep with a slow and calm heart in the first 
 fast or restless one after the first part, light otherwise. Heart rate in fewer than half of the
 steps gives no phases at all. Studies reach about 60 to 70 % agreement with a sleep laboratory this
 way.
+
+## Energy and food
+
+- **What a day will probably use:** used so far, the resting energy until midnight, and the active energy that usually still comes
+  after this time: the average of the last 28 days, where the same day of the week counts twice. Days without steps are left out, and
+  with fewer than three nothing is said. The range leaves out a fifth of the days at both ends. It says how much one's days
+  differ, not how well a watch measures energy.
+- **The goal for food** is that number plus the difference the user chose, −500 to +500 kcal, and never less than the resting
+  energy. Protein is 1.6 g per kilogram of weight, fat 30 % of the energy, carbohydrate the rest. Of a day that is over it is what
+  the day used.
+- **Food is what the user wrote down.** Energy that wasn't given is 4 kcal per gram of protein and carbohydrate and 9 per
+  gram of fat. Missing nutrients are missing, not zero, and the page says how many entries lack them. No foods are looked up online.
+
+## Running form
+
+Only for sports on foot.
+
+- **Cadence** is the growth of the step counter over ten seconds, both feet counted. The average of a workout is all steps by the
+  moving time.
+- **Step length** is speed divided by cadence. Values outside 0.2 to 2.5 m are no steps, and are left out.
+- **Ground contact** and **up and down** come from the watch, when it has them. Nothing replaces them: without them there is no curve.
+- **Beside your usual:** the average of the last thirty workouts of the same sport, without this one, and the range that leaves out
+  a tenth at both ends. With fewer than three there is nothing to compare.
 
 ## Scores
 

@@ -46,9 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -56,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -86,12 +85,16 @@ import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.StepKind
+import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.zoneOf
+import at.stefl.kinora.shared.Dive
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Hanken
 import at.stefl.kinora.shared.Icons
@@ -102,25 +105,35 @@ import at.stefl.kinora.shared.LiveState
 import at.stefl.kinora.shared.LiveValue
 import at.stefl.kinora.shared.Nearby
 import at.stefl.kinora.shared.Recorder
-import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.Sky
-import at.stefl.kinora.shared.StrapEvent
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.StrapNow
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.ZONE_NAMES
+import at.stefl.kinora.shared.amount
+import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.leftOf
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.mayUseBluetooth
 import at.stefl.kinora.shared.minuteTicks
+import at.stefl.kinora.shared.nameOf
+import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.nowMinute
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.shoreAt
+import at.stefl.kinora.shared.shortTarget
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.target
+import at.stefl.kinora.shared.usual
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -258,6 +271,7 @@ fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String)
     val asked by wish.collectAsState()
     LaunchedEffect(asked) {
         if (asked == MainActivity.PAGE_START) pager.scrollToPage(1)
+        if (asked == MainActivity.PAGE_NIGHT) pager.scrollToPage(3)
         wish.value = null
     }
     HorizontalPagerScaffold(pager) {
@@ -291,6 +305,16 @@ private fun hour(): Float {
     return remember(now) { LocalTime.now().let { it.hour + it.minute / 60f } }
 }
 
+/**
+ * The lake behind buttons and lists, seen from close to the shore and darker, so that they stand
+ * out.
+ */
+@Composable
+private fun Water() {
+    ShoreView(shoreAt(hour(), 0.13f), Modifier.fillMaxSize().clearAndSetSemantics {})
+    Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.45f)))
+}
+
 @Composable
 private fun DayPage(library: Library) {
     val today = LocalDate.now()
@@ -301,19 +325,8 @@ private fun DayPage(library: Library) {
     val steps = day?.steps ?: 0
     ScreenScaffold {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val night = hour < 5 || hour > 21.5f
             ShoreView(
-                Shore(
-                    Sky.NIGHT,
-                    day?.stepsByHour.orEmpty(),
-                    hour,
-                    0.41f,
-                    0.17f,
-                    moon = night,
-                    bodyX = if (night) 0.76f else (hour / 24).coerceIn(0.14f, 0.86f),
-                    bodyY = 0.31f,
-                    glints = 2,
-                ),
+                shoreAt(hour, 0.41f),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(
@@ -321,7 +334,17 @@ private fun DayPage(library: Library) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val known = day?.measured == true
-                Big(if (known) Format.count(steps) else Format.NONE, 46)
+                Row {
+                    Big(
+                        if (known) Format.count(steps) else Format.NONE,
+                        42,
+                        Modifier.alignByBaseline(),
+                    )
+                    Small(
+                        stringResource(R.string.steps),
+                        Modifier.alignByBaseline().padding(start = 5.dp),
+                    )
+                }
                 // How much of the goal that is.
                 Box(
                     Modifier.padding(bottom = 6.dp)
@@ -373,7 +396,8 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
     val strap = strapState(settings.strapAddress, shown)
     val missing = !PERMISSIONS.all(context::may)
     ScreenScaffold {
-        BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Water()
             val cell = maxWidth * 0.255f
             Column(
                 Modifier.fillMaxSize().padding(top = maxHeight * 0.17f),
@@ -381,7 +405,9 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
             ) {
                 for (line in SPORTS.chunked(3)) Row(Modifier.padding(bottom = 3.dp)) {
                     for (sport in line) SportButton(sport, cell) {
-                        ExerciseService.start(context, sport)
+                        // Only asks when there is something to choose from.
+                        if (settings.choices(sport).isNotEmpty()) open(CHOOSE + sport.name)
+                        else ExerciseService.start(context, sport)
                     }
                 }
                 Row(
@@ -391,8 +417,8 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (settings.strapAddress != null) {
-                        val beating = (strap as? StrapEvent.Beat)?.beat?.heartRate
-                        val here = beating != null || strap is StrapEvent.Connected
+                        val beating = strap.rate
+                        val here = strap.connected
                         Icon(
                             if (here) Icons.Heart else Icons.Body,
                             stringResource(R.string.strap),
@@ -494,20 +520,17 @@ fun SettingsScreen(library: Library, open: (String) -> Unit, onDone: () -> Unit)
  * A workout connects by itself.
  */
 @Composable
-private fun strapState(address: String?, shown: Boolean): StrapEvent? {
+private fun strapState(address: String?, shown: Boolean): StrapNow {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val event by
-        produceState<StrapEvent?>(null, address, shown) {
-            if (address == null || !shown || !context.mayUseBluetooth()) return@produceState
+    LaunchedEffect(address, shown) {
+        if (address != null && shown)
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                Straps(context).beats(address).collect {
-                    // The battery comes once, the beats all the time.
-                    if (it !is StrapEvent.Beat || it.beat.contact) value = it
-                }
+                StrapLink.events(context).collect {}
             }
-        }
-    return event
+    }
+    val now by StrapLink.now.collectAsState()
+    return now
 }
 
 /** What this watch has recorded. Works without a phone. */
@@ -516,8 +539,9 @@ private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
     val rows by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
     val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
     ScreenScaffold(list) {
+        Water()
         ScalingLazyColumn(
-            Modifier.fillMaxSize().background(palette.background),
+            Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
@@ -549,6 +573,68 @@ private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
     }
 }
 
+/** What to do today: the plan, one's own workouts, or just going. One tap starts. */
+@Composable
+fun ChooseScreen(library: Library, sport: Sport, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val settings by library.settings.data.collectAsState()
+    var buzz by remember { mutableStateOf(settings.splitBuzz) }
+    var voice by remember { mutableStateOf(settings.splitVoice) }
+    fun start(workout: PlannedWorkout?) {
+        ExerciseService.start(context, sport, workout, buzz, voice)
+        onDone()
+    }
+    BackHandler { onDone() }
+    val usual = settings.usual(sport)
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Small(stringResource(sport.label)) }
+            val all = settings.choices(sport)
+            for (workout in listOfNotNull(usual) + all.filter { it != usual }) item {
+                val first = workout == usual
+                Wide(
+                    workout.title,
+                    back = if (first) Color(0xFF1C626B) else palette.pale,
+                    below = resources.summary(workout),
+                ) {
+                    start(workout)
+                }
+            }
+            item { Wide(stringResource(R.string.just_go)) { start(null) } }
+            item {
+                Wide(
+                    stringResource(R.string.cues),
+                    below =
+                        stringResource(
+                            when {
+                                buzz && voice -> R.string.cues_both
+                                buzz -> R.string.cues_buzz
+                                voice -> R.string.cues_voice
+                                else -> R.string.cues_none
+                            }
+                        ),
+                ) {
+                    // Four states, one after the other.
+                    when {
+                        buzz && !voice -> voice = true
+                        buzz -> buzz = false
+                        voice -> voice = false
+                        else -> buzz = true
+                    }
+                }
+            }
+        }
+    }
+}
+
+const val CHOOSE = "choose-"
 const val STRAP = "strap"
 const val SETTINGS = "settings"
 
@@ -621,22 +707,32 @@ fun StrapScreen(library: Library, onDone: () -> Unit) {
                 item { Small(settings.strapName.orEmpty(), Modifier.padding(horizontal = 14.dp)) }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        val beating = (now as? StrapEvent.Beat)?.beat?.heartRate
+                        val beating = now.rate
                         if (beating != null) {
                             Icon(Icons.Heart, null, Modifier.size(20.dp), palette.heart)
                             Big("$beating", 38, Modifier.padding(start = 6.dp))
                         } else
                             Text(
-                                if (now is StrapEvent.Connected)
-                                    stringResource(R.string.strap_connected)
+                                if (now.connected) stringResource(R.string.strap_connected)
                                 else stringResource(R.string.strap_searching),
                                 color = palette.text,
                                 style = type(20.sp),
                             )
                     }
                 }
-                if (now == null || now == StrapEvent.Lost)
-                    item { Small(stringResource(R.string.strap_hint)) }
+                if (!now.connected) item { Small(stringResource(R.string.strap_hint)) }
+                item {
+                    Wide(
+                        stringResource(R.string.strap_always),
+                        below =
+                            stringResource(
+                                if (settings.strapAlways) R.string.strap_always_on
+                                else R.string.strap_always_off
+                            ),
+                    ) {
+                        library.settings.change { it.copy(strapAlways = !it.strapAlways) }
+                    }
+                }
                 item {
                     Wide(stringResource(R.string.strap_other)) {
                         found.clear()
@@ -667,17 +763,7 @@ private fun NightPage(library: Library) {
             val high = maxHeight
             val wide = maxWidth
             ShoreView(
-                Shore(
-                    Sky.NIGHT,
-                    emptyList(),
-                    3f,
-                    0.46f,
-                    0.15f,
-                    moon = true,
-                    bodyX = 0.78f,
-                    bodyY = 0.27f,
-                    bodySize = 0.045f,
-                ),
+                nightShore(0.46f, 0.78f),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -695,10 +781,16 @@ private fun NightPage(library: Library) {
                     Big(
                         stringResource(R.string.hours_minutes, h, m),
                         34,
-                        Modifier.padding(end = 34.dp),
                     )
                     Spacer(Modifier.height(high * 0.09f))
-                    Dive(night, Modifier.width(wide * 0.76f).height(high * 0.3f))
+                    Dive(
+                        night,
+                        40.dp,
+                        type(11.sp).copy(color = palette.quiet),
+                        2.6.dp,
+                        7.dp,
+                        Modifier.width(wide * 0.82f).height(high * 0.3f),
+                    )
                     if (night.hasPhases)
                         Small(
                             stringResource(
@@ -714,38 +806,6 @@ private fun NightPage(library: Library) {
     }
 }
 
-@Composable
-private fun Dive(night: Night, modifier: Modifier) {
-    Canvas(modifier.clearAndSetSemantics {}) {
-        if (!night.hasPhases) return@Canvas
-        val length = (night.to - night.from).toFloat()
-        val path = Path().apply { moveTo(0f, 0f) }
-        var before = 0f
-        for (span in night.phases) {
-            val y =
-                when (span.phase) {
-                    Phase.AWAKE -> 0.03f
-                    Phase.DREAM -> 0.3f
-                    Phase.LIGHT -> 0.62f
-                    Phase.DEEP -> 0.97f
-                } * size.height
-            val x = (span.from - night.from) / length * size.width
-            val end = (span.to - night.from) / length * size.width
-            val soft = minOf(7.dp.toPx(), (end - x) / 2)
-            path.cubicTo(x + soft * 0.4f, before, x + soft * 0.4f, y, x + soft, y)
-            path.lineTo((end - soft * 0.2f).coerceAtLeast(x + soft), y)
-            before = y
-        }
-        path.lineTo(size.width, before)
-        path.lineTo(size.width, 0f)
-        drawPath(
-            path,
-            Color(0xFFCFE0F2),
-            style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-    }
-}
-
 /**
  * While recording: the buttons to the left, then pages with everything that is known, chosen by
  * what one does. The crown turns the pages too, for wet or gloved hands.
@@ -754,7 +814,10 @@ private fun Dive(night: Night, modifier: Modifier) {
 fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Unit) {
     val live by recorder.live.collectAsState()
     val settings by library.settings.data.collectAsState()
-    val pages = remember(recorder) { livePages(recorder.info.sport) }
+    val pages =
+        remember(recorder) {
+            livePages(recorder.info.sport, recorder.live.value.plan != null)
+        }
     val pager = rememberPagerState(1) { pages.size + 1 }
     val scope = rememberCoroutineScope()
     var split by remember { mutableStateOf<LiveSplit?>(null) }
@@ -837,6 +900,11 @@ internal fun RestingPage(live: LiveState, active: Long) =
                 color = dim,
                 style = type(26.sp),
             )
+        live.progress(active)?.let { progress ->
+            val resources = LocalResources.current
+            Small(resources.nameOf(progress.placed), color = dim)
+            progress.placed.step.target?.let { Small(resources.target(it), color = dim) }
+        }
         live.heartRate?.let { Fact(Icons.Body, dim, "$it") }
     }
 
@@ -855,7 +923,112 @@ internal fun LiveContent(
         LivePage.Heart -> HeartPage(live, max)
         LivePage.Splits -> SplitsPage(live, active)
         LivePage.Sets -> SetsPage(live, active, lap)
+        LivePage.Guide -> GuidePage(live, active, max)
     }
+
+/** One step of a plan: the ring fills while it goes by, and the middle says what is left. */
+@Composable
+private fun GuidePage(live: LiveState, active: Long, max: Int) {
+    val p = palette
+    val resources = LocalResources.current
+    val progress = live.progress(active)
+    val step = progress?.placed?.step
+    val target = step?.target
+    val side = target?.let { sideOf(it, live.speed, live.heartRate, max) }
+    val beside = side != null && side != 0
+    Box(Modifier.fillMaxSize().background(p.background)) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            val width = 8.dp.toPx()
+            val edge = width / 2 + 4.dp.toPx()
+            val arc = Size(size.width - 2 * edge, size.height - 2 * edge)
+            fun ring(color: Color, part: Float) =
+                drawArc(
+                    color,
+                    -90f,
+                    360f * part,
+                    false,
+                    Offset(edge, edge),
+                    arc,
+                    style = Stroke(width, cap = StrokeCap.Round),
+                )
+            ring(p.pale, 1f)
+            progress?.part?.let {
+                val color =
+                    if (step?.kind == StepKind.REST) p.moss else if (beside) p.sun else p.lake
+                ring(color, it.toFloat().coerceAtLeast(0.005f))
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 30.dp),
+            Arrangement.Center,
+            Alignment.CenterHorizontally,
+        ) {
+            if (progress == null) {
+                Small(stringResource(R.string.steps_done), color = SOFT)
+                Big(LiveValue.TIME.text(live, active), 46, color = Color.White)
+                val sport = live.info.sport
+                val value = if (sport == Sport.STRENGTH) sport.fast else LiveValue.DISTANCE
+                Labelled(value.text(live, active), stringResource(value.label), 26)
+                return@Column
+            }
+            Small(
+                if (live.paused) stringResource(R.string.paused)
+                else resources.nameOf(progress.placed),
+                color = if (live.paused) p.sun else Color.White,
+            )
+            val left = leftOf(progress)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Big(left, if (left.length > 5) 44 else 56, color = Color.White)
+                progress.leftMetres?.let {
+                    Small(
+                        if (it < 995) "m" else "km",
+                        Modifier.padding(start = 3.dp, bottom = 9.dp),
+                        SOFT,
+                    )
+                }
+            }
+            val byHeart = target is Target.Heart || target is Target.Zone
+            val fast = live.info.sport.fast
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Heart, null, Modifier.size(17.dp), p.heart)
+                Text(
+                    LiveValue.HEART.text(live, active),
+                    Modifier.padding(start = 4.dp, end = 14.dp),
+                    color = if (byHeart && beside) p.sun else Color.White,
+                    style = type(if (byHeart) 30.sp else 22.sp),
+                )
+                Text(
+                    fast.text(live, active),
+                    color = if (!byHeart && beside) p.sun else Color.White,
+                    style = type(if (byHeart) 22.sp else 30.sp),
+                )
+            }
+            Small(
+                when {
+                    target == null -> stringResource(fast.label)
+                    side == -1 -> stringResource(R.string.faster_to, resources.shortTarget(target))
+                    side == 1 -> stringResource(R.string.slower_to, resources.shortTarget(target))
+                    else -> resources.target(target)
+                },
+                color = if (beside) p.sun else SOFT,
+            )
+            progress.next?.let {
+                Small(
+                    stringResource(
+                        R.string.then_step,
+                        if (it.kind == StepKind.WORK) resources.amount(it)
+                        else
+                            resources.amount(it) +
+                                " " +
+                                resources.nameOf(PlannedWorkout.Placed(it, 1, 1)).lowercase(),
+                    ),
+                    // The ring is close here.
+                    Modifier.padding(top = 5.dp, start = 16.dp, end = 16.dp),
+                )
+            }
+        }
+    }
+}
 
 private val SOFT = Color(0xFFC4D6D4)
 
@@ -1164,7 +1337,11 @@ private fun Controls(
             Wide(stringResource(R.string.pause), back = Color.White, ink = Color(0xFF0D3B45)) {
                 recorder.pause()
             }
-            Wide(stringResource(R.string.lap)) {
+            Wide(
+                stringResource(
+                    if (live.progress(live.activeMs()) == null) R.string.lap else R.string.next_step
+                )
+            ) {
                 recorder.lap()
                 back()
             }

@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -63,11 +62,13 @@ import at.stefl.kinora.core.Sex
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
-import at.stefl.kinora.shared.Shore
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.Sky
 import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.workoutOf
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +160,26 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             }
         }
         Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.cues), style = Type.title)
+            Quiet(stringResource(R.string.cues_usual), Modifier.padding(top = 4.dp))
+            Toggle(stringResource(R.string.cue_buzz), "", settings.splitBuzz) { on ->
+                library.settings.change { it.copy(splitBuzz = on) }
+            }
+            Toggle(stringResource(R.string.cue_voice), "", settings.splitVoice) { on ->
+                library.settings.change { it.copy(splitVoice = on) }
+            }
+            for (line in settings.workouts) workoutOf(line)?.let { workout ->
+                Choice(
+                    if (line == settings.usualWorkout)
+                        stringResource(R.string.workout_usual, workout.title)
+                    else workout.title,
+                    resources.summary(workout),
+                ) {
+                    open(Route.Make(workout.sport, line))
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.devices), style = Type.title)
             Choice(
                 settings.strapName ?: stringResource(R.string.strap),
@@ -181,6 +202,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 settings.addNoticed,
             ) { on ->
                 library.settings.change { it.copy(addNoticed = on) }
+            }
+            Toggle(
+                stringResource(R.string.track_food),
+                stringResource(R.string.track_food_hint),
+                settings.trackFood,
+            ) { on ->
+                library.settings.change { it.copy(trackFood = on) }
             }
             Toggle(
                 stringResource(R.string.online_map),
@@ -343,7 +371,7 @@ private val WEIGHTS = 20.0..350.0
 private val RATES = 100.0..230.0
 
 @Composable
-private fun Stepper(
+internal fun Stepper(
     label: String,
     value: Int,
     step: Int,
@@ -465,47 +493,12 @@ fun WelcomeScreen(library: Library) {
     }
     val permission =
         rememberPermission(PERMISSIONS_STEPS + PERMISSIONS_LOCATION + PERMISSIONS_NOTIFY) { done() }
-    val hills =
-        listOf(
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            180,
-            3400,
-            640,
-            210,
-            320,
-            160,
-            1240,
-            380,
-            190,
-            270,
-            240,
-            980,
-            476,
-            200,
-            0,
-            0,
-            0,
-            0,
-        )
-    val shore =
-        Shore(
-            Sky.DUSK,
-            hills,
-            24f,
-            0.86f,
-            0.24f,
-            bodyX = 0.74f,
-            floor = palette.background.toArgb(),
-        )
+    val shore = nightShore(0.86f, 0.74f, palette.background.toArgb(), PHONE_ZOOM)
     Box(Modifier.fillMaxSize().background(palette.background)) {
+        StatusIcons(true)
         ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(300f / 400).clearAndSetSemantics {})
         Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 40.dp).width(300.dp)) {
-            Text(stringResource(R.string.welcome), style = Type.headline, color = Color(0xFF17302F))
+            Text(stringResource(R.string.welcome), style = Type.headline, color = SKY_INK)
         }
         Column(
             Modifier.align(Alignment.BottomCenter)

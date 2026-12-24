@@ -16,8 +16,6 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -50,15 +48,19 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.Stream
+import at.stefl.kinora.core.writeWorkout
+import at.stefl.kinora.shared.Announcer
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.label
-import at.stefl.kinora.shared.mayUseBluetooth
+import at.stefl.kinora.shared.workoutOf
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -70,7 +72,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -85,6 +86,10 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
     private val context: Context = this
     private val client by lazy { HealthServices.getClient(this).exerciseClient }
     private var recorder: Recorder? = null
+    private var announcer: Announcer? = null
+    private var guideLock: PowerManager.WakeLock? = null
+    private var buzz: Boolean? = null
+    private var voice: Boolean? = null
     private var lock: PowerManager.WakeLock? = null
     private var lastPressure = 0L
     private var steps = 0L
@@ -123,9 +128,14 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
         } catch (e: IllegalStateException) {
             return cutOff(e)
         }
+        if (intent?.hasExtra(BUZZ) == true) {
+            buzz = intent.getBooleanExtra(BUZZ, true)
+            voice = intent.getBooleanExtra(VOICE, false)
+        }
+        val planned = intent?.getStringExtra(PLANNED)?.let(::workoutOf)
         val fresh =
             try {
-                if (cut == null) Recorder.start(library, sport!!, Source.WATCH) else null
+                if (cut == null) Recorder.start(library, sport!!, Source.WATCH, planned) else null
             } catch (e: IOException) {
                 Log.w("Kinora", "starting", e)
                 Toast.makeText(this, R.string.storage_full_start, Toast.LENGTH_LONG).show()
@@ -230,7 +240,14 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
                 buildSet<DataType<*, *>> {
                     if (kilometres) add(DataType.DISTANCE_TOTAL)
                     if (may(PERMISSION_HEART)) add(DataType.HEART_RATE_BPM)
-                    if (may(Manifest.permission.ACTIVITY_RECOGNITION)) add(DataType.STEPS)
+                    if (may(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                        add(DataType.STEPS)
+                        // Not every watch knows them.
+                        if (sport == Sport.RUN) {
+                            add(DataType.GROUND_CONTACT_TIME)
+                            add(DataType.VERTICAL_OSCILLATION)
+                        }
+                    }
                     if (outdoors) add(DataType.LOCATION)
                 }
             val config =
@@ -326,6 +343,17 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             Source.WATCH,
             at = p.timeDurationFromBoot.toMillis(),
         )
+        for (p in data.getData(DataType.GROUND_CONTACT_TIME)) recorder.form(
+            Stream.CONTACT,
+            p.value.toDouble(),
+            p.timeDurationFromBoot.toMillis(),
+        )
+        // Centimetres.
+        for (p in data.getData(DataType.VERTICAL_OSCILLATION)) recorder.form(
+            Stream.BOUNCE,
+            p.value / 100,
+            p.timeDurationFromBoot.toMillis(),
+        )
         for (p in data.getData(DataType.STEPS)) {
             // The first number is where the counting starts.
             if (steps == 0L) recorder.steps(0, p.startDurationFromBoot.toMillis())
@@ -358,25 +386,39 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             sensors.registerListener(this, pressure, 1_000_000, seconds * 1_000_000)
         }
         val settings = Library.of(this).settings.data.value
-        val strap = settings.strapAddress
-        if (strap != null && mayUseBluetooth())
+        if (settings.strapAddress != null) {
             lifecycleScope.launch {
-                Straps(context).beats(strap).collect {
+                StrapLink.forWorkout(context).collect {
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }
             }
-        lifecycleScope.launch {
-            recorder.live
-                .map { it.split }
-                .distinctUntilChanged()
-                .filterNotNull()
-                .collect { if (settings.splitBuzz) buzz(0, 300, 150, 300) }
+            lifecycleScope.launch { StrapFace.follow(applicationContext) }
         }
+        // After a crash the choice for this workout is lost, and the usual one counts.
+        val announcer = Announcer(this, buzz ?: settings.splitBuzz, voice ?: settings.splitVoice)
+        this.announcer = announcer
+        lifecycleScope.launch { announcer.follow(recorder) }
+        if (recorder.live.value.plan != null) guide(recorder)
     }
 
-    private fun buzz(vararg pattern: Long) =
-        getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(pattern, -1))
+    /**
+     * An interval ends at a certain metre, so with a plan the watch stays awake and asks for its
+     * values all the time. It costs battery, and a cue half a minute late would be worth nothing.
+     */
+    private fun guide(recorder: Recorder) {
+        guideLock =
+            getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kinora:guide")
+                .apply { acquire(LONGEST_MS) }
+        lifecycleScope.launch {
+            while (recorder.live.value.let { it.progress(it.activeMs()) } != null) {
+                fresh()
+                delay(4000)
+            }
+            guideLock?.takeIf { it.isHeld }?.release()
+        }
+    }
 
     /**
      * Goes on without Health Services. Needs the processor all the time, so it is second choice.
@@ -437,6 +479,8 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
         getSystemService(LocationManager::class.java).removeUpdates(this)
         getSystemService(SensorManager::class.java).unregisterListener(this)
         lock?.takeIf { it.isHeld }?.release()
+        guideLock?.takeIf { it.isHeld }?.release()
+        announcer?.close()
         active.value = null
         super.onDestroy()
     }
@@ -506,6 +550,9 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
 
     companion object {
         private const val SPORT = "sport"
+        private const val PLANNED = "planned"
+        private const val BUZZ = "buzz"
+        private const val VOICE = "voice"
         private const val NOTIFICATION = 1
         private const val CUT_OFF = 3
         private const val LONGEST_MS = 24 * 3_600_000L
@@ -515,9 +562,19 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
         // The service runs in the process of the app, so the app may talk to it directly.
         @SuppressLint("StaticFieldLeak") private var running: ExerciseService? = null
 
-        fun start(context: Context, sport: Sport) {
+        fun start(
+            context: Context,
+            sport: Sport,
+            planned: PlannedWorkout? = null,
+            buzz: Boolean = Library.of(context).settings.data.value.splitBuzz,
+            voice: Boolean = Library.of(context).settings.data.value.splitVoice,
+        ) {
             context.startForegroundService(
-                Intent(context, ExerciseService::class.java).putExtra(SPORT, sport.name)
+                Intent(context, ExerciseService::class.java)
+                    .putExtra(SPORT, sport.name)
+                    .putExtra(PLANNED, planned?.let(::writeWorkout))
+                    .putExtra(BUZZ, buzz)
+                    .putExtra(VOICE, voice)
             )
         }
 

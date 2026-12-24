@@ -6,12 +6,35 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- A new watch face: a lake in the mountains, with a sun that rises and sets when the real one does, and the moon in its real phase at night. The weather
+  stands beside the temperature and opens the weather app. Above it are phone, Wi-Fi and battery. Last night's sleep and the next alarm, of the
+  watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
+  band. If a value is missing after this update, or your alarm doesn't show, pick the face once more.
+- Phone and watch app show the same lake as the watch face, under the real sun and moon. The curve of the night has a line with a name for each depth.
+- Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
+  model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.
+  Any plan can be changed and shared as text.
+- Workouts with steps: intervals, a warm-up, a target pace or heart zone. Phone and watch count down each step and say by
+  vibration, by voice or both when the next one begins and when you are too fast or too slow. Choose it before each start, or once for all.
+  Afterwards each step stands beside what you wanted.
+- Kinora says what you will probably burn by midnight, from your last four weeks, and shows the day adding up.
+- Write down what you eat, with protein, carbohydrate and fat if you like, beside a goal that follows what you burn. What you
+  ate before is one tap away. You can switch it off.
+- Every card opens to a large chart that can be touched: month, three months or year for everything the app follows, and the
+  heart rate of any day.
+- Runs show cadence, step length, ground contact time and how much you go up and down, beside pace, heart rate and elevation. Each value stands beside your own
+  average, with a point for this workout. The last two only when the watch measures them.
+- The strap is used whenever it is on, also outside workouts: the watch finds it by itself and takes the heart rate of the
+  day from it. The phone can borrow it for a workout. The strap page of the watch can limit it to workouts.
 - The watch starts a workout from six buttons with icons, and the watch face has a button that leads there. Everything
-  on the face but the weather can be tapped.
+  on the face can be tapped.
 - The watch has a page for your strap: whether it is connected, its pulse, and a search for another one.
 - Your highest heart rate is learned from your workouts. What you type in the settings always counts first.
 - Throwing a workout away and removing shoes or a bike ask first.
 - A distance you typed in, titles and shoes survive joining workouts and taking them apart.
+- A strap that is connected but says nothing for a minute is connected anew, and a lost one is tried again and again.
+- Steps made while a workout is paused no longer raise its cadence.
+- After a backup is restored, the watch gets your goals and settings too.
 - A page in the settings says where your data is kept and where it goes.
 
 - Walks, runs and rides of ten minutes and more become workouts even when you didn't press start,
@@ -23,9 +46,9 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - A website, with a page about privacy.
 - A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a line, calories,
-  floors and battery, above the hills of your day. Rain and snow show in the sky.
+  battery and the next alarm. Rain and snow show in the sky.
 - An icon: the shore of the app.
-- The phone app: the day as a landscape with hills where you moved, training with load and best
+- The phone app: the day over a lake in the mountains, training with load and best
   efforts, sleep with phases, and the trends of the body, VO2max among them.
 - Record a run, walk, hike, ride or strength training with the phone. The screens while you train
   depend on the sport: pace or speed, heart rate zones, the route on a map, kilometres, laps or sets.

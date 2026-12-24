@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,13 +51,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -64,6 +68,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,8 +84,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.R
 import at.stefl.kinora.RecordService
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.StepKind
+import at.stefl.kinora.core.Target
+import at.stefl.kinora.core.placeOf
+import at.stefl.kinora.core.sideOf
+import at.stefl.kinora.core.writeWorkout
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -90,19 +101,30 @@ import at.stefl.kinora.shared.LiveValue
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Recorder
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.ZONE_NAMES
+import at.stefl.kinora.shared.amount
+import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.leftOf
+import at.stefl.kinora.shared.leftOver
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
+import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.shoreAt
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.target
+import at.stefl.kinora.shared.usual
 import at.stefl.kinora.shared.zoneParts
 import java.time.LocalDate
 import java.time.LocalTime
@@ -138,152 +160,197 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val memory = remember { context.getSharedPreferences("choices", Context.MODE_PRIVATE) }
-    var sport by remember {
-        mutableStateOf(
-            Sport.entries.firstOrNull { it.name == memory.getString("sport", null) } ?: Sport.RUN
-        )
-    }
+    val today = LocalDate.now()
+    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val made = madeIn(mondayOf(today), workouts)
+    // The one of the plan of today, else the one of the last time, until somebody chooses.
+    var ownSport by rememberSaveable { mutableStateOf<Sport?>(null) }
+    val sport =
+        ownSport
+            ?: settings.leftOver(today, made).firstOrNull { it.first == today }?.second?.sport
+            ?: Sport.entries.firstOrNull { it.name == memory.getString("sport", null) }
+            ?: Sport.RUN
     val location = rememberPermission(PERMISSIONS_LOCATION + PERMISSIONS_STEPS + PERMISSIONS_NOTIFY)
     val mayLocate = rememberPermission(PERMISSIONS_LOCATION)
     val bluetooth = rememberPermission(PERMISSIONS_BLUETOOTH) { if (it) open(Route.Strap) }
     val accuracy = gpsAccuracy(mayLocate.granted)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val strap by
-        produceState<StrapEvent?>(null, settings.strapAddress, bluetooth.granted) {
-            val address = settings.strapAddress
-            if (address != null && bluetooth.granted)
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                    Straps(context).beats(address).collect {
-                        // Keep "connected, 82 %" while the beats come in.
-                        if (it !is StrapEvent.Beat || value !is StrapEvent.Connected) value = it
-                    }
-                }
-        }
+    LaunchedEffect(settings.strapAddress, bluetooth.granted) {
+        if (settings.strapAddress != null && bluetooth.granted)
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { Sync(context).borrowStrap(8_000) }
+                StrapLink.events(context).collect {}
+            }
+    }
+    val strap by StrapLink.now.collectAsState()
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
+
+    // What is planned today is chosen by itself. A tap changes it for this time only.
+    val choices = settings.choices(sport)
+    val usual = settings.usual(sport, today, made)
+    // The line of a workout, empty for none, and null as long as nobody has chosen.
+    var picked by rememberSaveable(sport) { mutableStateOf<String?>(null) }
+    val chosen =
+        when (picked) {
+            null -> usual
+            "" -> null
+            else -> choices.firstOrNull { writeWorkout(it) == picked } ?: usual
+        }
+    var ownBuzz by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var ownVoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val buzz = ownBuzz ?: settings.splitBuzz
+    val voice = ownVoice ?: settings.splitVoice
 
     fun start() {
         memory.edit { putString("sport", sport.name) }
-        RecordService.start(context, sport)
+        RecordService.start(context, sport, chosen, buzz, voice)
+        picked = null
+        ownSport = null
+        ownBuzz = null
+        ownVoice = null
     }
 
-    Column(
-        Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
-    ) {
-        Box {
-            val shore =
-                shoreAt(emptyList(), hour, palette.dark, 0.633f, 0.2f, palette.background.toArgb())
-            ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
-            StatusIcons(shore.sky.dark)
-            val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
-            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Text(
-                    stringResource(sport.label),
-                    Modifier.padding(horizontal = 32.dp).height(190.dp),
-                    style = Type.headline,
-                    color = ink,
-                )
-                Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
-                    Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        for (line in Sport.entries.chunked(3)) Row {
-                            for (choice in line) {
-                                val on = choice == sport
-                                Box(
-                                    Modifier.weight(1f)
-                                        .height(68.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(if (on) palette.lake else Color.Transparent)
-                                        .selectable(on, role = Role.RadioButton) { sport = choice },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    val ink = if (on) palette.onLake else palette.quiet
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(choice.icon, null, Modifier.size(26.dp), ink)
-                                        Text(
-                                            stringResource(choice.label),
-                                            style = Type.label,
-                                            color = ink,
-                                        )
+    val scroll = rememberScrollState()
+    // Until the first card reaches the clock.
+    val sky = with(LocalDensity.current) { 200.dp.roundToPx() }
+    val shore = shoreAt(hour, 0.56f, palette.background.toArgb(), PHONE_ZOOM)
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box {
+                ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
+                val ink = SKY_INK
+                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
+                    Text(
+                        stringResource(sport.label),
+                        Modifier.padding(horizontal = 32.dp).height(190.dp),
+                        style = Type.headline,
+                        color = ink,
+                    )
+                    Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
+                        Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
+                            for (line in Sport.entries.chunked(3)) Row {
+                                for (choice in line) {
+                                    val on = choice == sport
+                                    Box(
+                                        Modifier.weight(1f)
+                                            .height(68.dp)
+                                            .clip(RoundedCornerShape(24.dp))
+                                            .background(if (on) palette.lake else Color.Transparent)
+                                            .selectable(on, role = Role.RadioButton) {
+                                                ownSport = choice
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val ink = if (on) palette.onLake else palette.quiet
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(choice.icon, null, Modifier.size(26.dp), ink)
+                                            Text(
+                                                stringResource(choice.label),
+                                                style = Type.label,
+                                                color = ink,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    Card(Modifier.fillMaxWidth(), padding = PaddingValues(21.dp, 8.dp)) {
-                        Ready(
-                            stringResource(R.string.gps),
-                            when {
-                                !mayLocate.granted -> stringResource(R.string.gps_off)
-                                accuracy == null -> stringResource(R.string.gps_searching)
-                                else -> stringResource(R.string.gps_ready, accuracy.toInt())
-                            },
-                            accuracy != null && accuracy < 15,
-                            if (mayLocate.granted) null else location.ask,
-                        )
-                        Line()
-                        Ready(
-                            settings.strapName ?: stringResource(R.string.strap),
-                            when (val now = strap) {
-                                is StrapEvent.Connected ->
-                                    now.battery?.let { stringResource(R.string.strap_battery, it) }
-                                        ?: stringResource(R.string.strap_ready)
-                                is StrapEvent.Beat -> stringResource(R.string.strap_ready)
-                                else ->
-                                    if (settings.strapAddress == null)
-                                        stringResource(R.string.strap_none)
-                                    else stringResource(R.string.strap_searching)
-                            },
-                            strap is StrapEvent.Connected || strap is StrapEvent.Beat,
-                        ) {
-                            if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
-                        }
-                    }
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        {
-                            library.settings.change {
+                        Card(Modifier.fillMaxWidth(), padding = PaddingValues(21.dp, 8.dp)) {
+                            Ready(
+                                stringResource(R.string.gps),
                                 when {
-                                    it.splitBuzz && it.splitVoice -> it.copy(splitVoice = false)
-                                    it.splitBuzz -> it.copy(splitBuzz = false)
-                                    else -> it.copy(splitBuzz = true, splitVoice = true)
+                                    !mayLocate.granted -> stringResource(R.string.gps_off)
+                                    accuracy == null -> stringResource(R.string.gps_searching)
+                                    else -> stringResource(R.string.gps_ready, accuracy.toInt())
+                                },
+                                accuracy != null && accuracy < 15,
+                                if (mayLocate.granted) null else location.ask,
+                            )
+                            Line()
+                            Ready(
+                                settings.strapName ?: stringResource(R.string.strap),
+                                when {
+                                    strap.connected ->
+                                        strap.battery?.let {
+                                            stringResource(R.string.strap_battery, it)
+                                        } ?: stringResource(R.string.strap_ready)
+                                    settings.strapAddress == null ->
+                                        stringResource(R.string.strap_none)
+                                    else -> stringResource(R.string.strap_searching)
+                                },
+                                strap.connected,
+                            ) {
+                                if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
+                            }
+                        }
+                        if (sport != Sport.STRENGTH || choices.isNotEmpty())
+                            Card(Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.what_today), style = Type.title)
+                                Pick(
+                                    stringResource(R.string.just_go),
+                                    stringResource(R.string.just_go_hint),
+                                    chosen == null,
+                                ) {
+                                    picked = ""
+                                }
+                                for (workout in choices) Pick(
+                                    workout.title,
+                                    LocalResources.current.summary(workout),
+                                    chosen == workout,
+                                ) {
+                                    picked = writeWorkout(workout)
+                                }
+                                TextButton({ open(Route.Make(sport, null)) }) {
+                                    Text(stringResource(R.string.make_workout))
                                 }
                             }
-                        },
-                    ) {
-                        CardTitle(
-                            stringResource(R.string.every_km),
-                            when {
-                                settings.splitBuzz && settings.splitVoice ->
-                                    stringResource(R.string.split_both)
-                                settings.splitBuzz -> stringResource(R.string.split_buzz)
-                                else -> stringResource(R.string.split_none)
-                            },
+                        Card(Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.cues), style = Type.title)
+                            Quiet(stringResource(R.string.cues_hint))
+                            Toggle(stringResource(R.string.cue_buzz), "", buzz) { ownBuzz = it }
+                            Toggle(stringResource(R.string.cue_voice), "", voice) { ownVoice = it }
+                        }
+                        Box(
+                            Modifier.padding(top = 6.dp)
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .clip(CircleShape)
+                                .background(palette.lake)
+                                .clickable(role = Role.Button) { start() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.start),
+                                style = Type.sentence,
+                                color = palette.onLake,
+                            )
+                        }
+                        Quiet(
+                            stringResource(R.string.watch_too),
+                            Modifier.padding(horizontal = 12.dp),
                         )
+                        Spacer(Modifier.height(bottom.dp))
                     }
-                    Box(
-                        Modifier.padding(top = 6.dp)
-                            .fillMaxWidth()
-                            .height(84.dp)
-                            .clip(CircleShape)
-                            .background(palette.lake)
-                            .clickable(role = Role.Button) { start() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            stringResource(R.string.start),
-                            style = Type.sentence,
-                            color = palette.onLake,
-                        )
-                    }
-                    Quiet(
-                        stringResource(R.string.watch_too),
-                        Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(bottom.dp))
                 }
             }
         }
+        SkyFade(scroll, shore, sky)
     }
 }
+
+@Composable
+private fun Pick(title: String, text: String, on: Boolean, choose: () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth()
+            .selectable(on, role = Role.RadioButton, onClick = choose)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(on, null)
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(title)
+            Quiet(text)
+        }
+    }
 
 @Composable private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(palette.pale))
 
@@ -421,7 +488,8 @@ internal fun LiveBody(
 ) {
     val density = LocalDensity.current
     val sport = live.info.sport
-    val pages = remember(sport) { livePages(sport) }
+    val guided = live.plan != null
+    val pages = remember(sport, guided) { livePages(sport, guided) }
     val pager = rememberPagerState(page) { pages.size }
     val rate = live.heartRate
     val first = pager.currentPage == 0
@@ -474,6 +542,7 @@ internal fun LiveBody(
                             LivePage.Heart -> HeartPage(live)
                             LivePage.Splits -> SplitsPage(live, active)
                             LivePage.Sets -> SetsPage(live, active)
+                            LivePage.Guide -> GuidePage(live, active, max)
                         }
                     }
                 }
@@ -531,7 +600,10 @@ internal fun LiveBody(
                         }
                     } else {
                         LiveButton(
-                            stringResource(R.string.lap),
+                            stringResource(
+                                if (live.progress(active) == null) R.string.lap
+                                else R.string.next_step
+                            ),
                             Modifier.weight(1f),
                             dim,
                             Color.White,
@@ -554,6 +626,135 @@ internal fun LiveBody(
 }
 
 private val SOFT = Color(0xFFC4D6D4)
+
+/** The step under way: what is left of it, and whether one is on target. */
+@Composable
+private fun ColumnScope.GuidePage(live: LiveState, active: Long, max: Int) {
+    val resources = LocalResources.current
+    val progress = live.progress(active)
+    if (progress == null) {
+        val sport = live.info.sport
+        val first = if (sport == Sport.STRENGTH) LiveValue.HEART else LiveValue.DISTANCE
+        Quiet(stringResource(R.string.steps_done), color = SOFT)
+        Text(LiveValue.TIME.text(live, active), style = Type.huge, maxLines = 1)
+        Row(Modifier.fillMaxWidth()) {
+            for (value in listOf(first, sport.fast)) LiveNumber(
+                value.text(live, active),
+                stringResource(value.label),
+                Modifier.weight(1f),
+            )
+        }
+        return
+    }
+    val step = progress.placed.step
+    Text(
+        if (live.paused) stringResource(R.string.paused) else resources.nameOf(progress.placed),
+        style = Type.sentence,
+        color = if (live.paused) palette.sun else Color.White,
+        textAlign = TextAlign.Center,
+    )
+    val left = leftOf(progress)
+    Text(
+        left,
+        style = Type.huge.copy(fontSize = if (left.length > 5) 96.sp else 128.sp),
+        maxLines = 1,
+    )
+    Quiet(
+        when {
+            progress.leftMetres != null ->
+                stringResource(
+                    if (progress.leftMetres!! < 995) R.string.metres_left else R.string.km_left
+                )
+            progress.leftMs != null -> stringResource(R.string.time_left)
+            else -> resources.amount(step)
+        },
+        color = SOFT,
+    )
+    progress.part?.let {
+        Progress(
+            it.toFloat(),
+            Color.White,
+            Color.White.copy(alpha = 0.2f),
+            Modifier.padding(top = 14.dp),
+        )
+    }
+    Spacer(Modifier.weight(1f))
+    val target = step.target
+    val byHeart = target is Target.Heart || target is Target.Zone
+    val fast = live.info.sport.fast
+    val main = if (byHeart) LiveValue.HEART else fast
+    val side = target?.let { sideOf(it, live.speed, live.heartRate, max) }
+    Row(Modifier.fillMaxWidth()) {
+        LiveNumber(main.text(live, active), stringResource(main.label), Modifier.weight(1f))
+        val other = if (byHeart) fast else LiveValue.HEART
+        LiveNumber(other.text(live, active), stringResource(other.label), Modifier.weight(1f))
+    }
+    if (target != null) {
+        TargetBar(target, live, max, Modifier.padding(top = 18.dp))
+        Text(
+            when (side) {
+                null -> resources.target(target)
+                0 -> stringResource(R.string.on_target, resources.target(target))
+                -1 -> stringResource(R.string.faster_to, resources.target(target))
+                else -> stringResource(R.string.slower_to, resources.target(target))
+            },
+            Modifier.padding(top = 10.dp),
+            style = Type.title,
+            color = if (side == null || side == 0) Color.White else palette.sun,
+            textAlign = TextAlign.Center,
+        )
+    }
+    progress.next?.let {
+        Quiet(
+            stringResource(
+                R.string.then_step,
+                listOf(
+                        resources.amount(it),
+                        if (it.kind == StepKind.WORK) ""
+                        else resources.nameOf(PlannedWorkout.Placed(it, 1, 1)).lowercase(),
+                    )
+                    .filter(String::isNotEmpty)
+                    .joinToString(" "),
+            ),
+            Modifier.padding(top = 14.dp),
+            SOFT,
+        )
+    }
+    Spacer(Modifier.weight(0.4f))
+}
+
+/** The target in the middle, and a dot for the moment. Right is always faster or harder. */
+@Composable
+private fun TargetBar(target: Target, live: LiveState, max: Int, modifier: Modifier) {
+    val p = palette
+    val place = placeOf(target, live.speed, live.heartRate, max)
+    Canvas(modifier.fillMaxWidth(0.9f).height(22.dp).clearAndSetSemantics {}) {
+        val round = CornerRadius(5.dp.toPx())
+        val high = 10.dp.toPx()
+        val top = center.y - high / 2
+        drawRoundRect(
+            Color.White.copy(alpha = 0.2f),
+            Offset(0f, top),
+            Size(size.width, high),
+            round,
+        )
+        val from = size.width / 3
+        drawRoundRect(p.moss, Offset(from, top), Size(size.width / 3, high), round)
+        val (value, range) = place ?: return@Canvas
+        // The range is one third of the bar, and the ends are two ranges away from the middle.
+        val width = (range.endInclusive - range.start).coerceIn(0.05 * value, 60.0)
+        val free = (1 + (value - range.start) / width) / 3
+        // A very wide target is drawn too narrow, but on target is on the green part.
+        val part = if (value in range) free.coerceIn(0.36, 0.64) else free
+        val x = (part.toFloat() * size.width).coerceIn(high, size.width - high)
+        drawCircle(p.background, 11.dp.toPx(), Offset(x, center.y))
+        drawCircle(
+            if (value in range) Color.White else p.sun,
+            8.dp.toPx(),
+            Offset(x, center.y),
+        )
+    }
+}
 
 @Composable
 private fun ColumnScope.MainPage(page: LivePage.Main, live: LiveState, active: Long, max: Int) {

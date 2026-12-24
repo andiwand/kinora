@@ -16,6 +16,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Everything a live screen can say in one number. */
+/** How fast one is, in the way of the sport. Strength has no way to go. */
+val Sport.fast: LiveValue
+    get() =
+        when {
+            onFoot -> LiveValue.PACE
+            this == Sport.STRENGTH -> LiveValue.ENERGY
+            else -> LiveValue.SPEED
+        }
+
 enum class LiveValue(@param:StringRes val label: Int) {
     PACE(R.string.live_pace),
     SPEED(R.string.live_speed),
@@ -91,10 +100,16 @@ sealed interface LivePage {
     data class Route(val left: LiveValue, val right: LiveValue) : LivePage
 
     data object Splits : LivePage
+
+    /** The step of a planned workout, what is left of it, and whether one is on target. */
+    data object Guide : LivePage
 }
 
-/** What matters depends on what one does. */
-fun livePages(sport: Sport): List<LivePage> =
+/** What matters depends on what one does. With a plan, the step comes first. */
+fun livePages(sport: Sport, guided: Boolean = false): List<LivePage> =
+    (if (guided) listOf(LivePage.Guide) else emptyList()) + pagesOf(sport)
+
+private fun pagesOf(sport: Sport): List<LivePage> =
     when (sport) {
         Sport.RUN ->
             listOf(

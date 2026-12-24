@@ -10,7 +10,12 @@ canvas is 450 × 450; the horizon is at y = 265.
 | Time, date, battery | The system | Now |
 | Heart rate, steps, the line below them (part of the step goal **of the watch**, not of Kinora) | The system | The watch measures it |
 | Weather and temperature | The system, from its own weather service | The system |
-| Calories, floors, the hills of the day | The watch app, as complications | About five minutes, more is not allowed |
+| Heart rate of a strap | The watch app, as a complication, only while a strap is on | Every few seconds, as the system allows |
+| Calories | The watch app, as a complication | About five minutes, more is not allowed |
+| Last night's sleep | The watch app | Half an hour, and with every bundle of data |
+| Phone and Wi-Fi | The watch app: whether the phone is near, only reachable over the internet, or away, and whether there is a Wi-Fi | When Bluetooth or a Wi-Fi comes; a lost one within five minutes |
+| The next alarm, or the floors | The watch app: the alarm that rings first, of the watch or the phone | When an alarm changes |
+| Sunrise, sunset and the phase of the moon | The watch app, calculated from the date and the place (`Heaven.kt`) | An hour |
 
 The steps can therefore differ a little from the app, which takes the best source for each minute (see
 [data.md](data.md)). Weather that isn't there leaves its place empty, and no heart rate is a dash.
@@ -19,28 +24,54 @@ The steps can therefore differ a little from the app, which takes the best sourc
 
 | Slot | Default source | Type | The user can change it |
 |---|---|---|---|
-| 0, the hills | `HillsSource` | `SMALL_IMAGE` | No |
 | 1, right | `CaloriesSource` | `SHORT_TEXT` | Yes |
-| 2, below | `FloorsSource` | `SHORT_TEXT` | Yes |
+| 3, over the heart rate | `StrapSource` | `SHORT_TEXT` | No |
+| 4, the whole picture | `SunSource` | `RANGED_VALUE` | No |
+| 5, below on the right | `AlarmSource` | `SHORT_TEXT` | No |
+| 6, above the weather | `LinkSource` | `RANGED_VALUE` | No |
+| 7, below on the left | `SleepSource` | `SHORT_TEXT` | Yes |
+
+**The order of the slots in the file must never change, and a new one goes last.** The watch remembers the source of a slot by its place in the file, not by its
+number. With another order every value would stand in the wrong place after an update.
+
+**The strap:** while one measures, a coloured field with a band lies over the heart and the value of the watch. Without a strap the source has no data and
+the slot draws nothing, so the heart of the watch shows again. A value that isn't renewed vanishes after three minutes. The
+face gets a new value every five seconds at most while the screen is on, else once a minute, and the same one again every two minutes. With the strap
+"only for workouts" that happens during a workout.
+
+**After an update** a new slot gets its source by itself, as tried on an emulator. If one stays empty, picking the face again helps.
+
+**While the watch is locked** it gives the face none of our values, but numbers that mean nothing: a range from 0 to 100, for example. So slots 4 and 6 only draw when
+their range is one of ours. The sky then comes from the weather of the watch, which knows whether it is day now and in an hour, and the moon from the format itself.
+
+**Phone and Wi-Fi** is one number: 0 no phone, 1 only over the internet, 2 near, plus 4 with a Wi-Fi, in a range up to 8.
+
+**The alarm** is shown when it rings within 24 hours, else the floors stand there. The phone sends its next alarm to the watch whenever it changes.
 
 **The button** at the bottom opens the sports in the watch app (`StartPage`). It is no slot, because an update of the
 face would leave a new slot empty.
 
-**Everything but the weather can be tapped:** the time leads to the alarms, the date to the calendar, the battery to its page,
-and the rest to the watch app. The system has no target for the weather.
+**Everything can be tapped:** the time and the alarm lead to the alarms, the date to the calendar, the battery to its page, and the rest to the watch app. The
+format has no target for the weather, so `WeatherPage` in the watch app looks for the weather app and opens it. The tap on the heart stands after slot 3,
+which would keep it to itself.
 
 Without the watch app the slots stay empty, and the face still works.
 
-**The hills** are a square picture of 450 × 450 with the horizon in its middle, so the slot starts at
-y = 40. A hill is at most 0.125 of the width high (`HillsSource.HEIGHT`): 56 pixels, so that it ends below
-the digits of the time. The picture for the resting watch is only the outline.
+**Everything stands on the middle axis or the same distance left and right of it:** three values at x = 105, 225 and 345; sleep and alarm with their icons outside
+and their text inside; phone, Wi-Fi and battery centred at the top, and below them one
+centred line with the weather, the temperature and the date. The weather is a picture inside the text, so it moves with its width.
 
 ## What the picture means
 
-- The sun stands where the time of the day is, from 5:00 to 21:30. Then the moon takes over.
+- **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. In the far north it can set after midnight. Behind clouds, rain and snow it is pale.
+- **The moon** goes the same way from sunset to sunrise, in one of eight phases as seen from the north. When the real moon rises isn't shown.
+- **The sky and the land** fade into each other: morning and evening colours within 1.3 hours of sunrise and sunset, day between them, else night.
+- **The place** is known to a tenth of a degree, from the last position the phone or the watch has; the newer one counts. Nothing switches a receiver on for it. Without a place
+  the sun shines from 6:00 to 18:00.
+- **The apps** draw the same lake (`Shore.kt`, `Land.kt`), with the outlines from `land_day.svg`. Change both together.
 - Rain and snow are drawn into the sky when the weather says so.
-- **At rest** only the time, the date, the steps and the outline of the hills stay on, dimmed. Everything else
-  is off, for the battery and the screen.
+- **At rest** the picture is black, with few lit pixels: everything stands where it was, dimmed, without the button and the goal. Of the land only the
+  ridge is left. The strap is an outline then.
 
 ## Pictures
 
@@ -49,5 +80,5 @@ files and a page for the digits in `assets/watchface/`; `render.sh` there makes 
 
 ## Room for text
 
-Tested with the widest values: 28,846 steps, a heart rate of 188, −12°, three digits of floors and 100 percent of
+Tested with the widest values: 28,846 steps, a heart rate of 188, −12°, four digits of floors, an alarm at 12:45 and 100 percent of
 battery. Keep that when something moves.

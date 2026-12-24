@@ -54,7 +54,26 @@ data class Moment(
     val speed: Double?,
     val heartRate: Double?,
     val altitude: Double?,
+    /** Steps per minute. */
+    val cadence: Double? = null,
+    /** Metres of one step. */
+    val stepLength: Double? = null,
+    /** Milliseconds on the ground in one step. */
+    val contact: Double? = null,
+    /** Metres up and down in one step. */
+    val bounce: Double? = null,
 )
+
+data class Lap(
+    val timeMs: Long,
+    val distance: Double,
+    val heartRate: Int?,
+    /** What the plan wanted, when there was one. */
+    val planned: PlannedWorkout.Placed?,
+) {
+    val speed: Double?
+        get() = if (timeMs > 5_000 && distance > 20) distance / (timeMs / 1000.0) else null
+}
 
 data class WorkoutResult(
     val durationMs: Long,
@@ -66,6 +85,11 @@ data class WorkoutResult(
     val highestHeartRate: Int?,
     val heartRateSource: Source?,
     val steps: Int?,
+    /** Averages while moving, as in [Moment]. */
+    val cadence: Double?,
+    val stepLength: Double?,
+    val contact: Double?,
+    val bounce: Double?,
     val energy: Double?,
     val load: Double?,
     /** Milliseconds in each of the five zones. */
@@ -73,6 +97,8 @@ data class WorkoutResult(
     val splits: List<Split>,
     val moments: List<Moment>,
     val track: List<CorrectedPoint>,
+    /** Empty when nobody pressed the lap button and no plan was followed. */
+    val laps: List<Lap> = emptyList(),
 ) {
     /** Metres per second while moving. */
     val averageSpeed: Double
@@ -164,6 +190,8 @@ private fun oneAfterTheOther(first: Recording, next: Recording): Recording {
         first.track + next.track.map { it.copy(timeMs = it.timeMs + shift) },
         streams,
         marks,
+        first.planned ?: next.planned,
+        first.lapParts + next.lapParts.map { it.moved(shift) },
     )
 }
 
@@ -212,6 +240,18 @@ private fun together(recordings: List<Recording>): Recording {
                 .sortedBy { it.timeMs }
     }
 
+    // Who followed a plan knows the steps, also when the other device leads.
+    val guide =
+        lead.takeIf { parts -> parts.any { it.planned != null } }
+            ?: ordered
+                .firstOrNull { it.planned != null }
+                ?.info
+                ?.source
+                ?.let { source ->
+                    ordered.filter { it.info.source == source }
+                }
+            ?: lead
+
     val marks = mutableListOf<Mark>()
     for (part in lead) {
         // Cut off in a pause, which is over when the next part begins.
@@ -230,6 +270,8 @@ private fun together(recordings: List<Recording>): Recording {
             .sortedBy { it.timeMs },
         streams,
         marks,
+        guide.firstNotNullOfOrNull { it.planned },
+        guide.flatMap { part -> part.lapParts.map { it.moved(shift(part)) } },
     )
 }
 
@@ -345,6 +387,25 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
         }
 
     val steps = recording.streams[Stream.STEPS]?.lastOrNull()?.value?.roundToInt()
+    // On a bike or in the gym the counter counts something else.
+    val onFoot = recording.info.sport.onFoot
+    val cadences =
+        if (onFoot) cadences(recording.streams[Stream.STEPS].orEmpty(), pauses) else emptyList()
+    val cadence =
+        steps
+            ?.takeIf { onFoot && it > 0 && moving > 60_000 }
+            ?.let { it - countedInPauses(recording.streams.getValue(Stream.STEPS), pauses) }
+            ?.takeIf { it > 0 }
+            ?.let { it / (moving / 60_000.0) }
+    val speed = if (moving > 0) distance / (moving / 1000.0) else 0.0
+    fun form(stream: Stream, range: ClosedFloatingPointRange<Double>) =
+        recording.streams[stream]
+            .orEmpty()
+            .filter { onFoot && it.value in range && !paused(it.timeMs) }
+            .map { it.timeMs to it.value }
+            .sortedBy { it.first }
+    val contacts = form(Stream.CONTACT, 80.0..1000.0)
+    val bounces = form(Stream.BOUNCE, 0.01..0.3)
     return WorkoutResult(
         durationMs = duration,
         movingMs = moving,
@@ -354,13 +415,92 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
         highestHeartRate = highest(heart)?.roundToInt(),
         heartRateSource = heart.groupingBy { it.source }.eachCount().maxByOrNull { it.value }?.key,
         steps = steps,
+        cadence = cadence,
+        stepLength = if (cadence == null) null else stepLength(speed, cadence),
+        contact = contacts.average(),
+        bounce = bounces.average(),
         energy = kcal,
         load = if (covered && max != null) load else null,
         zonesMs = zones.toList(),
         splits = splits(track, heart, pauses),
-        moments = moments(duration, track, heart, altitudes),
+        moments = moments(duration, track, heart, altitudes, cadences, contacts, bounces),
         track = track,
+        laps = laps(recording, pauses, track, heart),
     )
+}
+
+private fun laps(
+    recording: Recording,
+    pauses: List<LongRange>,
+    track: List<CorrectedPoint>,
+    heart: List<Sample>,
+): List<Lap> {
+    val parts = recording.lapParts
+    if (parts.all { it.laps.isEmpty() }) return emptyList()
+    val distances = track.map { it.timeMs to it.distance }
+    fun way(time: Long) =
+        if (distances.isEmpty() || time <= distances.first().first) 0.0
+        else at(distances, time, 60_000) ?: distances.last { it.first <= time }.second
+    return parts.flatMap { part ->
+        val steps =
+            try {
+                part.planned?.let(::readWorkout)?.steps.orEmpty()
+            } catch (_: PlanException) {
+                // A newer app may write what this one can't read.
+                emptyList()
+            }
+        val edges = listOf(part.from) + part.laps + part.to
+        edges.zipWithNext().mapIndexedNotNull { i, (from, to) ->
+            val paused = pauses.sumOf {
+                (minOf(it.last, to) - maxOf(it.first, from)).coerceAtLeast(0)
+            }
+            val time = to - from - paused
+            // The end right after a lap is no lap.
+            if (time < 1000) return@mapIndexedNotNull null
+            val beats = heart.filter { it.timeMs in from..to }
+            Lap(
+                time,
+                (way(to) - way(from)).coerceAtLeast(0.0),
+                if (beats.size < 3) null else beats.map { it.value }.average().roundToInt(),
+                steps.getOrNull(i),
+            )
+        }
+    }
+}
+
+/** What the counter went on by while the workout was paused. */
+private fun countedInPauses(steps: List<Sample>, pauses: List<LongRange>): Double {
+    val sorted = steps.sortedBy { it.timeMs }
+    fun until(time: Long) = sorted.lastOrNull { it.timeMs <= time }?.value ?: 0.0
+    return pauses.sumOf { (until(it.last) - until(it.first)).coerceAtLeast(0.0) }
+}
+
+private fun List<Pair<Long, Double>>.average(): Double? =
+    if (size < 10) null else sumOf { it.second } / size
+
+/** Metres of one step, or null when it can't be one. */
+fun stepLength(speed: Double, cadence: Double): Double? =
+    if (cadence < 40) null else (speed / (cadence / 60)).takeIf { it in 0.2..2.5 }
+
+/**
+ * Steps per minute along the way, from a counter that only grows. Each value covers ten seconds.
+ */
+fun cadences(steps: List<Sample>, pauses: List<LongRange> = emptyList()): List<Pair<Long, Double>> {
+    val sorted = steps.sortedBy { it.timeMs }
+    val result = mutableListOf<Pair<Long, Double>>()
+    var from = 0
+    for (to in 1 until sorted.size) {
+        val end = sorted[to]
+        // The shortest stretch that is long enough.
+        while (from + 1 < to && end.timeMs - sorted[from + 1].timeMs >= 10_000) from++
+        val start = sorted[from]
+        val length = end.timeMs - start.timeMs
+        if (length !in 5_000..90_000 || end.value < start.value) continue
+        if (pauses.any { it.first < end.timeMs && it.last > start.timeMs }) continue
+        val rate = (end.value - start.value) * 60_000 / length
+        if (rate <= 260) result += (start.timeMs + end.timeMs) / 2 to rate
+    }
+    return result
 }
 
 /**
@@ -473,6 +613,9 @@ private fun moments(
     track: List<CorrectedPoint>,
     heart: List<Sample>,
     altitudes: List<Pair<Long, Double>>,
+    cadences: List<Pair<Long, Double>>,
+    contacts: List<Pair<Long, Double>>,
+    bounces: List<Pair<Long, Double>>,
     count: Int = 240,
 ): List<Moment> {
     if (duration <= 0) return emptyList()
@@ -480,15 +623,25 @@ private fun moments(
     val distances = track.map { it.timeMs to it.distance }
     val speeds = smooth(track.map { it.timeMs to it.speed }, maxOf(20_000, step))
     val beats = smooth(heart.map { it.timeMs to it.value }, maxOf(5_000, step))
+    val window = maxOf(30_000, 3 * step)
+    val strides = smooth(cadences, window)
+    val ground = smooth(contacts, window)
+    val up = smooth(bounces, window)
     var last = 0.0
     return (0..duration step step).map { time ->
         last = at(distances, time, 60_000) ?: last
+        val speed = at(speeds, time, 15_000)
+        val cadence = at(strides, time, 45_000)
         Moment(
             time,
             last,
-            at(speeds, time, 15_000),
+            speed,
             at(beats, time, 15_000),
             at(altitudes, time, 30_000),
+            cadence,
+            if (speed == null || cadence == null) null else stepLength(speed, cadence),
+            at(ground, time, 30_000),
+            at(up, time, 30_000),
         )
     }
 }

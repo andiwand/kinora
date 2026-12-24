@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
         const val SPORT = "sport"
         const val PAGE = "page"
         const val PAGE_START = "start"
+        const val PAGE_NIGHT = "night"
         const val PAGE_WHY = "why"
     }
 }
@@ -100,6 +102,13 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val asked by wish.collectAsState()
+    // The watch face means its page, whatever was open before.
+    LaunchedEffect(asked) {
+        if (asked == MainActivity.PAGE_START || asked == MainActivity.PAGE_NIGHT) {
+            finished = null
+            page = null
+        }
+    }
     val running = recorder
     val done = finished
     when {
@@ -107,6 +116,11 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
         done != null -> SummaryScreen(library, done) { finished = null }
         asked == MainActivity.PAGE_WHY -> WhyScreen { wish.value = null }
         !settings.welcomed -> WelcomeScreen(library)
+        page?.startsWith(CHOOSE) == true ->
+            ChooseScreen(library, Sport.valueOf(page!!.removePrefix(CHOOSE))) {
+                wish.value = MainActivity.PAGE_START
+                page = null
+            }
         page == STRAP -> StrapScreen(library) { page = SETTINGS }
         page == SETTINGS ->
             SettingsScreen(library, { page = it }) {
@@ -114,6 +128,9 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
                 wish.value = MainActivity.PAGE_START
                 page = null
             }
-        else -> HomeScreen(library, wish) { if (it == SETTINGS) page = it else finished = it }
+        else ->
+            HomeScreen(library, wish) {
+                if (it == SETTINGS || it.startsWith(CHOOSE)) page = it else finished = it
+            }
     }
 }

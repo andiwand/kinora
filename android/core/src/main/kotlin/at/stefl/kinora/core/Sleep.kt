@@ -70,11 +70,11 @@ fun night(
     awake: List<LongRange> = emptyList(),
 ): Night {
     val own = minutes.filter { it.minute in from until to }
-    val beats = own.filter { it.heartRate != null }
-    val lowest = beats.minOfOrNull { it.heartRate!! }
+    val beats = heartByMinute(own).toList()
+    val lowest = beats.minOfOrNull { it.second }
     val epochs = ((to - from) / EPOCH).toInt()
     // Less than a value in half of the epochs is not enough for phases.
-    if (epochs < 6 || beats.map { (it.minute - from) / EPOCH }.toSet().size < epochs / 2)
+    if (epochs < 6 || beats.map { (it.first - from) / EPOCH }.toSet().size < epochs / 2)
         return Night(
             from,
             to,
@@ -87,8 +87,8 @@ fun night(
     val moved = BooleanArray(epochs)
     for (e in 0 until epochs) {
         val start = from + e * EPOCH
-        val around = beats.filter { it.minute >= start - EPOCH && it.minute < start + 2 * EPOCH }
-        val values = around.map { it.heartRate!!.toDouble() }
+        val around = beats.filter { it.first >= start - EPOCH && it.first < start + 2 * EPOCH }
+        val values = around.map { it.second.toDouble() }
         if (values.isNotEmpty()) means[e] = values.average()
         restless[e] = deviation(values)
         moved[e] =

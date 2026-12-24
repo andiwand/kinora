@@ -4,7 +4,6 @@ import at.stefl.kinora.core.RecordingInfo
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Stats
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -38,24 +37,33 @@ object DemoLive {
                     zonesMs = listOf(60_000, 312_000, 870_000, 402_000, 38_000),
                     energy = 412.0,
                     cadence = 168,
-                    altitude = 38.0,
+                    altitude = DemoLoop.height(5310.0),
                     climbed = 46.0,
                     descended = 31.0,
                     heartLine =
                         (0..89).map { 132 + 14 * (1 - exp(-it / 12.0)) + 6 * sin(it / 5.0) },
-                    heightLine = (0..119).map { 30 + 9 * sin(it / 17.0) + 4 * sin(it / 6.0) },
+                    heightLine = (0..119).map { DemoLoop.height(it / 119.0 * 5310) },
+                    route = way(5310.0),
                 ),
         )
     }
 
+    /** In the third interval of a plan, a bit too slow. */
+    fun guided(line: String, lap: Int): LiveState =
+        usual()
+            .copy(
+                info = usual().info.copy(sport = workoutOf(line)?.sport ?: Sport.RUN),
+                plan = workoutOf(line),
+                lap = lap,
+                lapStartMs = USUAL - 97_000,
+                lapStartMetres = 5310.0 - 310,
+            )
+
+    private fun way(metres: Double) = (0..400).map { DemoLoop.at(metres * it / 401) }
+
     fun state(sport: Sport): LiveState {
         val metres = if (sport == Sport.RIDE) 128_400.0 else 42_195.0
-        val route =
-            (0..200).map { i ->
-                val a = i / 34.0
-                val r = 0.01 * (1 + 0.25 * sin(3 * a))
-                40.7825 + r * sin(a) to -73.9655 + 1.3 * r * cos(a)
-            }
+        val route = way(DemoLoop.length)
         return LiveState(
             RecordingInfo("demo", Source.WATCH, sport, 0, "Z"),
             distance = metres,

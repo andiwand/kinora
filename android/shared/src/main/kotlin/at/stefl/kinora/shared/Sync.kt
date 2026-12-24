@@ -9,6 +9,7 @@ import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
@@ -20,15 +21,23 @@ import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val RECORDING = "/recording/"
 private const val DONE = "/done/"
 private const val DAY = "/day/"
+private const val STRAP_DAY = "/strapday/"
 private const val ASLEEP = "/asleep"
 private const val SETTINGS = "/settings"
+private const val BORROW = "/strap/borrow"
+private const val AROUND = "/around"
+/** Asked for again before it ends, so that a device that goes silent doesn't keep the strap. */
+private const val BORROW_MS = 3 * 60_000L
 
 suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation ->
     addOnSuccessListener { continuation.resume(it) }
@@ -40,7 +49,7 @@ suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation -
  * Exchanges data between watch and phone over the Wearable Data Layer. It keeps what it is given
  * until the other device has it, so nothing here has to try again. See "Sync" in spec/data.md.
  */
-class Sync(private val context: Context) {
+class Sync(private val context: Context, private val aroundChanged: () -> Unit = {}) {
     private val library = Library.of(context)
     private val client = Wearable.getDataClient(context)
 
@@ -83,7 +92,17 @@ class Sync(private val context: Context) {
             for (back in 0..days) {
                 val from = today.minusDays(back).firstMinute()
                 val to = today.minusDays(back - 1).firstMinute()
-                val rows = library.store.minutes(from, to).filter { it.source == "w" }
+                val all = library.store.minutes(from, to)
+                val strap = all.filter { it.source == "s" && it.heartRate != null }
+                if (strap.isNotEmpty())
+                    put(STRAP_DAY + today.minusDays(back).toEpochDay(), urgent = false) {
+                        dataMap.putLongArray("minute", strap.map { it.minute }.toLongArray())
+                        dataMap.putFloatArray(
+                            "heart",
+                            strap.map { it.heartRate!!.toFloat() }.toFloatArray(),
+                        )
+                    }
+                val rows = all.filter { it.source == "w" }
                 if (rows.isEmpty()) continue
                 put(DAY + today.minusDays(back).toEpochDay(), urgent = false) {
                     dataMap.putLongArray("minute", rows.map { it.minute }.toLongArray())
@@ -114,8 +133,43 @@ class Sync(private val context: Context) {
             }
         }
 
+    /** The next alarm and the rough place, for the watch face. The same again changes nothing. */
+    suspend fun sendAround() =
+        quietly("around") {
+            val around = Around.of(context)
+            put(AROUND, urgent = true) {
+                dataMap.putLong("alarm", around.ownAlarm)
+                around.place?.let { (latitude, longitude) ->
+                    dataMap.putFloat("latitude", latitude)
+                    dataMap.putFloat("longitude", longitude)
+                    dataMap.putLong("placeTime", around.placeTime)
+                }
+            }
+        }
+
     private suspend fun done(id: String) =
         put(DONE + id, urgent = false) { dataMap.putBoolean("done", true) }
+
+    /**
+     * Runs while the phone wants the strap. The watch holds it all day, and most straps talk to one
+     * device at a time only, so the watch is asked to let go when none comes.
+     */
+    suspend fun borrowStrap(patienceMs: Long) {
+        if (library.settings.data.value.strapAddress == null) return
+        // It may also get lost later on, and then the watch is quicker to find it.
+        while (
+            withTimeoutOrNull(patienceMs) { StrapLink.now.first { it.connected } } != null
+        ) StrapLink.now.first { !it.connected }
+        while (true) {
+            quietly("strap") {
+                val messages = Wearable.getMessageClient(context)
+                for (node in Wearable.getNodeClient(context).connectedNodes.wait()) messages
+                    .sendMessage(node.id, BORROW, ByteArray(0))
+                    .wait()
+            }
+            delay(BORROW_MS * 2 / 3)
+        }
+    }
 
     // Both
 
@@ -143,7 +197,7 @@ class Sync(private val context: Context) {
             try {
                 receive(item)
                 val path = item.uri.path.orEmpty()
-                days = days || path == ASLEEP || path.startsWith(DAY)
+                days = days || path == ASLEEP || path.startsWith(DAY) || path.startsWith(STRAP_DAY)
             } catch (e: ApiException) {
                 Log.w("Kinora", "${item.uri.path}: ${e.statusCode}")
             } catch (e: IOException) {
@@ -181,7 +235,7 @@ class Sync(private val context: Context) {
                 val metres = column("metres")
                 val energy = column("energy")
                 val heart = column("heart")
-                library.store.putMinutes(
+                library.putMinutes(
                     minutes.indices.map { i ->
                         MinuteRow(
                             minutes[i],
@@ -198,10 +252,32 @@ class Sync(private val context: Context) {
                 val day = path.removePrefix(DAY).toLongOrNull() ?: return
                 if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
             }
+            path.startsWith(STRAP_DAY) -> {
+                val minutes = map.getLongArray("minute") ?: return
+                val heart = map.getFloatArray("heart") ?: return
+                library.putMinutes(
+                    minutes.indices.map { i ->
+                        MinuteRow(minutes[i], "s", 0, 0.0, 0.0, 0.0, heart[i].toInt())
+                    }
+                )
+                val day = path.removePrefix(STRAP_DAY).toLongOrNull() ?: return
+                if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
+            }
             path == ASLEEP -> {
                 val start = map.getLongArray("start") ?: return
                 val stop = map.getLongArray("stop") ?: return
                 library.store.putAsleep(start.indices.map { AsleepRow(start[it], stop[it]) })
+            }
+            path == AROUND -> {
+                val around = Around.of(context)
+                around.phoneAlarm = map.getLong("alarm")
+                if (map.containsKey("latitude"))
+                    around.wasAt(
+                        map.getFloat("latitude"),
+                        map.getFloat("longitude"),
+                        map.getLong("placeTime"),
+                    )
+                aroundChanged()
             }
             path == SETTINGS ->
                 library.settings.fromPhone(
@@ -212,7 +288,17 @@ class Sync(private val context: Context) {
 }
 
 /** Woken by the system when the other device has something new. */
-class SyncService : WearableListenerService() {
+open class SyncService : WearableListenerService() {
+    /** The other device wants the strap for so long. */
+    protected open fun lend(lengthMs: Long) = Unit
+
+    /** The phone knows another alarm or place. */
+    protected open fun aroundChanged() = Unit
+
+    override fun onMessageReceived(message: MessageEvent) {
+        if (message.path == BORROW) lend(BORROW_MS)
+    }
+
     // Runs on a thread of its own, and the system waits for it to return.
     override fun onDataChanged(events: DataEventBuffer) {
         val items =
@@ -221,7 +307,7 @@ class SyncService : WearableListenerService() {
                 .map { DataMapItem.fromDataItem(it.dataItem.freeze()) }
         runBlocking {
             try {
-                Sync(this@SyncService).receive(items)
+                Sync(this@SyncService, ::aroundChanged).receive(items)
             } catch (e: ApiException) {
                 Log.w("Kinora", "sync: ${e.statusCode}")
             }

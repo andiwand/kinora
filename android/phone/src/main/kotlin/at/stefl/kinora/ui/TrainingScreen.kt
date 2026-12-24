@@ -22,17 +22,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Form
+import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.form
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -53,7 +57,8 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         contentPadding = PaddingValues(EDGE, 24.dp, EDGE, bottom.dp),
         verticalArrangement = Arrangement.spacedBy(GAP),
     ) {
-        item { Week(rows, settings.weekGoalKm) }
+        item { Week(rows, settings.weekGoalKm) { open(Route.Follow(Trend.WEEKS)) } }
+        item { PlanCard(library, rows) { open(Route.Plan) } }
         if (rows.isEmpty())
             item {
                 Empty(
@@ -65,7 +70,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 }
             }
         else {
-            if (rows.any { it.load != null }) item { FormCard(rows) }
+            if (rows.any { it.load != null }) item { FormCard(rows) { open(Route.Form) } }
             item { MonthCard(rows) }
             if (rows.any { it.best1k != null }) item { BestCard(rows) }
             item { GearCard(library) { open(Route.Gear) } }
@@ -77,7 +82,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
 }
 
 @Composable
-private fun Week(rows: List<WorkoutRow>, goal: Int) {
+private fun Week(rows: List<WorkoutRow>, goal: Int, onClick: () -> Unit) {
     val today = LocalDate.now()
     val monday = mondayOf(today)
     val metres =
@@ -92,7 +97,7 @@ private fun Week(rows: List<WorkoutRow>, goal: Int) {
                 style = Type.headline,
             )
         }
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth(), onClick) {
             val top = metres.max().coerceAtLeast(1.0)
             Row(
                 Modifier.fillMaxWidth().height(150.dp),
@@ -133,11 +138,11 @@ private fun formOf(rows: List<WorkoutRow>): List<Form> {
 }
 
 @Composable
-private fun FormCard(rows: List<WorkoutRow>) {
+private fun FormCard(rows: List<WorkoutRow>, onClick: () -> Unit) {
     val all = remember(rows) { formOf(rows) }
     val shown = all.takeLast(42)
     val p = palette
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(stringResource(R.string.fitness_fatigue), stringResource(R.string.six_weeks))
         if (shown.size > 2)
             Canvas(Modifier.padding(top = 12.dp).fillMaxWidth().height(94.dp)) {
@@ -176,6 +181,66 @@ private fun FormCard(rows: List<WorkoutRow>) {
         )
     }
 }
+
+/** Both lines with numbers. They have the same unit, so they share the axis. */
+@Composable
+fun FormScreen(library: Library, onBack: () -> Unit) {
+    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    var marker by remember { mutableStateOf<Int?>(null) }
+    Page(stringResource(R.string.fitness_fatigue), onBack) {
+        if (workouts.none { it.load != null }) {
+            Empty(stringResource(R.string.nothing_here), stringResource(R.string.what_form))
+            return@Page
+        }
+        val all = remember(workouts) { formOf(workouts).takeLast(182) }
+        val today = LocalDate.now()
+        val days = all.indices.map { today.minusDays((all.lastIndex - it).toLong()) }
+        val format = DateTimeFormatter.ofPattern("d MMM")
+        Card(Modifier.fillMaxWidth()) {
+            val at = marker?.takeIf { it in all.indices } ?: all.lastIndex
+            Quiet(days[at].format(format))
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp),
+                Arrangement.spacedBy(28.dp),
+            ) {
+                Named(palette.lake, "${all[at].fitness.toInt()}", stringResource(R.string.fitness))
+                Named(palette.sun, "${all[at].fatigue.toInt()}", stringResource(R.string.fatigue))
+            }
+            val top = all.maxOf { maxOf(it.fitness, it.fatigue) }.coerceAtLeast(10.0) * 1.05
+            fun points(value: (Form) -> Double) = all.mapIndexed { i, f ->
+                days[i].toEpochDay().toDouble() to value(f)
+            }
+            Chart(
+                listOf(
+                    Series(points { it.fitness }, palette.lake),
+                    Series(points { it.fatigue }, palette.sun),
+                ),
+                Axis(0.0, top, axis(0.0, top)) { "${it.toInt()}" },
+                (0..3).map {
+                    val date = days[all.lastIndex * it / 3]
+                    date.toEpochDay().toDouble() to date.format(format)
+                },
+                stringResource(R.string.fitness_fatigue),
+                Modifier.padding(top = 12.dp),
+                marker = marker,
+            ) {
+                marker = it
+            }
+            Quiet(stringResource(R.string.touch_hint), Modifier.padding(top = 8.dp))
+        }
+        Card(Modifier.fillMaxWidth()) { Quiet(stringResource(R.string.what_form)) }
+    }
+}
+
+@Composable
+private fun Named(color: Color, value: String, name: String) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(value, style = Type.numberSmall)
+            Quiet(name)
+        }
+    }
 
 @Composable
 private fun MonthCard(rows: List<WorkoutRow>) {

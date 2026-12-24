@@ -1,40 +1,37 @@
 package at.stefl.kinora.wear
 
+import android.app.AlarmManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.Shader
 import android.graphics.drawable.Icon
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.withSave
+import android.provider.AlarmClock
+import android.text.format.DateFormat
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.data.ComplicationData
 import androidx.wear.watchface.complications.data.ComplicationType
 import androidx.wear.watchface.complications.data.MonochromaticImage
+import androidx.wear.watchface.complications.data.NoDataComplicationData
 import androidx.wear.watchface.complications.data.PlainComplicationText
+import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
-import androidx.wear.watchface.complications.data.SmallImage
-import androidx.wear.watchface.complications.data.SmallImageComplicationData
-import androidx.wear.watchface.complications.data.SmallImageType
+import androidx.wear.watchface.complications.data.TimeRange
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import at.stefl.kinora.core.DayResult
+import at.stefl.kinora.core.Daylight
+import at.stefl.kinora.core.moonPhase
+import at.stefl.kinora.shared.Around
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
-import at.stefl.kinora.shared.Shore
-import at.stefl.kinora.shared.Sky
-import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.first
 
 /** What a watch face can show from Kinora. */
 object Sources {
@@ -43,11 +40,25 @@ object Sources {
             listOf(
                 CaloriesSource::class.java,
                 FloorsSource::class.java,
-                HillsSource::class.java,
-            )) ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, source))
-            .requestUpdateAll()
+                SleepSource::class.java,
+                AlarmSource::class.java,
+                SunSource::class.java,
+                LinkSource::class.java,
+            )) request(context, source)
         TileService.getUpdater(context).requestUpdate(TodayTile::class.java)
     }
+
+    /** Another alarm or another place. */
+    fun refreshAround(context: Context) {
+        request(context, AlarmSource::class.java)
+        request(context, SunSource::class.java)
+    }
+
+    fun refreshLinks(context: Context) = request(context, LinkSource::class.java)
+
+    private fun request(context: Context, source: Class<*>) =
+        ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, source))
+            .requestUpdateAll()
 
     fun open(context: Context): PendingIntent =
         PendingIntent.getActivity(
@@ -56,10 +67,6 @@ object Sources {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-
-    /** A day like any other, for the lists where one chooses a source. */
-    val EXAMPLE =
-        listOf(0, 0, 0, 0, 0, 0, 180, 3400, 640, 210, 320, 160, 1240, 380, 190, 270, 240, 980, 476)
 }
 
 abstract class TextSource(
@@ -69,10 +76,15 @@ abstract class TextSource(
 ) : SuspendingComplicationDataSourceService() {
     abstract fun value(day: DayResult): String
 
+    /** What a tap opens. */
+    open fun tap(): PendingIntent = Sources.open(this)
+
+    open suspend fun now(): String = value(Library.of(this).day(LocalDate.now()))
+
     override fun getPreviewData(type: ComplicationType): ComplicationData? = data(type, example)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        data(request.complicationType, value(Library.of(this).day(LocalDate.now())))
+        data(request.complicationType, now())
 
     private fun data(type: ComplicationType, text: String) =
         if (type != ComplicationType.SHORT_TEXT) null
@@ -84,7 +96,7 @@ abstract class TextSource(
                 .setMonochromaticImage(
                     MonochromaticImage.Builder(Icon.createWithResource(this, icon)).build()
                 )
-                .setTapAction(Sources.open(this))
+                .setTapAction(tap())
                 .build()
 }
 
@@ -97,75 +109,140 @@ class FloorsSource : TextSource(R.drawable.ic_floors, R.string.source_floors, "1
     override fun value(day: DayResult) = if (day.measured) "${day.floors}" else Format.NONE
 }
 
-/** The hills of the day as a picture, for the horizon of the watch face. See spec/watchface.md. */
-class HillsSource : SuspendingComplicationDataSourceService() {
-    override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        data(type, Sources.EXAMPLE, 18.7f)
+/** How long the last night was. */
+class SleepSource : TextSource(R.drawable.ic_sleep, R.string.source_sleep, "7:24") {
+    override fun value(day: DayResult) = Format.NONE
 
-    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
-        val now = LocalTime.now()
-        val day = Library.of(this).day(LocalDate.now())
-        return withContext(Dispatchers.Default) {
-            data(request.complicationType, day.stepsByHour, now.hour + now.minute / 60f)
-        }
+    override suspend fun now(): String {
+        val today = LocalDate.now().toEpochDay()
+        // An older one is not last night.
+        val night = Library.of(this).store.watchNights(1).first().firstOrNull { it.day == today }
+        val (h, m) = Format.hours(night?.toNight()?.asleep ?: return Format.NONE)
+        return "$h:" + "$m".padStart(2, '0')
     }
 
-    private fun data(type: ComplicationType, steps: List<Int>, now: Float): ComplicationData? {
-        if (type != ComplicationType.SMALL_IMAGE) return null
-        val hills = Shore(Sky.NIGHT, steps, now, 0.5f, HEIGHT).hills(SIZE.toFloat())
-        return SmallImageComplicationData.Builder(
-                SmallImage.Builder(icon { land(hills) }, SmallImageType.PHOTO)
-                    .setAmbientImage(icon { line(hills) })
-                    .build(),
-                PlainComplicationText.Builder(getString(R.string.source_hills)).build(),
+    override fun tap(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            5,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.PAGE, MainActivity.PAGE_NIGHT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+}
+
+/**
+ * The heart rate of the strap, or nothing: then the face shows the one the watch measures. See
+ * spec/watchface.md.
+ */
+class StrapSource : SuspendingComplicationDataSourceService() {
+    override fun getPreviewData(type: ComplicationType): ComplicationData? = data(type, 64)
+
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData =
+        StrapFace.rate?.let { data(request.complicationType, it) } ?: NoDataComplicationData()
+
+    private fun data(type: ComplicationType, rate: Int): ComplicationData? {
+        if (type != ComplicationType.SHORT_TEXT) return null
+        return ShortTextComplicationData.Builder(
+                PlainComplicationText.Builder("$rate").build(),
+                PlainComplicationText.Builder(getString(R.string.source_strap) + ": $rate").build(),
+            )
+            .setMonochromaticImage(
+                MonochromaticImage.Builder(Icon.createWithResource(this, R.drawable.ic_strap))
+                    .build()
             )
             .setTapAction(Sources.open(this))
+            // If the app dies, an old heart rate must not stay.
+            .setValidTimeRange(TimeRange.before(Instant.now().plusMillis(StrapFace.VALID_MS)))
             .build()
     }
+}
 
-    // A square, because a face may cut any other shape. The horizon is in its middle.
-    private fun icon(draw: Canvas.() -> Unit): Icon {
-        val bitmap = createBitmap(SIZE, SIZE)
-        Canvas(bitmap).draw()
-        val bytes = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, bytes)
-        return Icon.createWithData(bytes.toByteArray(), 0, bytes.size())
+/**
+ * When the sun rises and sets, and how full the moon is, as one number between the two. The face
+ * draws the sky from that by itself, minute by minute. See spec/watchface.md.
+ */
+class SunSource : SuspendingComplicationDataSourceService() {
+    override fun getPreviewData(type: ComplicationType): ComplicationData? =
+        data(type, Daylight(6.5, 19.0), 0.4)
+
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
+        data(request.complicationType, Around.of(this).daylight(), moonPhase(Instant.now()))
+
+    private fun data(type: ComplicationType, light: Daylight, moon: Double): ComplicationData? {
+        if (type != ComplicationType.RANGED_VALUE) return null
+        val rise = light.rise.toFloat()
+        // Without a day the two would be the same, which isn't allowed.
+        val set = maxOf(light.set.toFloat(), rise + 0.01f)
+        val value = rise + (set - rise) * moon.toFloat().coerceIn(0f, 1f)
+        val text = PlainComplicationText.Builder(getString(R.string.source_sun)).build()
+        return RangedValueComplicationData.Builder(value.coerceIn(rise, set), rise, set, text)
+            .setText(text)
+            .build()
     }
+}
 
-    private fun Canvas.land(hills: Path) {
-        val line = SIZE / 2f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val top = line - HEIGHT * SIZE
-        paint.shader =
-            LinearGradient(0f, top, 0f, line, Sky.NIGHT.today, null, Shader.TileMode.CLAMP)
-        val shape =
-            Path(hills).apply {
-                lineTo(SIZE.toFloat(), line)
-                lineTo(0f, line)
-                close()
-            }
-        drawPath(shape, paint)
-        // Upside down in the water.
-        paint.alpha = 66
-        withSave {
-            translate(0f, 2 * line)
-            scale(1f, -1f)
-            drawPath(shape, paint)
+/** The next alarm of the watch or the phone. When none rings within a day, the floors. */
+class AlarmSource : SuspendingComplicationDataSourceService() {
+    override fun getPreviewData(type: ComplicationType): ComplicationData? =
+        data(type, R.drawable.ic_alarm, R.string.source_alarm, "6:30", null, alarms())
+
+    override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
+        val type = request.complicationType
+        val alarm = Around.of(this).nextAlarm()
+        if (alarm == null) {
+            val day = Library.of(this).day(LocalDate.now())
+            val floors = if (day.measured) "${day.floors}" else Format.NONE
+            return data(
+                type,
+                R.drawable.ic_floors,
+                R.string.source_floors,
+                floors,
+                null,
+                Sources.open(this),
+            )
         }
+        val pattern = if (DateFormat.is24HourFormat(this)) "H:mm" else "h:mm"
+        val at = Instant.ofEpochMilli(alarm)
+        val text = DateTimeFormatter.ofPattern(pattern).format(at.atZone(ZoneId.systemDefault()))
+        return data(type, R.drawable.ic_alarm, R.string.source_alarm, text, at, alarms())
     }
 
-    /** Few lit pixels, while the watch rests. */
-    private fun Canvas.line(hills: Path) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = SIZE / 180f
-        paint.color = Sky.NIGHT.today[0]
-        paint.alpha = 200
-        drawPath(hills, paint)
-    }
+    private fun alarms(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            1,
+            Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
 
-    private companion object {
-        const val SIZE = 450
-        const val HEIGHT = 0.125f
+    private fun data(
+        type: ComplicationType,
+        icon: Int,
+        label: Int,
+        text: String,
+        until: Instant?,
+        tap: PendingIntent,
+    ): ComplicationData? {
+        if (type != ComplicationType.SHORT_TEXT) return null
+        val builder =
+            ShortTextComplicationData.Builder(
+                    PlainComplicationText.Builder(text).build(),
+                    PlainComplicationText.Builder(getString(label) + ": " + text).build(),
+                )
+                .setMonochromaticImage(
+                    MonochromaticImage.Builder(Icon.createWithResource(this, icon)).build()
+                )
+                .setTapAction(tap)
+        if (until != null) builder.setValidTimeRange(TimeRange.before(until))
+        return builder.build()
+    }
+}
+
+/** An alarm of the watch was set, changed or has rung. */
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
+            Sources.refreshAround(context)
     }
 }

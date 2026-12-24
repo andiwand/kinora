@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="watch_face_name" translatable="false">Kinora</string>
-    <string name="steps">steps</string>
-    <string name="slot_hills">The hills of the day</string>
     <string name="slot_calories">Right</string>
-    <string name="slot_floors">Below</string>
     <string name="start_workout">Start a workout</string>
+    <string name="slot_strap">Heart rate strap</string>
+    <string name="slot_sun">Sun and moon</string>
+    <string name="slot_alarm">Below, right</string>
+    <string name="slot_links">Phone and Wi-Fi</string>
+    <string name="slot_night">Below, left</string>
 </resources>

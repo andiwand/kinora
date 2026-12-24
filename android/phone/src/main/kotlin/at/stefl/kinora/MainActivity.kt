@@ -1,6 +1,7 @@
 package at.stefl.kinora
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import at.stefl.kinora.core.Sport
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
@@ -35,9 +37,20 @@ import at.stefl.kinora.shared.palette
 import at.stefl.kinora.ui.BodyScreen
 import at.stefl.kinora.ui.DayScreen
 import at.stefl.kinora.ui.Dock
+import at.stefl.kinora.ui.EatScreen
+import at.stefl.kinora.ui.EnergyScreen
+import at.stefl.kinora.ui.FoodScreen
+import at.stefl.kinora.ui.FormScreen
 import at.stefl.kinora.ui.GearScreen
+import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
+import at.stefl.kinora.ui.MakePlanScreen
+import at.stefl.kinora.ui.MakeScreen
+import at.stefl.kinora.ui.Metric
+import at.stefl.kinora.ui.MetricScreen
+import at.stefl.kinora.ui.PlanScreen
+import at.stefl.kinora.ui.PlanTextScreen
 import at.stefl.kinora.ui.PrivacyScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
@@ -46,9 +59,12 @@ import at.stefl.kinora.ui.SleepScreen
 import at.stefl.kinora.ui.StrapScreen
 import at.stefl.kinora.ui.Tab
 import at.stefl.kinora.ui.TrainingScreen
+import at.stefl.kinora.ui.Trend
+import at.stefl.kinora.ui.TrendScreen
 import at.stefl.kinora.ui.Vo2maxScreen
 import at.stefl.kinora.ui.WelcomeScreen
 import at.stefl.kinora.ui.WorkoutScreen
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -74,6 +90,11 @@ class MainActivity : ComponentActivity() {
         if (old) return
         when (intent.action) {
             START_WORKOUT -> wish.value = Route.Main(Tab.START)
+            // Only fills in a text field. The user decides what happens with it.
+            Intent.ACTION_SEND ->
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let {
+                    wish.value = Route.PlanText(null, it.take(60_000))
+                }
             Intent.ACTION_VIEW_PERMISSION_USAGE,
             WHY_HEALTH -> wish.value = Route.Privacy
         }
@@ -103,6 +124,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     val navigation = rememberNavController()
     var tab by rememberSaveable { mutableStateOf(Tab.DAY) }
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
+    var shared by rememberSaveable { mutableStateOf("") }
 
     fun open(route: Route) {
         when (route) {
@@ -111,6 +133,22 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
                 navigation.popBackStack(MAIN, inclusive = false)
             }
             is Route.Workout -> navigation.navigate("workout/${route.id}")
+            is Route.Curve -> navigation.navigate("curve/${route.workout}/${route.metric}")
+            is Route.Follow -> navigation.navigate("trend/${route.trend}")
+            Route.Heart -> navigation.navigate("heart")
+            Route.Energy -> navigation.navigate("energy")
+            Route.Food -> navigation.navigate("food")
+            is Route.Eat -> navigation.navigate("eat/${route.day}?id=${route.id.orEmpty()}")
+            Route.Form -> navigation.navigate("form")
+            is Route.Make ->
+                navigation.navigate("make/${route.sport}?line=${Uri.encode(route.line.orEmpty())}")
+            Route.Plan -> navigation.navigate("plan")
+            Route.MakePlan -> navigation.navigate("make-plan")
+            is Route.PlanText -> {
+                // Too long for the name of a page.
+                shared = route.text
+                navigation.navigate("plan-text?id=${route.id.orEmpty()}")
+            }
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
@@ -126,7 +164,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     recorder?.let { running ->
         return LiveScreen(library, running) { finished = it }
     }
-    Pages(library, navigation, tab, ::open)
+    Pages(library, navigation, tab, shared, ::open)
     LaunchedEffect(asked) {
         asked?.let(::open)
         wish.value = null
@@ -147,6 +185,7 @@ private fun Pages(
     library: Library,
     navigation: NavHostController,
     tab: Tab,
+    shared: String,
     open: (Route) -> Unit,
 ) {
     val back: () -> Unit = { navigation.popBackStack() }
@@ -179,8 +218,61 @@ private fun Pages(
             }
         }
         composable("workout/{id}") { entry ->
-            WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), back)
+            WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), open, back)
         }
+        composable("curve/{id}/{metric}") { entry ->
+            MetricScreen(
+                library,
+                entry.arguments?.getString("id").orEmpty(),
+                Metric.valueOf(entry.arguments?.getString("metric") ?: Metric.HEART.name),
+                back,
+            )
+        }
+        composable("trend/{trend}") { entry ->
+            TrendScreen(
+                library,
+                Trend.valueOf(entry.arguments?.getString("trend") ?: Trend.STEPS.name),
+                back,
+            )
+        }
+        composable("energy") { EnergyScreen(library, open, back) }
+        composable("food") { FoodScreen(library, open, back) }
+        composable("eat/{day}?id={id}") { entry ->
+            EatScreen(
+                library,
+                entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay(),
+                entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
+                back,
+            )
+        }
+        composable("make/{sport}?line={line}") { entry ->
+            MakeScreen(
+                library,
+                Sport.valueOf(entry.arguments?.getString("sport") ?: Sport.RUN.name),
+                entry.arguments?.getString("line")?.takeIf { it.isNotEmpty() },
+                back,
+            )
+        }
+        composable("plan") { PlanScreen(library, open, back) }
+        // Back to the plan, or to the page it was opened from.
+        val taken: () -> Unit = {
+            if (!navigation.popBackStack("plan", inclusive = false)) {
+                navigation.popBackStack()
+                open(Route.Plan)
+            }
+        }
+        composable("make-plan") { MakePlanScreen(library, taken, back) }
+        composable("plan-text?id={id}") { entry ->
+            PlanTextScreen(
+                library,
+                entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
+                shared,
+                taken,
+                back,
+            )
+        }
+        composable("heart") { HeartScreen(library, back) }
+        composable("form") { FormScreen(library, back) }
         composable("settings") { SettingsScreen(library, open, back) }
         composable("strap") { StrapScreen(library, back) }
         composable("gear") { GearScreen(library, back) }

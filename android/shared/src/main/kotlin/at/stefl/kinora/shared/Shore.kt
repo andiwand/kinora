@@ -4,74 +4,118 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
 import android.graphics.Shader
 import androidx.compose.foundation.Canvas as ComposeCanvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.core.graphics.withClip
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withScale
+import androidx.core.graphics.withTranslation
+import at.stefl.kinora.core.Daylight
+import at.stefl.kinora.core.moonPhase
+import java.time.Instant
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 
-enum class Sky(
+/** The colours of one time of the day, the same as on the watch face. */
+private class Light(
+    /** At the top, then at [SKY_STOPS]. */
     val sky: IntArray,
     val water: IntArray,
-    val far: Int,
-    val near: Int,
-    val today: IntArray,
-    val body: Int,
-    val dark: Boolean,
+    val far: IntArray,
+    val middle: IntArray,
+    val shore: Int,
+    /** On the mountains, over the water, and on it. */
+    val lit: Int,
+    val mist: Int,
+    val ripples: Int,
 ) {
-    DAWN(
-        colours(0xF7F6F4, 0xFBE9E0, 0xF8CDB8),
-        colours(0x7FB0B6, 0x3D828B),
-        colour(0xD8E0E2),
-        colour(0xA9C4C9),
-        colours(0x5A9AA2, 0x2D6E78),
-        colour(0xF3936C),
-        false,
-    ),
-    DAY(
-        colours(0xF3F8F8, 0xE6F2F3, 0xD9EBEA),
-        colours(0x6FB0B3, 0x2F7F87),
-        colour(0xCFE0E0),
-        colour(0xA2C8C7),
-        colours(0x3C8C8E, 0x1C626B),
-        colour(0xF9BE6B),
-        false,
-    ),
-    DUSK(
-        colours(0xFBFCF8, 0xFDF3E2, 0xFBD9B2),
-        colours(0x5DA3A4, 0x2A767D),
-        colour(0xCFE2DC),
-        colour(0x9CC5C0),
-        colours(0x3C8C8E, 0x1C626B),
-        colour(0xF6A85F),
-        false,
-    ),
-    RAIN(
-        colours(0x1A2B31, 0x32484F, 0x4A666C),
-        colours(0x3E6B72, 0x17383F),
-        colour(0x40595F),
-        colour(0x355A61),
-        colours(0x6AA3A6, 0x2B6168),
-        colour(0x8FA7AB),
-        true,
-    ),
-    NIGHT(
-        colours(0x04090B, 0x0B1E22, 0x12333A),
-        colours(0x1C525A, 0x071C21),
-        colour(0x17383D),
-        colour(0x1B4A50),
-        colours(0x63B3B1, 0x256067),
-        colour(0xF6A85F),
-        true,
-    ),
+    /** This one with a [part] of another over it. */
+    fun with(other: Light, part: Float): Light {
+        fun mix(a: Int, b: Int) = ColorUtils.blendARGB(a, b, part.coerceIn(0f, 1f))
+        fun mix(a: IntArray, b: IntArray) = IntArray(a.size) { mix(a[it], b[it]) }
+        return Light(
+            mix(sky, other.sky),
+            mix(water, other.water),
+            mix(far, other.far),
+            mix(middle, other.middle),
+            mix(shore, other.shore),
+            mix(lit, other.lit),
+            mix(mist, other.mist),
+            mix(ripples, other.ripples),
+        )
+    }
+
+    companion object {
+        val NIGHT =
+            Light(
+                colours(0x03080A, 0x091A20, 0x112F38, 0x17424D),
+                colours(0x1C4C56, 0x17424B, 0x0D2D34, 0x051519),
+                colours(0x1D4049, 0x234E57),
+                colours(0x143239, 0x193D45),
+                colour(0x0A2127),
+                alpha(0xA9C9D2, 0.14f),
+                alpha(0x3E7680, 0.3f),
+                alpha(0xA9C9D2, 0.22f),
+            )
+        val DAY =
+            Light(
+                colours(0x0E3F4B, 0x1C616D, 0x428E9C, 0xA9D8D0),
+                colours(0x4C9AA0, 0x387E86, 0x1A535D, 0x08222A),
+                colours(0x5F9FA8, 0x86BDBE),
+                colours(0x2F7681, 0x3F8890),
+                colour(0x14474F),
+                alpha(0xD8EEEA, 0.3f),
+                alpha(0xBFE0DA, 0.45f),
+                alpha(0xD8EEEA, 0.28f),
+            )
+        val DAWN = warm(colours(0x10283A, 0x35566A, 0xA27F80, 0xFFC58C))
+        val DUSK = warm(colours(0x0D1E2C, 0x2B4354, 0x8A6060, 0xF79A58))
+
+        private fun warm(sky: IntArray) =
+            Light(
+                sky,
+                colours(0xB07E60, 0x4B5F63, 0x153B43, 0x071C21),
+                colours(0x6F6670, 0xC08A6C),
+                colours(0x3D4F58, 0x6B625F),
+                colour(0x152F36),
+                alpha(0xFFD0A0, 0.42f),
+                alpha(0xFFC48A, 0.5f),
+                alpha(0xFFD9AE, 0.4f),
+            )
+
+        /** How much of the day there is, from 0 to 1. */
+        fun up(hour: Float, day: Daylight): Float =
+            (hour - day.rise.toFloat() + 0.1f).coerceIn(0f, 1f) *
+                (day.set.toFloat() - hour + 0.1f).coerceIn(0f, 1f)
+
+        fun at(hour: Float, day: Daylight): Light {
+            val rise = day.rise.toFloat()
+            val set = day.set.toFloat()
+            return NIGHT.with(DAY, up(hour, day))
+                .with(DAWN, 1 - abs(hour - rise) / 1.3f)
+                .with(DUSK, 1 - abs(hour - set) / 1.3f)
+        }
+    }
 }
+
+private val SKY_STOPS = floatArrayOf(0f, 0.45f, 0.77f, 1f)
+private val WATER_STOPS = floatArrayOf(0f, 0.13f, 0.4f, 1f)
+
+/** Text over the sky. It is dark enough for this at every hour. */
+val SKY_INK = Color(0xFFE6F0EE)
+
+/** Under a gradient, which would else take over the strength of the last colour. */
+private const val OPAQUE = 0xFF000000.toInt()
 
 private fun colour(rgb: Int) = 0xFF000000.toInt() or rgb
 
@@ -81,142 +125,216 @@ private fun alpha(colour: Int, part: Float) =
     ((part * 255).toInt().coerceIn(0, 255) shl 24) or (colour and 0xFFFFFF)
 
 /**
- * The shore of the design. It is never decoration: the hills are the steps of each hour, the sun or
- * moon stands where the time is, and the sky is the weather.
+ * The lake of the watch face: the sun and the moon stand where they are at this hour, and the moon
+ * has its real phase.
  *
- * All lengths are parts of the width, so that one shore fits the phone, the watch and a picture.
+ * All lengths are parts of the width, so that one shore fits the phone and the watch.
  */
-class Shore(
-    val sky: Sky,
-    /** Steps of each hour. */
-    val steps: List<Int>,
+data class Shore(
     /** The hour with its fraction. */
-    val now: Float,
+    val hour: Float,
+    val day: Daylight,
+    /** From 0, the new moon, over 0.5, the full one, to 1. */
+    val moon: Float,
     /** Where the water starts, from the top. */
     val horizon: Float,
-    /** The height of the highest hill. */
-    val height: Float,
-    val moon: Boolean = false,
-    val bodyX: Float = now / 24,
-    val bodyY: Float = horizon - height * 0.64f,
-    val bodySize: Float = height * 0.17f,
     /** What the water fades to at the bottom. */
     val floor: Int? = null,
-    /** Reflections of the sun or moon, fewer where text follows closely. */
-    val glints: Int = 5,
+    /** How large the land is. Above 1 its right end is cut off. */
+    val zoom: Float = 1f,
+    /** Where the sun or moon stands, for places where text would meet it. */
+    val bodyX: Float? = null,
 ) {
-    /** The line of today's hills, in the size of [width]. */
-    fun hills(width: Float): Path {
-        val base = horizon * width - 2 * width / 300
-        val points = mutableListOf(0f to base)
-        for (hour in 0 until 24) {
-            val v = { h: Int -> if (h > now) 0 else steps.getOrElse(h) { 0 } }
-            val soft = (v(hour) * 2 + v(hour - 1) + v(hour + 1)) / 4f
-            // 3900 steps in an hour, a long run, reach the top.
-            points +=
-                (hour + 0.5f) / 24 * width to base - sqrt(min(1f, soft / 3900)) * height * width
-        }
-        points += width to base
-        return curve(points)
-    }
-
-    private fun wave(width: Float, a: Float, b: Float, c: Float, lift: Float): Path {
-        val base = horizon * width
-        val points =
-            (0..12).map { i ->
-                val t = i / 12f
-                val y =
-                    lift + a * (0.5f + 0.5f * sin(t * b + c)) + a * 0.35f * sin(t * b * 2.3f + c)
-                t * width to base - y * width
-            }
-        return curve(points).apply {
-            lineTo(width, base)
-            lineTo(0f, base)
-            close()
-        }
-    }
+    /** The colour at the upper edge. */
+    val top: Int
+        get() = Light.at(hour, day).sky[0]
 
     fun draw(canvas: Canvas, width: Float, height: Float) {
-        val unit = width / 300
+        // In the north a summer evening can end after midnight: 0:10 is 24:10 of the day before.
+        val hour = if (hour + 24 <= day.set) hour + 24 else hour
+        val light = Light.at(hour, day)
         val line = horizon * width
+        val unit = width / Land.WIDTH * zoom
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         fun gradient(from: Float, to: Float, colours: IntArray, stops: FloatArray? = null) {
+            paint.color = OPAQUE
             paint.shader = LinearGradient(0f, from, 0f, to, colours, stops, Shader.TileMode.CLAMP)
         }
 
-        gradient(0f, line, sky.sky)
+        gradient(0f, line, light.sky, SKY_STOPS)
         canvas.drawRect(0f, 0f, width, line + 1, paint)
         paint.shader = null
 
-        val x = bodyX * width
-        val y = bodyY * width
-        val r = bodySize * width
-        if (sky != Sky.RAIN || !moon) {
-            val body = if (moon) colour(0xE9EFF2) else sky.body
-            paint.color = alpha(body, if (moon) 0.08f else if (sky.dark) 0.12f else 0.2f)
-            canvas.drawCircle(x, y, r * 2.2f, paint)
-            paint.color = if (sky == Sky.RAIN) alpha(body, 0.35f) else body
-            if (moon) {
-                val crescent = Path().apply { addCircle(x, y, r, Path.Direction.CW) }
-                val bite =
-                    Path().apply {
-                        addCircle(x + r * 0.45f, y - r * 0.2f, r * 0.86f, Path.Direction.CW)
-                    }
-                crescent.op(bite, Path.Op.DIFFERENCE)
-                canvas.drawPath(crescent, paint)
-            } else canvas.drawCircle(x, y, r, paint)
+        val rise = day.rise.toFloat()
+        val set = day.set.toFloat()
+        val sun = hour in rise..set
+        val dark = 1 - Light.up(hour, day)
+        for ((x, y, size, strength) in Land.stars) {
+            // On the phone the first words of the page stand there.
+            if (zoom > 1 && x < 300 && y < 215) continue
+            paint.color = alpha(0xE9EFF2, strength * dark)
+            canvas.drawCircle(x / Land.WIDTH * width, y / Land.WATER * line, size * unit, paint)
         }
 
-        fun land(part: Float) {
-            paint.shader = null
-            paint.color = alpha(sky.far, part)
-            canvas.drawPath(wave(width, this.height * 0.5f, 7f, 0.6f, this.height * 0.08f), paint)
-            paint.color = alpha(sky.near, part)
-            canvas.drawPath(wave(width, this.height * 0.32f, 10f, 2.4f, 0f), paint)
-            gradient(line - this.height * width, line, IntArray(2) { alpha(sky.today[it], part) })
-            canvas.drawPath(
-                hills(width).apply {
-                    lineTo(width, line)
-                    lineTo(0f, line)
-                    close()
-                },
-                paint,
-            )
-            paint.shader = null
-        }
-        land(1f)
+        val part =
+            if (sun) (hour - rise) / (set - rise).coerceAtLeast(0.01f)
+            else (if (hour > set) hour - set else hour + 24 - set) / (24 - set + rise)
+        val x = bodyX?.let { it * width } ?: ((55 + 340 * part) / Land.WIDTH * width)
+        val climb = sin(PI.toFloat() * part.coerceIn(0.001f, 0.999f)).pow(0.6f)
+        val y = line + (6 - 54 * climb) * unit
+        if (sun) sun(canvas, paint, x, y, unit) else moon(canvas, paint, x, y, unit)
 
-        if (floor == null) gradient(line, height, sky.water)
-        else gradient(line, height, sky.water + floor, floatArrayOf(0f, 0.38f, 1f))
+        canvas.withTranslation(0f, line) {
+            scale(unit, unit)
+            translate(0f, -Land.WATER)
+            land(this, paint, light)
+        }
+
+        val water = light.water.copyOf()
+        if (floor != null) water[water.lastIndex] = floor
+        gradient(line, height, water, WATER_STOPS)
         canvas.drawRect(0f, line, width, height, paint)
         paint.shader = null
 
-        // The land once more, upside down in the water.
-        canvas.withClip(0f, line, width, height) {
-            translate(0f, 2 * line)
-            scale(1f, -1f)
-            land(0.26f)
+        canvas.withTranslation(0f, line) {
+            clipRect(0f, 0f, width, height - line)
+            scale(unit, unit)
+            translate(0f, -Land.WATER)
+            mirrored(this, paint, light)
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = 1.3f
+            paint.color = light.ripples
+            drawPath(Land.ripples, paint)
+            for ((i, half) in floatArrayOf(22f, 17f, 13f, 10f, 6f).withIndex()) {
+                val strength = floatArrayOf(0.85f, 0.6f, 0.42f, 0.26f, 0.14f)[i]
+                paint.color = alpha(0xFFE3BC, strength * if (sun) 0.9f else 0.4f)
+                paint.strokeWidth = 2.2f - 0.2f * i
+                val at = Land.WATER + 6 + 7 * i
+                drawLine(x / unit - half, at, x / unit + half, at, paint)
+            }
+            paint.style = Paint.Style.FILL
         }
+    }
 
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        if (sky != Sky.RAIN) {
-            for (i in 0 until glints) {
-                val length = r * (1.7f - 0.12f * i) * if (i % 2 == 1) 0.7f else 1.1f
-                val at = line + (6 + i * i * 1.1f) * unit
-                paint.color = alpha(colour(if (moon) 0xDFE9F2 else 0xFFE0B4), 0.8f - i * 0.12f)
-                paint.strokeWidth = (1 + i * 0.2f) * unit
-                canvas.drawLine(x - length, at, x + length, at, paint)
-            }
-        } else {
-            paint.color = alpha(colour(0xC9DDE0), 0.38f)
-            paint.strokeWidth = unit
-            for (i in 0 until 26) {
-                val rx = (i * 61.8f % 300) * unit
-                val ry = (i * 37.7f * unit) % line
-                canvas.drawLine(rx, ry, rx - 3 * unit, ry + 10 * unit, paint)
-            }
+    private fun land(canvas: Canvas, paint: Paint, light: Light) {
+        fun fill(path: Path, top: Float, colours: IntArray) {
+            paint.color = OPAQUE
+            paint.shader =
+                LinearGradient(0f, top, 0f, Land.WATER, colours, null, Shader.TileMode.CLAMP)
+            canvas.drawPath(path, paint)
+            paint.shader = null
         }
+        fill(Land.far, 209f, light.far)
+        paint.color = light.lit
+        canvas.drawPath(Land.lit, paint)
+        paint.color = OPAQUE
+        paint.shader =
+            LinearGradient(
+                0f,
+                238f,
+                0f,
+                Land.WATER,
+                light.mist and 0xFFFFFF,
+                light.mist,
+                Shader.TileMode.CLAMP,
+            )
+        canvas.drawRect(0f, 238f, Land.WIDTH, Land.WATER, paint)
+        fill(Land.middle, 237f, light.middle)
+        paint.color = light.shore
+        canvas.drawPath(Land.shore, paint)
+        canvas.drawPath(Land.trees, paint)
+    }
+
+    /** The land once more, flatter and upside down in the water. It fades towards us. */
+    private fun mirrored(canvas: Canvas, paint: Paint, light: Light) {
+        canvas.withScale(1f, -0.75f, 0f, Land.WATER) {
+            fun fill(path: Path, colour: Int) {
+                paint.color = OPAQUE
+                paint.shader =
+                    LinearGradient(
+                        0f,
+                        Land.WATER - 62,
+                        0f,
+                        Land.WATER,
+                        alpha(colour, 0f),
+                        alpha(colour, 0.42f),
+                        Shader.TileMode.CLAMP,
+                    )
+                drawPath(path, paint)
+                paint.shader = null
+            }
+            fill(Land.far, light.far[0])
+            fill(Land.middle, light.middle[0])
+            fill(Land.shore, light.shore)
+            fill(Land.trees, light.shore)
+        }
+    }
+
+    private fun glow(canvas: Canvas, paint: Paint, x: Float, y: Float, r: Float, colour: Int) {
+        paint.color = OPAQUE
+        paint.shader =
+            RadialGradient(
+                x,
+                y,
+                r,
+                intArrayOf(colour, colour and 0xFFFFFF),
+                floatArrayOf(0.2f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        canvas.drawCircle(x, y, r, paint)
+        paint.shader = null
+    }
+
+    private fun sun(canvas: Canvas, paint: Paint, x: Float, y: Float, unit: Float) {
+        glow(canvas, paint, x, y, 58 * unit, alpha(0xFFC27A, 0.55f))
+        paint.color = colour(0xFFD08A)
+        canvas.drawCircle(x, y, 15 * unit, paint)
+    }
+
+    private fun moon(canvas: Canvas, paint: Paint, x: Float, y: Float, unit: Float) {
+        val r = 14 * unit
+        val turn = cos(2 * PI.toFloat() * moon)
+        glow(canvas, paint, x, y, 52 * unit, alpha(0xDCEBF2, 0.06f + 0.12f * (1 - turn)))
+        paint.color = colour(0x31525C)
+        canvas.drawCircle(x, y, r, paint)
+        paint.color = colour(0xEEF3F2)
+        // The lit half, then back along the edge of the shadow. After the full moon the other side.
+        val lit =
+            Path().apply {
+                arcTo(-r, -r, r, r, -90f, 180f, true)
+                val edge = (abs(turn) * r).coerceAtLeast(0.01f)
+                arcTo(-edge, -r, edge, r, 90f, if (turn > 0) -180f else 180f, false)
+                close()
+            }
+        canvas.withTranslation(x, y) {
+            if (moon > 0.5f) scale(-1f, 1f)
+            drawPath(lit, paint)
+        }
+    }
+}
+
+/** The lake in the middle of any night, wherever we are. */
+@Composable
+fun nightShore(horizon: Float, bodyX: Float, floor: Int? = null, zoom: Float = 1f): Shore =
+    remember(horizon, floor, zoom, bodyX) {
+        val moon = moonPhase(Instant.now()).toFloat()
+        Shore(0f, Daylight(6.0, 18.0), moon, horizon, floor, zoom, bodyX)
+    }
+
+/** The lake at this [hour] of today. */
+@Composable
+fun shoreAt(
+    hour: Float,
+    horizon: Float,
+    floor: Int? = null,
+    zoom: Float = 1f,
+    bodyX: Float? = null,
+): Shore {
+    val context = LocalContext.current
+    return remember(hour, horizon, floor, zoom, bodyX) {
+        val moon = moonPhase(Instant.now()).toFloat()
+        Shore(hour, Around.of(context).daylight(), moon, horizon, floor, zoom, bodyX)
     }
 }
 
@@ -281,9 +399,7 @@ fun drawWater(canvas: Canvas, width: Float, height: Float, level: Float, phase: 
 
 @Composable
 fun ShoreView(shore: Shore, modifier: Modifier = Modifier) {
-    val remembered =
-        remember(shore.sky, shore.steps, shore.now, shore.horizon, shore.floor) { shore }
     ComposeCanvas(modifier) {
-        drawIntoCanvas { remembered.draw(it.nativeCanvas, size.width, size.height) }
+        drawIntoCanvas { shore.draw(it.nativeCanvas, size.width, size.height) }
     }
 }

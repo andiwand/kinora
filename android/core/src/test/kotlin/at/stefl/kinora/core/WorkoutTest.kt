@@ -385,4 +385,122 @@ class WorkoutTest {
             born.copy(measuredMaxHeartRate = 191, maxHeartRate = 180).maxHeartRateOr(2026),
         )
     }
+
+    @Test
+    fun theCadenceComesFromTheCounter() {
+        // 170 steps a minute, counted every five seconds, with a pause in the middle.
+        val steps = (0..120).map { Sample(it * 5000L, it * 170 / 12.0, Source.WATCH) }
+        val all = cadences(steps)
+        assertTrue(all.all { abs(it.second - 170) < 0.5 })
+        val paused = cadences(steps, listOf(200_000L..260_000L))
+        assertTrue(paused.none { it.first in 200_000L..260_000L })
+        assertTrue(cadences(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun aStepIsSpeedByCadence() {
+        assertEquals(1.0, stepLength(3.0, 180.0)!!, 1e-9)
+        assertNull(stepLength(3.0, 10.0))
+        assertNull(stepLength(12.0, 100.0))
+    }
+
+    @Test
+    fun lapsKnowTheirStep() {
+        val plan = "Test | 5 min warm-up, 2 x (300 m @ 5:20-5:40, 60 s rest)"
+        val marks = listOf(300, 400, 460, 560, 620).map { Mark(it * 1000L, MarkType.LAP) }
+        val recording =
+            Recording(
+                RecordingInfo("r", Source.WATCH, Sport.RUN, 0, "Z"),
+                line(700, 3.0),
+                mapOf(
+                    Stream.HEART_RATE to (0..700).map { Sample(it * 1000L, 150.0, Source.WATCH) }
+                ),
+                marks,
+                plan,
+            )
+        val out = java.io.StringWriter()
+        val writer = RecordingWriter(out, recording.info)
+        writer.planned(plan)
+        assertEquals(plan, readRecording(java.io.StringReader(out.toString()))!!.planned)
+        val laps = analyse(recording, profile, 2026).laps
+        assertEquals(6, laps.size)
+        assertEquals(900.0, laps[0].distance, 15.0)
+        assertEquals(StepKind.WARM_UP, laps[0].planned!!.step.kind)
+        assertEquals(2, laps[3].planned!!.round)
+        assertEquals(300.0, laps[3].distance, 10.0)
+        assertEquals(3.0, laps[3].speed!!, 0.1)
+        assertEquals(150, laps[3].heartRate)
+        assertNull(laps[5].planned)
+    }
+
+    @Test
+    fun stepsSurviveMerging() {
+        val plan = "Test | 2 min warm-up, 3 min @ 5:20-5:40"
+        fun rec(id: String, source: Source, start: Long, marks: List<Mark>, planned: String?) =
+            Recording(
+                RecordingInfo(id, source, Sport.RUN, start, "Z"),
+                line(400, 3.0),
+                emptyMap(),
+                marks,
+                planned,
+            )
+        val laps = listOf(Mark(120_000, MarkType.LAP), Mark(300_000, MarkType.LAP))
+        // The phone follows, the watch only records, and began a minute earlier.
+        val both =
+            merge(
+                listOf(
+                    rec("w", Source.WATCH, 0, emptyList(), null),
+                    rec("p", Source.PHONE, 60_000, laps, plan),
+                )
+            )
+        val first = analyse(both, profile, 2026).laps
+        assertEquals(StepKind.WARM_UP, first[0].planned!!.step.kind)
+        assertEquals(120_000L, first[0].timeMs)
+        assertEquals(StepKind.WORK, first[1].planned!!.step.kind)
+        // Something unplanned before it keeps its own lap.
+        val after =
+            merge(
+                listOf(
+                    rec("a", Source.PHONE, 0, emptyList(), null),
+                    rec("b", Source.PHONE, 500_000, laps, plan),
+                )
+            )
+        val second = analyse(after, profile, 2026).laps
+        assertNull(second[0].planned)
+        assertEquals(StepKind.WARM_UP, second[1].planned!!.step.kind)
+        assertEquals(120_000L, second[1].timeMs)
+    }
+
+    @Test
+    fun stepsInAPauseAreNoCadence() {
+        val steps = (0..900).map { Sample(it * 1000L, it * 2.5, Source.PHONE) }
+        val recording =
+            Recording(
+                RecordingInfo("r", Source.PHONE, Sport.RUN, 0, "Z"),
+                line(600, 3.0),
+                mapOf(Stream.STEPS to steps),
+                listOf(
+                    Mark(600_000, MarkType.PAUSE),
+                    Mark(900_000, MarkType.RESUME),
+                    Mark(900_000, MarkType.END),
+                ),
+            )
+        assertEquals(150.0, analyse(recording, profile, 2026).cadence!!, 3.0)
+    }
+
+    @Test
+    fun usualNeedsThreeValues() {
+        assertNull(personal(listOf(1.0, 2.0)))
+        val usual = personal((0..10).map { it.toDouble() })!!
+        assertEquals(5.0, usual.average, 1e-9)
+        assertEquals(1.0, usual.low, 1e-9)
+        assertEquals(9.0, usual.high, 1e-9)
+    }
+
+    @Test
+    fun anAxisHasRoundNumbers() {
+        assertEquals(listOf(140.0, 160.0, 180.0), axis(131.0, 187.0, 3))
+        assertEquals(listOf(300.0, 330.0, 360.0), axis(290.0, 365.0, 3, listOf(15.0, 30.0, 60.0)))
+        assertEquals(listOf(5.0), axis(5.0, 5.0))
+    }
 }

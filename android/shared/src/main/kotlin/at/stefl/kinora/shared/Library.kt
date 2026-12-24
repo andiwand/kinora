@@ -6,6 +6,7 @@ import android.provider.Settings.Global
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import at.stefl.kinora.core.DayResult
+import at.stefl.kinora.core.Expected
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
 import at.stefl.kinora.core.Minute
@@ -23,16 +24,19 @@ import at.stefl.kinora.core.awakeWithin
 import at.stefl.kinora.core.bestEffort
 import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
+import at.stefl.kinora.core.expectedEnergy
 import at.stefl.kinora.core.joinSleep
 import at.stefl.kinora.core.merge
 import at.stefl.kinora.core.mostlyAtOnce
 import at.stefl.kinora.core.night
+import at.stefl.kinora.core.readPlan
 import at.stefl.kinora.core.readRecording
 import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.core.vo2maxOf
 import at.stefl.kinora.core.wholeMinutes
+import at.stefl.kinora.core.writeWorkout
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
@@ -40,6 +44,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -48,13 +53,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 2
+private const val METHOD = 3
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -87,6 +93,35 @@ class Library private constructor(context: Context) {
         }
 
     // Recording
+
+    /** Keeps a plan. An active one becomes the one that is followed, here and on the watch. */
+    suspend fun putPlan(row: PlanRow) {
+        store.putPlan(row)
+        if (row.active) store.followPlan(row.id)
+        planChanged()
+    }
+
+    suspend fun removePlan(id: String) {
+        store.removePlan(id)
+        planChanged()
+    }
+
+    /** The settings carry the days of the plan to the watch. */
+    suspend fun planChanged() {
+        val row = store.plans().firstOrNull { it.active }
+        val plan = row?.let { readPlan(it.text).plan }
+        val agenda =
+            plan
+                ?.weeks
+                ?.flatMapIndexed { week, w ->
+                    w.days.map {
+                        val day = row.start + week * 7 + it.day.value - 1
+                        "$day ${writeWorkout(it.workout)}"
+                    }
+                }
+                .orEmpty()
+        if (agenda != settings.data.value.agenda) settings.change { it.copy(agenda = agenda) }
+    }
 
     /** The recordings being written by this process. Nobody else may touch their files. */
     private val active = ConcurrentHashMap.newKeySet<String>()
@@ -252,6 +287,7 @@ class Library private constructor(context: Context) {
                 recording.streams.forEach { (stream, samples) ->
                     samples.forEach { out.sample(stream, it) }
                 }
+                recording.planned?.let(out::planned)
                 recording.marks.forEach(out::mark)
             }
         }
@@ -365,6 +401,10 @@ class Library private constructor(context: Context) {
                     vo2max =
                         if (max == null || resting == null) null
                         else vo2maxOf(result, sport, resting, max),
+                    cadence = result.cadence,
+                    stepLength = result.stepLength,
+                    contact = result.contact,
+                    bounce = result.bounce,
                     best1k = if (sport.onFoot) bestEffort(result.track, 1000.0) else null,
                     best5k = if (sport.onFoot) bestEffort(result.track, 5000.0) else null,
                     shape = shape(result),
@@ -628,7 +668,65 @@ class Library private constructor(context: Context) {
             recalculateAll()
     }
 
+    /** The other workouts of the same kind that say what is usual, the latest thirty. */
+    suspend fun before(row: WorkoutRow): List<WorkoutRow> =
+        store.workouts().filter { it.sport == row.sport && it.id != row.id }.take(30)
+
     // Days
+
+    /** Days that are over don't change any more, and one is a thousand rows. */
+    private val past = ConcurrentHashMap<LocalDate, DayResult>()
+    private var pastProfile: Profile? = null
+
+    /** Minutes from another device, which may have been away for days. */
+    suspend fun putMinutes(rows: List<MinuteRow>) {
+        store.putMinutes(rows)
+        rows
+            .map {
+                Instant.ofEpochSecond(it.minute * 60).atZone(ZoneId.systemDefault()).toLocalDate()
+            }
+            .toSet()
+            .forEach(past::remove)
+    }
+
+    private suspend fun kept(date: LocalDate, today: LocalDate): DayResult {
+        val profile = profile()
+        if (profile != pastProfile) past.clear()
+        pastProfile = profile
+        // The watch may still send the last days again.
+        val old = date.isBefore(today.minusDays(3))
+        return past[date]?.takeIf { old } ?: day(date).also { if (old) past[date] = it }
+    }
+
+    /** What [day], which is today, will probably have used at midnight. */
+    suspend fun expected(day: DayResult): Expected? =
+        withContext(Dispatchers.Default) {
+            val now = LocalDateTime.now()
+            val today = now.toLocalDate()
+            val resting = profile().restingEnergy(today.year) ?: return@withContext null
+            val before =
+                (1L..28).map { today.minusDays(it) }.map { it.dayOfWeek to kept(it, today) }
+            expectedEnergy(day, today.dayOfWeek, before, now.hour * 60 + now.minute, resting)
+        }
+
+    /** Every day from [from] to today, in pieces: a year takes a moment. */
+    fun history(from: LocalDate): Flow<List<Pair<LocalDate, DayResult>>> = flow {
+        val today = LocalDate.now()
+        val first =
+            store.firstMinute()?.let {
+                Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).toLocalDate()
+            } ?: today
+        val all = ArrayDeque<Pair<LocalDate, DayResult>>()
+        var date = today
+        while (!date.isBefore(maxOf(from, first))) {
+            val day = kept(date, today)
+            if (day.measured) all.addFirst(date to day)
+            date = date.minusDays(1)
+            if (all.size % 30 == 0) emit(all.toList())
+        }
+        emit(all.toList())
+    }
+        .flowOn(Dispatchers.Default)
 
     fun watchDay(date: LocalDate): Flow<DayResult> {
         val from = date.firstMinute()

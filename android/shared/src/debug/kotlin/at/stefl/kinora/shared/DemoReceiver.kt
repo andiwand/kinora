@@ -20,7 +20,6 @@ import at.stefl.kinora.core.TrackPoint
 import java.time.LocalDate
 import java.util.Random
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +54,17 @@ class DemoReceiver : BroadcastReceiver() {
         for (back in 42L downTo 0) {
             val date = today.minusDays(back)
             val start = date.firstMinute()
+            for ((i, meal) in MEALS.withIndex()) if (back > 0 || i < 2) {
+                val size = 0.85 + 0.3 * random.nextDouble()
+                library.store.putFood(
+                    meal.copy(
+                        id = "demo-$back-$i",
+                        day = date.toEpochDay(),
+                        time = (start + 480 + i * 240) * 60_000,
+                        kcal = (meal.kcal * size).toInt().toDouble(),
+                    )
+                )
+            }
             // Always there today, whatever the time, so that the pictures show something.
             val run = back == 0L || date.dayOfWeek.value in setOf(1, 3, 6)
             val rest = 54 - (42 - back) * 0.05 + random.nextGaussian()
@@ -147,22 +157,24 @@ class DemoReceiver : BroadcastReceiver() {
         val seconds = if (back == 0L) 2590 else 1700 + random.nextInt(1500)
         val pace = 3.05 + (42 - back) * 0.003 + random.nextDouble() * 0.12
         val fitness = 152 - (42 - back) * 0.12
-        // An invented loop. The place is Central Park, the hills are not.
-        val radius = seconds * pace / 7.6
         val track = mutableListOf<TrackPoint>()
         val heart = mutableListOf<Sample>()
         val steps = mutableListOf<Sample>()
         val pressure = mutableListOf<Sample>()
+        val contact = mutableListOf<Sample>()
+        val bounce = mutableListOf<Sample>()
+        var total = 0.0
+        val style = random.nextGaussian()
         for (s in 0..seconds) {
-            val part = s.toDouble() / seconds + 0.012 * sin(s / 170.0) * sin(PI * s / seconds)
-            val a = part * 2 * PI
-            val r = radius * (1 + 0.22 * sin(3 * a + 1) + 0.12 * sin(5 * a))
-            val height = 260 + 34 * sin(a - 1.2) + 9 * sin(a * 3)
+            // A little faster and slower on the way, as people run.
+            val metres = pace * (s + 9 * sin(s / 170.0) * sin(PI * s / seconds))
+            val (latitude, longitude) = DemoLoop.at(metres)
+            val height = DemoLoop.height(metres)
             track +=
                 TrackPoint(
                     s * 1000L,
-                    40.7825 + (r * sin(a) + random.nextGaussian()) / 111_195,
-                    -73.9655 + (r * cos(a) + random.nextGaussian()) / 84_200,
+                    latitude + random.nextGaussian() / 111_195,
+                    longitude + random.nextGaussian() / 84_200,
                     height + random.nextGaussian(),
                     3.5,
                 )
@@ -176,7 +188,18 @@ class DemoReceiver : BroadcastReceiver() {
                             0.6 * random.nextGaussian(),
                         Source.STRAP,
                     )
-            if (s % 5 == 0) steps += Sample(s * 1000L, s * 2.8, Source.WATCH)
+            total += 2.78 + 0.03 * style + 0.06 * sin(s / 210.0)
+            if (s % 5 == 0) {
+                steps += Sample(s * 1000L, total.toInt().toDouble(), Source.WATCH)
+                val tired = 9.0 * s / seconds
+                contact +=
+                    Sample(
+                        s * 1000L,
+                        (243 + 4 * style + tired + 4 * random.nextGaussian()).toInt().toDouble(),
+                        Source.WATCH,
+                    )
+                bounce += Sample(s * 1000L, 0.084 + 0.002 * style + tired / 4000, Source.WATCH)
+            }
             if (s % 2 == 0)
                 pressure +=
                     Sample(s * 1000L, 1013.25 * Math.pow(1 - height / 44_330, 5.255), Source.WATCH)
@@ -190,8 +213,22 @@ class DemoReceiver : BroadcastReceiver() {
                 "America/New_York",
             ),
             track,
-            mapOf(Stream.HEART_RATE to heart, Stream.STEPS to steps, Stream.PRESSURE to pressure),
+            mapOf(
+                Stream.HEART_RATE to heart,
+                Stream.STEPS to steps,
+                Stream.PRESSURE to pressure,
+                Stream.CONTACT to contact,
+                Stream.BOUNCE to bounce,
+            ),
             listOf(Mark(seconds * 1000L, MarkType.END)),
         )
     }
 }
+
+private val MEALS =
+    listOf(
+        FoodRow("", 0, 0, "Oats with berries", 460.0, 16.0, 68.0, 13.0),
+        FoodRow("", 0, 0, "Lentil soup and bread", 640.0, 31.0, 92.0, 15.0),
+        FoodRow("", 0, 0, "Pasta with vegetables", 780.0, 27.0, 112.0, 24.0),
+        FoodRow("", 0, 0, "Yoghurt and nuts", 310.0, 17.0, 18.0, 19.0),
+    )

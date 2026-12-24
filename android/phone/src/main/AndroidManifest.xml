@@ -13,7 +13,6 @@
         android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"
         tools:ignore="HighSamplingRate" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Only for the map behind a route. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -33,9 +32,6 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
     </queries>
 
     <application
@@ -61,6 +57,12 @@
             <!-- Health Connect links here to show what the data is used for. -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+            <!-- A training plan as text, for example from a chat. -->
+            <intent-filter android:label="@string/take_plan">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <activity-alias
@@ -89,6 +91,15 @@
                     android:scheme="wear" />
             </intent-filter>
         </service>
+
+        <!-- Only the system can send this. -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".RideReceiver"

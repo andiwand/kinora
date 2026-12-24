@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,11 +74,15 @@ import at.stefl.kinora.core.Phase
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
+import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.curve
 import at.stefl.kinora.shared.palette
 import java.util.Locale
 
 val EDGE = 20.dp
+
+/** The land is a little larger here than on the watch. */
+const val PHONE_ZOOM = 1.35f
 val GAP = 13.dp
 
 @Composable
@@ -95,6 +100,40 @@ fun Card(
             .padding(padding),
         content = content,
     )
+}
+
+/** One of a few, side by side. */
+@Composable
+fun Choices(
+    names: List<String>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    choose: (Int) -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().clip(CircleShape).background(palette.pale).padding(4.dp),
+        Arrangement.spacedBy(4.dp),
+    ) {
+        names.forEachIndexed { i, name ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(CircleShape)
+                    .background(if (on) palette.card else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { choose(i) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    name,
+                    style = Type.label,
+                    color = if (on) palette.text else palette.quiet,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -181,12 +220,13 @@ fun IconButton(icon: ImageVector, label: String, tint: Color = palette.text, onC
 val locale: Locale
     @Composable get() = LocalConfiguration.current.locales[0]
 
-/** Keeps the clock and the battery readable while a page scrolls below them. */
+/**
+ * Keeps the clock and the battery readable while a page scrolls below them, [from] so many pixels.
+ */
 @Composable
-fun BoxScope.TopFade(scroll: ScrollState) {
-    val moved by remember(scroll) { derivedStateOf { scroll.value > 40 } }
+fun BoxScope.TopFade(scroll: ScrollState, from: Int = 40, back: Color = palette.background) {
+    val moved by remember(scroll, from) { derivedStateOf { scroll.value > from } }
     val shown by animateFloatAsState(if (moved) 1f else 0f, label = "fade")
-    val back = palette.background
     Box(
         Modifier.align(Alignment.TopCenter)
             .fillMaxWidth()
@@ -201,6 +241,17 @@ fun BoxScope.TopFade(scroll: ScrollState) {
             .statusBarsPadding()
             .height(18.dp)
     )
+}
+
+/**
+ * The same for a page that begins with the [sky], until it has scrolled away by [height] pixels.
+ * The icons of the status bar change with it.
+ */
+@Composable
+fun BoxScope.SkyFade(scroll: ScrollState, sky: Shore, height: Int) {
+    val above by remember(scroll, height) { derivedStateOf { scroll.value <= height } }
+    StatusIcons(above || palette.dark)
+    if (above) TopFade(scroll, back = Color(sky.top)) else TopFade(scroll, height)
 }
 
 /** Light or dark icons in the status bar, by what is behind them. */

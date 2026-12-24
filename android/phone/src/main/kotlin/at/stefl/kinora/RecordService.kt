@@ -17,30 +17,29 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.speech.tts.TextToSpeech
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.writeWorkout
+import at.stefl.kinora.shared.Announcer
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.StrapEvent
-import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.StrapLink
+import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.workoutOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 fun Context.mayLocate() =
@@ -52,7 +51,9 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
     private val context: Context = this
     private var recorder: Recorder? = null
     private var lock: PowerManager.WakeLock? = null
-    private var voice: TextToSpeech? = null
+    private var announcer: Announcer? = null
+    private var buzz: Boolean? = null
+    private var voice: Boolean? = null
     private var lastPressure = 0L
     private var starting = false
 
@@ -81,7 +82,12 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
         } catch (e: IllegalStateException) {
             return cutOff(e)
         }
-        if (cut == null) begin(Recorder.start(library, sport!!, Source.PHONE), outdoors)
+        if (intent?.hasExtra(BUZZ) == true) {
+            buzz = intent.getBooleanExtra(BUZZ, true)
+            voice = intent.getBooleanExtra(VOICE, false)
+        }
+        val planned = intent?.getStringExtra(PLANNED)?.let(::workoutOf)
+        if (cut == null) begin(Recorder.start(library, sport!!, Source.PHONE, planned), outdoors)
         else {
             starting = true
             lifecycleScope.launch {
@@ -153,42 +159,19 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
                 sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
         val settings = Library.of(this).settings.data.value
-        settings.strapAddress?.let { address ->
+        if (settings.strapAddress != null) {
+            lifecycleScope.launch { Sync(context).borrowStrap(20_000) }
             lifecycleScope.launch {
-                Straps(context).beats(address).collect {
+                StrapLink.forWorkout(context).collect {
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }
             }
         }
-        if (settings.splitVoice) voice = TextToSpeech(this) {}
-        lifecycleScope.launch {
-            recorder.live
-                .map { it.split }
-                .distinctUntilChanged()
-                .filterNotNull()
-                .collect { split ->
-                    if (settings.splitBuzz)
-                        getSystemService(Vibrator::class.java)
-                            .vibrate(
-                                VibrationEffect.createWaveform(longArrayOf(0, 250, 150, 250), -1)
-                            )
-                    val minutes = split.timeMs / 60_000
-                    val seconds = split.timeMs / 1000 % 60
-                    voice?.speak(
-                        context.resources.getQuantityString(
-                            R.plurals.spoken_split,
-                            minutes.toInt(),
-                            split.number,
-                            minutes,
-                            seconds,
-                        ),
-                        TextToSpeech.QUEUE_ADD,
-                        null,
-                        "split",
-                    )
-                }
-        }
+        // After a crash the choice for this workout is lost, and the usual one counts.
+        val announcer = Announcer(this, buzz ?: settings.splitBuzz, voice ?: settings.splitVoice)
+        this.announcer = announcer
+        lifecycleScope.launch { announcer.follow(recorder) }
     }
 
     override fun onLocationChanged(location: Location) {
@@ -212,7 +195,7 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
     override fun onDestroy() {
         getSystemService(LocationManager::class.java).removeUpdates(this)
         getSystemService(SensorManager::class.java).unregisterListener(this)
-        voice?.shutdown()
+        announcer?.close()
         lock?.takeIf { it.isHeld }?.release()
         active.value = null
         super.onDestroy()
@@ -240,15 +223,28 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
 
     companion object {
         private const val SPORT = "sport"
+        private const val PLANNED = "planned"
+        private const val BUZZ = "buzz"
+        private const val VOICE = "voice"
         private const val NOTIFICATION = 1
         private const val CUT_OFF = 2
         private const val LONGEST_MS = 24 * 3_600_000L
         private val active = MutableStateFlow<Recorder?>(null)
         val current: StateFlow<Recorder?> = active
 
-        fun start(context: Context, sport: Sport) {
+        fun start(
+            context: Context,
+            sport: Sport,
+            planned: PlannedWorkout?,
+            buzz: Boolean,
+            voice: Boolean,
+        ) {
             context.startForegroundService(
-                Intent(context, RecordService::class.java).putExtra(SPORT, sport.name)
+                Intent(context, RecordService::class.java)
+                    .putExtra(SPORT, sport.name)
+                    .putExtra(PLANNED, planned?.let(::writeWorkout))
+                    .putExtra(BUZZ, buzz)
+                    .putExtra(VOICE, voice)
             )
         }
 

@@ -15,7 +15,10 @@ the database need a migration**. No real workout or night has been checked yet.
   the night, a list of workouts, a tile, the offer to record a walk or run that is under way
 - **While training:** pages for each sport, on both devices: the main numbers, more numbers, heart rate with zones, the
   route, kilometres, sets for strength training
-- **Watch face** with weather, heart rate, calories, steps and goal, floors, battery and the hills of the day
+- **Workouts with steps and training plans** ([spec/plan.md](spec/plan.md)): cues by vibration and voice on both devices, plans made by the
+  app or brought as text. Not tried on a real run yet: whether the cues come in time with the screen off, and what they cost in battery
+- **Watch face** with weather, heart rate, calories, steps and goal, battery, the next alarm, and a landscape under the real sun and moon. Not tried yet: the
+  alarm of a real phone on a real watch
 - Corrected tracks, two recordings into one workout, zones, load, VO2max, best efforts, unnoticed walks, sleep with
   phases as an estimate
 - Straps over the standard Bluetooth service, RENPHO scales, Health Connect, import of GPX and TCX, export of GPX,
@@ -26,6 +29,11 @@ the database need a migration**. No real workout or night has been checked yet.
 - The maximum heart rate learned from the workouts, unless the user gives one
 - Shoes and bikes with their distance, and the usual life of shoes
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
+- A strap that is on is used all day. Tried with a made-up strap between two emulators; what it costs in battery is open
+- What the day will probably burn, a goal for food, and a food diary with protein, carbohydrate and fat, typed in by hand
+- Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
+  gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
+  the curves are missing
 - The website in `website/`
 
 ## What the devices give us
@@ -87,14 +95,7 @@ What follows from it:
 
 ### 2. Asked for, next
 
-- **Intervals and pace:** warm-up, repeats and rests by distance or time, a target pace, and a cue when one is off it. Spoken, by
-  vibration or both, on phone and watch; a default, and a choice for each run
-- **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
-  exported, in a documented text format. They contain the workouts above
-- **A strap that is switched on is always used,** also outside workouts: the day's heart rate and the watch face
-- **Calories:** first what one will probably burn today, from the resting energy, the day so far and one's usual days, shown
-  as an estimate. Then a goal, and simple tracking of food with calories and macronutrients
-- **A nicer watch face,** above all at rest: more than the steps
+- The new watch face on the real watch: is it readable in the sun, and what does the fuller face at rest cost in battery?
 
 ### 3. Better numbers
 
@@ -108,7 +109,7 @@ What follows from it:
 - Recovery from resting heart rate, variability and sleep against one's own normal
 - Heart rate variability from the intervals of a strap, which are recorded already
 - The GPS of the watch searching before the start
-- Running form: stride, pace corrected for slope, drift of heart rate against pace
+- Pace corrected for slope, drift of heart rate against pace
 - If Google's sleep phases can be read, show them beside ours
 - The Polar SDK, only if it is needed: recording on the sensor by itself, and raw signals
 
@@ -117,8 +118,10 @@ What follows from it:
 - Editing: cut a workout, or split it at a chosen moment. Curves that leave out long breaks
 - One device shows what the other records, with pause, lap and stop on both. The one that was started records and
   decides; when the connection breaks it just goes on. To be measured: what it costs in battery
-- Auto-pause, spoken splits on the watch, choosing the pages while training
-- Week, month and year for everything; streaks
+- Auto-pause, choosing the pages while training
+- Streaks
+- Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
+- Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
 - The licences of the libraries and the font, on a page in the apps
 - Encrypted backups, and one by itself now and then

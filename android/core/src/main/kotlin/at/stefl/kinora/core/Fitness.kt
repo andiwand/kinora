@@ -1,8 +1,12 @@
 package at.stefl.kinora.core
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /** A value we work out rather than measure, with the range it most likely lies in. */
@@ -122,6 +126,43 @@ fun usual(today: Double, before: List<Double>): Usual {
         today > middle + reach -> Usual.ABOVE
         else -> Usual.USUAL
     }
+}
+
+/** What is usual for one person: the average, and the range most values lie in. */
+data class Personal(val average: Double, val low: Double, val high: Double, val from: Int)
+
+/** Says nothing about fewer than three values. The range leaves out a tenth at both ends. */
+fun personal(values: List<Double>): Personal? {
+    if (values.size < 3) return null
+    val sorted = values.sorted()
+    fun at(part: Double): Double {
+        val place = part * (sorted.size - 1)
+        val i = place.toInt().coerceAtMost(sorted.size - 2)
+        return sorted[i] + (place - i) * (sorted[i + 1] - sorted[i])
+    }
+    return Personal(values.average(), at(0.1), at(0.9), values.size)
+}
+
+/**
+ * Round numbers for an axis from [low] to [high], about [count] of them. [steps] are the distances
+ * that are easy to read, for example 15 and 30 for seconds; without them 1, 2 and 5 of any size.
+ */
+fun axis(
+    low: Double,
+    high: Double,
+    count: Int = 4,
+    steps: List<Double> = emptyList(),
+): List<Double> {
+    val span = high - low
+    if (!span.isFinite() || span <= 0) return listOf(low)
+    val rough = span / count
+    val size = 10.0.pow(floor(log10(rough)))
+    val step =
+        steps.firstOrNull { it >= rough * 0.7 }
+            ?: listOf(1.0, 2.0, 5.0, 10.0).map { it * size }.first { it >= rough * 0.99 }
+    val first = ceil(low / step - 1e-9).toLong()
+    val last = floor(high / step + 1e-9).toLong()
+    return (first..last).map { it * step }
 }
 
 /** The fastest stretch of [metres] inside a workout, in milliseconds. */

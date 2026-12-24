@@ -19,12 +19,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.ParcelUuid
+import android.os.SystemClock
 import at.stefl.kinora.core.HeartBeat
 import at.stefl.kinora.core.parseHeartRate
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 
 fun shortUuid(id: Int): UUID =
     UUID.fromString(String.format(java.util.Locale.ROOT, "%08x-0000-1000-8000-00805f9b34fb", id))
@@ -97,6 +102,9 @@ class Straps(private val context: Context) {
         // The first try is quick, and gives up after half a minute.
         var gatt: BluetoothGatt? = null
         var again: (() -> Unit)? = null
+        // When the connected strap said something, or 0 while it isn't connected.
+        val heard = AtomicLong()
+        val lost = AtomicBoolean()
         val callback =
             object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(
@@ -104,10 +112,14 @@ class Straps(private val context: Context) {
                     status: Int,
                     newState: Int,
                 ) {
-                    if (newState == BluetoothProfile.STATE_CONNECTED) gatt.discoverServices()
-                    else {
+                    if (newState == BluetoothProfile.STATE_CONNECTED) {
+                        heard.set(SystemClock.elapsedRealtime())
+                        gatt.discoverServices()
+                    } else {
+                        heard.set(0)
                         trySend(StrapEvent.Lost)
                         // Only the patient kind waits for a strap that is off or far away.
+                        if (again == null) lost.set(true)
                         again?.invoke()
                         again = null
                     }
@@ -147,6 +159,7 @@ class Straps(private val context: Context) {
                     characteristic: BluetoothGattCharacteristic,
                     value: ByteArray,
                 ) {
+                    heard.set(SystemClock.elapsedRealtime())
                     parseHeartRate(value)?.let { trySend(StrapEvent.Beat(it)) }
                 }
             }
@@ -170,10 +183,30 @@ class Straps(private val context: Context) {
             Context.RECEIVER_NOT_EXPORTED,
         )
         connect(patient = false)
+        // Now and then a connection is there and nothing comes. Then only a new one helps.
+        launch {
+            while (true) {
+                delay(SILENT_MS / 4)
+                val last = heard.get()
+                val silent = last != 0L && SystemClock.elapsedRealtime() - last >= SILENT_MS
+                // The patient kind can fail at once, too.
+                if (!lost.getAndSet(false) && !silent) continue
+                // It may have come back by itself.
+                if (!silent && last != 0L) continue
+                heard.set(0)
+                again = null
+                if (silent) trySend(StrapEvent.Lost)
+                connect(patient = true)
+            }
+        }
         awaitClose {
             again = null
             context.unregisterReceiver(switch)
             gatt?.close()
         }
+    }
+
+    private companion object {
+        const val SILENT_MS = 60_000L
     }
 }

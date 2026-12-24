@@ -2,9 +2,7 @@ package at.stefl.kinora.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,23 +39,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.RecordingRow
+import at.stefl.kinora.shared.SettingsData
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.target
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -67,7 +72,7 @@ private const val MAP_HEIGHT = 420
 private const val OVERLAP = 72
 
 @Composable
-fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
+fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val row by remember(id) { library.store.watchWorkout(id) }.collectAsState(null)
@@ -85,6 +90,10 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
     val neighbours by
         produceState(emptyList<WorkoutRow>(), row) {
             value = row?.let { library.neighbours(it) }.orEmpty()
+        }
+    val before by
+        produceState(emptyList<WorkoutRow>(), row) {
+            value = row?.let { library.before(it) }.orEmpty()
         }
     val stretches by produceState(0, row) { value = library.stretchesOf(id).size }
     val routeless by
@@ -118,8 +127,10 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
                     Summary(workout, title)
                     result?.let { r ->
                         More(workout, r)
+                        if (r.laps.isNotEmpty()) Laps(r, workout.kind, settings)
                         if (r.splits.size > 1) Splits(r, workout.kind)
-                        Curves(r, workout.kind)
+                        BesideUsual(workout, before) { open(Route.Curve(id, it)) }
+                        Curves(workout, r) { open(Route.Curve(id, it)) }
                         if (r.zonesMs.sum() > 0) Zones(r)
                         WorkoutGear(library, workout)
                         Origin(r, parts, routeless)
@@ -254,6 +265,75 @@ private fun Summary(row: WorkoutRow, title: String) {
     }
 }
 
+/** The laps, or the steps of the plan with what was wanted. */
+@Composable
+private fun Laps(result: WorkoutResult, sport: Sport, settings: SettingsData) {
+    val resources = LocalResources.current
+    val max = settings.profile.maxHeartRateOr(LocalDate.now().year)
+    Card(Modifier.fillMaxWidth()) {
+        val planned = result.laps.any { it.planned != null }
+        CardTitle(
+            stringResource(if (planned) R.string.steps_of_plan else R.string.laps),
+            stringResource(if (sport.onFoot) R.string.per_km else R.string.kmh),
+        )
+        result.laps.forEachIndexed { i, lap ->
+            val placed = lap.planned
+            val target = placed?.step?.target
+            val bySpeed = target is Target.Speed
+            val side = target?.let { sideOf(it, lap.speed, lap.heartRate, max) }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            placed != null -> resources.nameOf(placed)
+                            planned -> stringResource(R.string.after_steps)
+                            else -> stringResource(R.string.lap_number, i + 1)
+                        }
+                    )
+                    Quiet(
+                        listOfNotNull(
+                                if (lap.distance > 20)
+                                    stringResource(
+                                        R.string.km_value,
+                                        Format.kilometres(lap.distance),
+                                    )
+                                else null,
+                                Format.clock(lap.timeMs),
+                                lap.heartRate?.let { "$it " + stringResource(R.string.bpm) },
+                            )
+                            .joinToString(", ")
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        if (sport.onFoot) Format.pace(lap.speed) else Format.speed(lap.speed),
+                        style = Type.numberSmall,
+                    )
+                    if (target != null)
+                        Quiet(
+                            stringResource(
+                                when (side) {
+                                    null -> R.string.wanted
+                                    0 -> R.string.wanted_met
+                                    -1 ->
+                                        if (bySpeed) R.string.wanted_slower
+                                        else R.string.wanted_below
+                                    else ->
+                                        if (bySpeed) R.string.wanted_faster
+                                        else R.string.wanted_above
+                                },
+                                resources.target(target),
+                            )
+                        )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Value(value: String, label: String) = Column {
     Text(value, style = Type.number)
@@ -322,92 +402,59 @@ private fun Splits(result: WorkoutResult, sport: Sport) {
     }
 }
 
-/** All curves share one line to drag along the workout. */
+/** All curves share one line to drag along the workout. A tap opens one large. */
 @Composable
-private fun Curves(result: WorkoutResult, sport: Sport) {
+private fun Curves(row: WorkoutRow, result: WorkoutResult, open: (Metric) -> Unit) {
+    val metrics = remember(row, result) { metricsOf(row, result) }
+    if (metrics.isEmpty()) return
     var marker by remember { mutableStateOf<Float?>(null) }
     val moments = result.moments
-    val hasSpeed = moments.count { it.speed != null } > 10
-    val hasHeart = moments.count { it.heartRate != null } > 10
-    val hasHeight = moments.count { it.altitude != null } > 10
-    if (!hasSpeed && !hasHeart) return
-    Card(
-        Modifier.fillMaxWidth().pointerInput(moments) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
+    val at = marker?.let { moments.getOrNull((it * (moments.size - 1)).roundToInt()) }
+    Quiet(
+        when {
+            at == null -> stringResource(R.string.drag_hint)
+            result.distance > 200 -> stringResource(R.string.at_km, Format.kilometres(at.distance))
+            else -> Format.clock(at.timeMs)
+        },
+        Modifier.padding(horizontal = 12.dp).padding(top = 6.dp),
+    )
+    for (metric in metrics) {
+        val values = remember(result, metric) { moments.map(metric::of) }
+        val axis = remember(result, metric) { metric.axisOf(values.filterNotNull(), wide = false) }
+        Card(
+            Modifier.fillMaxWidth().pointerInput(moments) {
                 val edge = 21.dp.toPx()
                 fun place(x: Float) = ((x - edge) / (size.width - 2 * edge)).coerceIn(0f, 1f)
-                marker = place(down.position.x)
-                horizontalDrag(down.id) {
-                    marker = place(it.position.x)
-                    it.consume()
+                detectHorizontalDragGestures({ marker = place(it.x) }) { change, _ ->
+                    marker = place(change.position.x)
+                    change.consume()
                 }
-            }
-        }
-    ) {
-        if (hasSpeed) {
-            // Standing would press everything else flat.
-            val usual = result.averageSpeed
+            },
+            { open(metric) },
+        ) {
+            val whole = metric.of(row)
             CardTitle(
-                if (sport.onFoot) stringResource(R.string.pace) else stringResource(R.string.speed),
-                if (sport.onFoot) stringResource(R.string.average_of, Format.pace(usual))
-                else stringResource(R.string.average_kmh, Format.speed(usual)),
+                stringResource(metric.title),
+                when {
+                    at != null ->
+                        metric.of(at)?.let { "${metric.text(it)} ${stringResource(metric.unit)}" }
+                            ?: Format.NONE
+                    metric == Metric.ELEVATION ->
+                        stringResource(R.string.climbed_m, (result.climbed ?: 0.0).roundToInt())
+                    whole != null -> stringResource(R.string.average_of, metric.text(whole))
+                    else -> ""
+                },
             )
             Curve(
-                moments.map { it.speed },
-                palette.lake,
-                Modifier.padding(top = 6.dp, bottom = 14.dp),
-                marker = marker,
-                low = usual * 0.5,
-                high = usual * 1.4,
-            )
-        }
-        if (hasHeart) {
-            CardTitle(
-                stringResource(R.string.heart_rate),
-                stringResource(R.string.average_of, "${result.averageHeartRate ?: "–"}"),
-            )
-            Curve(
-                moments.map { it.heartRate },
-                palette.heart,
-                Modifier.padding(top = 6.dp, bottom = 14.dp),
-                marker = marker,
-            )
-        }
-        if (hasHeight) {
-            val heights = moments.mapNotNull { it.altitude }
-            CardTitle(
-                stringResource(R.string.elevation),
-                stringResource(R.string.climbed_m, (result.climbed ?: 0.0).roundToInt()),
-            )
-            // A flat run looks flat.
-            Curve(
-                moments.map { it.altitude },
-                palette.moss,
+                values,
+                metric.color,
                 Modifier.padding(top = 6.dp),
                 marker = marker,
-                low = heights.min(),
-                high = maxOf(heights.max(), heights.min() + 30),
+                low = axis.low,
+                high = axis.high,
+                upsideDown = metric.upsideDown,
             )
         }
-        val at = marker?.let { moments.getOrNull((it * (moments.size - 1)).roundToInt()) }
-        Quiet(
-            if (at == null) stringResource(R.string.drag_hint)
-            else
-                listOfNotNull(
-                        if (hasSpeed)
-                            stringResource(R.string.km_value, Format.kilometres(at.distance))
-                        else Format.clock(at.timeMs),
-                        at.speed?.let {
-                            if (sport.onFoot) stringResource(R.string.per_km_value, Format.pace(it))
-                            else stringResource(R.string.kmh_value, Format.speed(it))
-                        },
-                        at.heartRate?.let { stringResource(R.string.bpm_value, it.roundToInt()) },
-                        at.altitude?.let { stringResource(R.string.m_value, it.roundToInt()) },
-                    )
-                    .joinToString(", "),
-            Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
-        )
     }
 }
 

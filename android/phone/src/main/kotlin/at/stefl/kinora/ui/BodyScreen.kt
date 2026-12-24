@@ -1,6 +1,5 @@
 package at.stefl.kinora.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,13 +34,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +49,7 @@ import at.stefl.kinora.ScaleEvent
 import at.stefl.kinora.core.Estimate
 import at.stefl.kinora.core.ScaleReading
 import at.stefl.kinora.core.Usual
+import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.estimate
 import at.stefl.kinora.core.raceTime
 import at.stefl.kinora.core.usual
@@ -60,9 +57,11 @@ import at.stefl.kinora.shared.BodyKind
 import at.stefl.kinora.shared.BodyRow
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.shoreAt
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -99,138 +98,139 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     var weighing by rememberSaveable { mutableStateOf(false) }
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
-    Column(
-        Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
-    ) {
-        Box {
-            val shore =
-                shoreAt(
-                    emptyList(),
-                    hour,
-                    palette.dark,
-                    0.553f,
-                    0.153f,
-                    palette.background.toArgb(),
-                    bodyX = 0.84f,
+    val scroll = rememberScrollState()
+    // Until the first card reaches the clock.
+    val sky = with(LocalDensity.current) { 160.dp.roundToPx() }
+    val shore = shoreAt(hour, 0.553f, palette.background.toArgb(), PHONE_ZOOM, bodyX = 0.84f)
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Box {
+                ShoreView(
+                    shore,
+                    Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
                 )
-            ShoreView(
-                shore,
-                Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
-            )
-            StatusIcons(shore.sky.dark)
-            val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
-            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
-                    Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
-                    Text(
-                        bodySentence(resting, variability),
-                        Modifier.width(270.dp),
-                        style = Type.headline,
-                        color = ink,
-                    )
-                }
-                Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
-                    Pair2(
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.vo2max),
-                                vo2max.lastOrNull()?.let { (_, e) -> Format.orNone(e.value) },
-                                "",
-                                vo2max.map { (_, e) -> e.value },
-                                palette.lake,
-                                stringResource(R.string.vo2max_none),
-                            ) {
-                                open(Route.Vo2max)
+                val ink = SKY_INK
+                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
+                    Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
+                        Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
+                        Text(
+                            bodySentence(resting, variability),
+                            Modifier.width(270.dp),
+                            style = Type.headline,
+                            color = ink,
+                        )
+                    }
+                    Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
+                        Pair2(
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.vo2max),
+                                    vo2max.lastOrNull()?.let { (_, e) -> Format.orNone(e.value) },
+                                    "",
+                                    vo2max.map { (_, e) -> e.value },
+                                    palette.lake,
+                                    stringResource(R.string.vo2max_none),
+                                ) {
+                                    open(Route.Vo2max)
+                                }
+                            },
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.resting_heart),
+                                    resting.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                    stringResource(R.string.bpm),
+                                    resting.reversed().map { r -> r.value },
+                                    palette.heart,
+                                    stringResource(R.string.resting_none),
+                                ) {
+                                    open(Route.Follow(Trend.RESTING))
+                                }
+                            },
+                        )
+                        Pair2(
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.variability),
+                                    variability.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                    stringResource(R.string.ms),
+                                    variability.reversed().map { r -> r.value },
+                                    palette.dusk,
+                                    stringResource(R.string.variability_none),
+                                ) {
+                                    open(Route.Follow(Trend.VARIABILITY))
+                                }
+                            },
+                            {
+                                val asleep = nights.map { n -> n.toNight().asleep.toDouble() }
+                                Tile(
+                                    it,
+                                    stringResource(R.string.sleep_average),
+                                    if (asleep.isEmpty()) null
+                                    else hoursText(asleep.average().toLong()),
+                                    "",
+                                    asleep.reversed(),
+                                    palette.dusk,
+                                    stringResource(R.string.resting_none),
+                                ) {
+                                    open(Route.Follow(Trend.SLEEP))
+                                }
+                            },
+                        )
+                        Pair2(
+                            {
+                                val highest = workouts.mapNotNull { w ->
+                                    w.highestHeartRate?.toDouble()
+                                }
+                                Tile(
+                                    it,
+                                    stringResource(R.string.highest_heart),
+                                    highest.maxOrNull()?.let { h -> Format.orNone(h) },
+                                    stringResource(R.string.bpm),
+                                    highest.reversed().takeLast(20),
+                                    palette.heart,
+                                    stringResource(R.string.highest_none),
+                                ) {
+                                    open(Route.Follow(Trend.HIGHEST))
+                                }
+                            },
+                            {
+                                Tile(
+                                    it,
+                                    stringResource(R.string.weight),
+                                    weight.firstOrNull()?.let { r -> Format.decimal(r.value, 1) },
+                                    stringResource(R.string.kg),
+                                    weight.reversed().map { r -> r.value },
+                                    palette.moss,
+                                    stringResource(R.string.weight_none),
+                                ) {
+                                    if (weight.isEmpty()) weighing = true
+                                    else open(Route.Follow(Trend.WEIGHT))
+                                }
+                            },
+                        )
+                        if (fat.isNotEmpty())
+                            Card(Modifier.fillMaxWidth(), { open(Route.Follow(Trend.FAT)) }) {
+                                Quiet(stringResource(R.string.body_fat))
+                                Number(Format.decimal(fat.first().value, 1), "%")
+                                Spark(
+                                    fat.reversed().map { it.value },
+                                    palette.moss,
+                                    Modifier.padding(top = 8.dp),
+                                )
                             }
-                        },
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.resting_heart),
-                                resting.firstOrNull()?.let { r -> Format.orNone(r.value) },
-                                stringResource(R.string.bpm),
-                                resting.reversed().map { r -> r.value },
-                                palette.heart,
-                                stringResource(R.string.resting_none),
-                            )
-                        },
-                    )
-                    Pair2(
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.variability),
-                                variability.firstOrNull()?.let { r -> Format.orNone(r.value) },
-                                stringResource(R.string.ms),
-                                variability.reversed().map { r -> r.value },
-                                palette.dusk,
-                                stringResource(R.string.variability_none),
-                            )
-                        },
-                        {
-                            val asleep = nights.map { n -> n.toNight().asleep.toDouble() }
-                            Tile(
-                                it,
-                                stringResource(R.string.sleep_average),
-                                if (asleep.isEmpty()) null
-                                else hoursText(asleep.average().toLong()),
-                                "",
-                                asleep.reversed(),
-                                palette.dusk,
-                                stringResource(R.string.resting_none),
-                            ) {
-                                open(Route.Main(Tab.SLEEP))
-                            }
-                        },
-                    )
-                    Pair2(
-                        {
-                            val highest = workouts.mapNotNull { w ->
-                                w.highestHeartRate?.toDouble()
-                            }
-                            Tile(
-                                it,
-                                stringResource(R.string.highest_heart),
-                                highest.maxOrNull()?.let { h -> Format.orNone(h) },
-                                stringResource(R.string.bpm),
-                                highest.reversed().takeLast(20),
-                                palette.heart,
-                                stringResource(R.string.highest_none),
-                            )
-                        },
-                        {
-                            Tile(
-                                it,
-                                stringResource(R.string.weight),
-                                weight.firstOrNull()?.let { r -> Format.decimal(r.value, 1) },
-                                stringResource(R.string.kg),
-                                weight.reversed().map { r -> r.value },
-                                palette.moss,
-                                stringResource(R.string.weight_none),
-                            ) {
-                                weighing = true
-                            }
-                        },
-                    )
-                    if (fat.isNotEmpty())
-                        Card(Modifier.fillMaxWidth()) {
-                            Quiet(stringResource(R.string.body_fat))
-                            Number(Format.decimal(fat.first().value, 1), "%")
-                            Spark(
-                                fat.reversed().map { it.value },
-                                palette.moss,
-                                Modifier.padding(top = 8.dp),
-                            )
-                        }
-                    Quiet(
-                        stringResource(R.string.not_medical),
-                        Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(bottom.dp))
+                        Quiet(
+                            stringResource(R.string.not_medical),
+                            Modifier.padding(horizontal = 12.dp),
+                        )
+                        Spacer(Modifier.height(bottom.dp))
+                    }
                 }
             }
         }
+        SkyFade(scroll, shore, sky)
     }
     if (weighing) WeighDialog(library, weight.firstOrNull()) { weighing = false }
 }
@@ -403,40 +403,46 @@ fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
                 )
             }
             if (line.size > 1) {
-                Canvas(Modifier.fillMaxWidth().height(180.dp)) {
-                    val low = line.minOf { it.second.low }
-                    val span = (line.maxOf { it.second.high } - low).coerceAtLeast(1.0)
-                    val first = line.first().first
-                    val length = (line.last().first - first).coerceAtLeast(1)
-                    fun points(value: (Estimate) -> Double) = line.map { (time, e) ->
-                        Offset(
-                            (time - first).toFloat() / length * (size.width - 12.dp.toPx()),
-                            (size.height * (0.96 - 0.92 * (value(e) - low) / span)).toFloat(),
-                        )
-                    }
-                    val upper = points { it.high }
-                    val lower = points { it.low }
-                    val band =
-                        Path().apply {
-                            moveTo(upper.first().x, upper.first().y)
-                            upper.forEach { lineTo(it.x, it.y) }
-                            lower.reversed().forEach { lineTo(it.x, it.y) }
-                            close()
-                        }
-                    drawPath(band, p.shallow.copy(alpha = 0.45f))
-                    val middle = points { it.value }
-                    drawPath(
-                        smooth(middle),
-                        p.lake,
-                        style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
+                var marker by remember { mutableStateOf<Int?>(null) }
+                val format = DateTimeFormatter.ofPattern("d MMM")
+                Card(Modifier.fillMaxWidth()) {
+                    val (time, e) = line[marker ?: line.lastIndex]
+                    CardTitle(
+                        dateOf(time).format(format),
+                        stringResource(
+                            R.string.value_between,
+                            Format.orNone(e.value),
+                            Format.orNone(e.low),
+                            Format.orNone(e.high),
+                        ),
                     )
-                    drawCircle(p.card, 13.dp.toPx(), middle.last())
-                    drawCircle(p.sun, 9.dp.toPx(), middle.last())
-                }
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    val format = DateTimeFormatter.ofPattern("d MMM")
-                    Quiet(dateOf(line.first().first).format(format))
-                    Quiet(dateOf(line.last().first).format(format))
+                    val low = line.minOf { it.second.low } - 1
+                    val high = line.maxOf { it.second.high } + 1
+                    val points = line.map { (at, e) ->
+                        dateOf(at).toEpochDay().toDouble() to e.value
+                    }
+                    Chart(
+                        listOf(Series(points, p.lake)),
+                        Axis(low, high, axis(low, high)) { "${it.toInt()}" },
+                        listOf(0, line.size / 2, line.lastIndex).distinct().map {
+                            points[it].first to dateOf(line[it].first).format(format)
+                        },
+                        stringResource(
+                            R.string.chart_from_to,
+                            stringResource(R.string.vo2max),
+                            Format.orNone(low),
+                            Format.orNone(high),
+                        ),
+                        Modifier.padding(top = 10.dp),
+                        marks = Marks.DOTS,
+                        usual = now.low..now.high,
+                        trend = points,
+                        chosen = line.lastIndex,
+                        marker = marker,
+                    ) {
+                        marker = it
+                    }
+                    Quiet(stringResource(R.string.band_likely), Modifier.padding(top = 8.dp))
                 }
             }
             Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(GAP)) {
