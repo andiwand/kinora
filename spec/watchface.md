@@ -8,7 +8,7 @@ canvas is 450 × 450; the horizon is at y = 265.
 | Value | From | As current as |
 |---|---|---|
 | Time, date, battery | The system | Now |
-| Heart rate, steps, the ring (part of the step goal **of the watch**, not of Kinora) | The system | The watch measures it |
+| Heart rate, steps, the line below them (part of the step goal **of the watch**, not of Kinora) | The system | The watch measures it |
 | Weather and temperature | The system, from its own weather service | The system |
 | Calories, floors, the hills of the day | The watch app, as complications | About five minutes, more is not allowed |
 
@@ -22,6 +22,12 @@ The steps can therefore differ a little from the app, which takes the best sourc
 | 0, the hills | `HillsSource` | `SMALL_IMAGE` | No |
 | 1, right | `CaloriesSource` | `SHORT_TEXT` | Yes |
 | 2, below | `FloorsSource` | `SHORT_TEXT` | Yes |
+
+**The button** at the bottom opens the sports in the watch app (`StartPage`). It is no slot, because an update of the
+face would leave a new slot empty.
+
+**Everything but the weather can be tapped:** the time leads to the alarms, the date to the calendar, the battery to its page,
+and the rest to the watch app. The system has no target for the weather.
 
 Without the watch app the slots stay empty, and the face still works.
 

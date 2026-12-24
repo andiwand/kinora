@@ -16,7 +16,11 @@ android {
 
     // The format allows no code at all: no Kotlin library, and R8 drops the generated classes.
     enableKotlin = false
-    buildTypes { configureEach { isMinifyEnabled = true } }
+    buildTypes {
+        configureEach { isMinifyEnabled = true }
+        if (providers.gradleProperty("debugKey").isPresent)
+            release { signingConfig = signingConfigs.getByName("debug") }
+    }
 
     lint {
         abortOnError = true
