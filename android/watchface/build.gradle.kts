@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "at.stefl.kinora.watchface"
-        minSdk = 33
+        minSdk = 34
         targetSdk = 37
         versionCode = 1000
         versionName = "0.1.0"

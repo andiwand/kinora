@@ -1,48 +1,215 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The first face: the time, the date, heart rate and steps, all from the system. The ring is the way
-     to the step goal of the watch. -->
+<!-- What stands where, and why: spec/watchface.md. The horizon is at y = 265. -->
 <WatchFace width="450" height="450" clipShape="CIRCLE">
     <Metadata key="CLOCK_TYPE" value="DIGITAL" />
-    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Metadata key="PREVIEW_TIME" value="18:40:00" />
+    <BitmapFonts>
+        <!-- Light digits, from assets/watchface/render.sh. -->
+        <BitmapFont name="time">
+            <Character name="0" resource="time_0" width="59" height="126" />
+            <Character name="1" resource="time_1" width="59" height="126" />
+            <Character name="2" resource="time_2" width="59" height="126" />
+            <Character name="3" resource="time_3" width="59" height="126" />
+            <Character name="4" resource="time_4" width="59" height="126" />
+            <Character name="5" resource="time_5" width="59" height="126" />
+            <Character name="6" resource="time_6" width="59" height="126" />
+            <Character name="7" resource="time_7" width="59" height="126" />
+            <Character name="8" resource="time_8" width="59" height="126" />
+            <Character name="9" resource="time_9" width="59" height="126" />
+            <Character name=":" resource="time_colon" width="22" height="126" />
+        </BitmapFont>
+    </BitmapFonts>
     <Scene backgroundColor="#FF000000">
-        <!-- Only the time stays on in ambient mode, to save the battery and the screen. -->
+        <Group x="0" y="0" width="450" height="450" name="shore">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartImage x="0" y="0" width="450" height="450"><Image resource="sky" /></PartImage>
+            <Condition>
+                <Expressions>
+                    <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && [HOUR_0_23_MINUTE] <= 21.5]]></Expression>
+                </Expressions>
+                <Compare expression="day">
+                    <PartImage x="0" y="199" width="60" height="120"><Transform target="x" value="clamp([HOUR_0_23_MINUTE] / 24, 0.14, 0.86) * 450 - 30" /><Image resource="sun" /></PartImage>
+                </Compare>
+                <Default><PartImage x="312" y="199" width="60" height="120"><Image resource="moon" /></PartImage></Default>
+            </Condition>
+            <PartImage x="0" y="0" width="450" height="450"><Image resource="land" /></PartImage>
+            <Condition>
+                <Expressions>
+                    <Expression name="wet"><![CDATA[[WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 12)]]></Expression>
+                    <Expression name="white"><![CDATA[[WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)]]></Expression>
+                </Expressions>
+                <Compare expression="wet"><PartImage x="0" y="0" width="450" height="450"><Image resource="rain" /></PartImage></Compare>
+                <Compare expression="white"><PartImage x="0" y="0" width="450" height="450"><Image resource="snow" /></PartImage></Compare>
+            </Condition>
+        </Group>
+
+        <!-- The hills of the day, drawn by the watch app: a square with the horizon in its middle. -->
+        <ComplicationSlot slotId="0" name="hills" displayName="slot_hills" x="0" y="40" width="450" height="450" supportedTypes="SMALL_IMAGE EMPTY" isCustomizable="FALSE">
+            <BoundingBox x="0" y="165" width="450" height="60" />
+            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.HillsSource" primaryProviderType="SMALL_IMAGE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Complication type="SMALL_IMAGE">
+                <PartImage x="0" y="0" width="450" height="450">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
+                </PartImage>
+                <PartImage x="0" y="0" width="450" height="450" alpha="0">
+                    <Variant mode="AMBIENT" target="alpha" value="200" />
+                    <Image resource="[COMPLICATION.SMALL_IMAGE_AMBIENT]" />
+                </PartImage>
+            </Complication>
+        </ComplicationSlot>
+
         <PartDraw x="0" y="0" width="450" height="450" name="step_goal">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360">
-                <Stroke color="#FF262B26" thickness="12" />
+            <Arc centerX="225" centerY="225" width="434" height="434" startAngle="0" endAngle="360">
+                <Stroke color="#24FFFFFF" thickness="7" />
             </Arc>
-            <Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="0">
+            <Arc centerX="225" centerY="225" width="434" height="434" startAngle="0" endAngle="0">
                 <Transform target="endAngle" value="[STEP_PERCENT] * 3.6" />
-                <Stroke color="#FFB8F36B" thickness="12" cap="ROUND" />
+                <Stroke color="#FF63B3B1" thickness="7" cap="ROUND" />
             </Arc>
         </PartDraw>
-        <DigitalClock x="50" y="160" width="350" height="130">
-            <TimeText x="0" y="0" width="350" height="130" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
-                <Font family="SYNC_TO_DEVICE" size="120" weight="MEDIUM" color="#FFFFFFFF" />
+
+        <Group x="0" y="0" width="450" height="450" name="weather">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Condition>
+                <Expressions>
+                    <Expression name="known">[WEATHER.IS_AVAILABLE]</Expression>
+                </Expressions>
+                <Compare expression="known">
+                    <Group x="0" y="0" width="450" height="450" name="weather_now">
+                        <Condition>
+                            <Expressions>
+                                <Expression name="clear_day">([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8) &amp;&amp; [HOUR_0_23] &gt; 5 &amp;&amp; [HOUR_0_23] &lt; 21</Expression>
+                                <Expression name="clear_night">[WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8</Expression>
+                                <Expression name="cloudy">[WEATHER.CONDITION] == 2</Expression>
+                                <Expression name="partly">[WEATHER.CONDITION] == 14</Expression>
+                                <Expression name="fog">[WEATHER.CONDITION] == 3 || [WEATHER.CONDITION] == 13</Expression>
+                                <Expression name="rain">[WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 12 || [WEATHER.CONDITION] == 10</Expression>
+                                <Expression name="snow">[WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11</Expression>
+                                <Expression name="storm">[WEATHER.CONDITION] == 9</Expression>
+                                <Expression name="wind">[WEATHER.CONDITION] == 15</Expression>
+                            </Expressions>
+                            <Compare expression="clear_day"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_sun" /></PartImage></Compare>
+                            <Compare expression="clear_night"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_moon" /></PartImage></Compare>
+                            <Compare expression="cloudy"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_cloud" /></PartImage></Compare>
+                            <Compare expression="partly"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_partly" /></PartImage></Compare>
+                            <Compare expression="fog"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_fog" /></PartImage></Compare>
+                            <Compare expression="rain"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_rain" /></PartImage></Compare>
+                            <Compare expression="snow"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_snow" /></PartImage></Compare>
+                            <Compare expression="storm"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_storm" /></PartImage></Compare>
+                            <Compare expression="wind"><PartImage x="170" y="26" width="40" height="40"><Image resource="w_wind" /></PartImage></Compare>
+                        </Condition>
+                        <PartText x="216" y="26" width="100" height="40" name="temperature">
+            <Text align="START">
+                <Font family="hanken" size="32" weight="NORMAL" color="#FFFFFFFF">
+                    <Template>%s°<Parameter expression="round([WEATHER.TEMPERATURE])" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+                    </Group>
+                </Compare>
+            </Condition>
+        </Group>
+
+        <PartText x="75" y="68" width="300" height="38" name="date"><Variant mode="AMBIENT" target="alpha" value="150" />
+            <Text align="CENTER">
+                <Font family="hanken" size="28" weight="NORMAL" color="#FFE3EEEC">
+                    <Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <DigitalClock x="50" y="96" width="350" height="126">
+            <Variant mode="AMBIENT" target="alpha" value="230" />
+            <TimeText x="0" y="0" width="350" height="126" format="h:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+                <BitmapFont family="time" size="126" />
             </TimeText>
         </DigitalClock>
-        <PartText x="75" y="108" width="300" height="40" name="date">
-            <Text align="CENTER">
-                <Font family="SYNC_TO_DEVICE" size="28" weight="MEDIUM" color="#FFC2C9BD">
-                    <Template>%s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /></Template>
-                </Font>
-            </Text>
-        </PartText>
-        <PartText x="125" y="300" width="200" height="40" name="heart_rate">
+
+        <Group x="0" y="0" width="450" height="450" name="heart">
             <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartImage x="92" y="288" width="26" height="26"><Image resource="i_heart" /></PartImage>
+            <Condition>
+                <Expressions>
+                    <Expression name="beating"><![CDATA[[HEART_RATE] > 0]]></Expression>
+                </Expressions>
+                <Compare expression="beating"><PartText x="60" y="314" width="90" height="42" name="heart_rate">
             <Text align="CENTER">
-                <Font family="SYNC_TO_DEVICE" size="30" weight="MEDIUM" color="#FFFF8A80">
-                    <Template>♥ %s<Parameter expression="round([HEART_RATE])" /></Template>
+                <Font family="hanken" size="32" weight="NORMAL" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="round([HEART_RATE])" /></Template>
+                </Font>
+            </Text>
+        </PartText></Compare>
+                <Default><PartText x="60" y="314" width="90" height="42" name="no_heart_rate">
+            <Text align="CENTER">
+                <Font family="hanken" size="32" weight="NORMAL" color="#FFFFFFFF">
+                    <Template>–</Template>
+                </Font>
+            </Text>
+        </PartText></Default>
+            </Condition>
+        </Group>
+
+        <PartText x="165" y="284" width="120" height="32" name="steps_label"><Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="hanken" size="24" weight="NORMAL" color="#FFC4D6D4">
+                    <Template>%s<Parameter expression="steps" /></Template>
                 </Font>
             </Text>
         </PartText>
-        <PartText x="125" y="348" width="200" height="40" name="steps">
+        <PartText x="150" y="310" width="150" height="50" name="steps"><Variant mode="AMBIENT" target="alpha" value="150" />
+            <Text align="CENTER">
+                <Font family="hanken" size="40" weight="MEDIUM" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <ComplicationSlot slotId="1" name="calories" displayName="slot_calories" x="300" y="284" width="96" height="76" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
             <Variant mode="AMBIENT" target="alpha" value="0" />
+            <BoundingBox x="0" y="0" width="96" height="76" />
+            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.CaloriesSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="35" y="4" width="26" height="26"><Image resource="i_flame" /></PartImage>
+                <PartText x="0" y="30" width="96" height="42" name="calories">
             <Text align="CENTER">
-                <Font family="SYNC_TO_DEVICE" size="28" weight="MEDIUM" color="#FFB8F36B">
-                    <Template>%s<Parameter expression="[STEP_COUNT]" /></Template>
+                <Font family="hanken" size="32" weight="NORMAL" color="#FFFFFFFF">
+                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
                 </Font>
             </Text>
         </PartText>
+            </Complication>
+        </ComplicationSlot>
+        <ComplicationSlot slotId="2" name="floors" displayName="slot_floors" x="132" y="376" width="90" height="40" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <BoundingBox x="0" y="0" width="90" height="40" />
+            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.FloorsSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Complication type="SHORT_TEXT">
+                <PartImage x="2" y="7" width="26" height="26"><Image resource="i_floors" /></PartImage>
+                <PartText x="34" y="0" width="56" height="40" name="floors">
+            <Text align="START">
+                <Font family="hanken" size="27" weight="NORMAL" color="#FFE3EEEC">
+                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+            </Complication>
+        </ComplicationSlot>
+
+        <Group x="232" y="376" width="96" height="40" name="battery">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <PartDraw x="0" y="0" width="34" height="40">
+                <RoundRectangle x="1" y="11" width="32" height="18" cornerRadiusX="5" cornerRadiusY="5"><Stroke color="#FFA9D0CD" thickness="2.6" /></RoundRectangle>
+                <RoundRectangle x="4" y="14" width="26" height="12" cornerRadiusX="2" cornerRadiusY="2"><Transform target="width" value="[BATTERY_PERCENT] * 0.26" /><Fill color="#FFA9D0CD" /></RoundRectangle>
+            </PartDraw>
+            <PartText x="40" y="0" width="56" height="40" name="battery_percent">
+            <Text align="START">
+                <Font family="hanken" size="27" weight="NORMAL" color="#FFE3EEEC">
+                    <Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+        </Group>
     </Scene>
 </WatchFace>

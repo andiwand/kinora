@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- One digit of the time for the watch face: digit.html?5,59 with its width. See render.sh. -->
+<style>
+  @font-face { font-family: Hanken; src: url(../font/HankenGrotesk.ttf); font-weight: 100 900; }
+  body { margin: 0; overflow: hidden; }
+  div { height: 126px; font: 300 116px/126px Hanken; color: #fff; display: flex; justify-content: center; }
+</style>
+<div></div>
+<script>
+  const [digit, width] = location.search.slice(1).split(",");
+  const box = document.querySelector("div");
+  box.textContent = digit;
+  box.style.width = width + "px";
+</script>

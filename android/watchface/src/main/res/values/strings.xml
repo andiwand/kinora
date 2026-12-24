@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="watch_face_name" translatable="false">Kinora</string>
+    <string name="steps">steps</string>
+    <string name="slot_hills">The hills of the day</string>
+    <string name="slot_calories">Right</string>
+    <string name="slot_floors">Below</string>
 </resources>
