@@ -6,12 +6,26 @@ Health and the training side of Strava. Modern, quick and good to look at. Rules
 
 ## Done
 
-- The project: phone app, watch app, watch face and `core`, with tests, lint and CI. The watch app and
-  the watch face build but have not run yet: that needs a watch or a Wear OS emulator
+Everything here was tested **on emulators only**, with made-up data.
+
+- The look, from the design in `design/`, on phone, watch and watch face
+- **Phone:** day, training, sleep, body, workout page with map, settings, widget. Records by itself
+- **Watch:** records by itself, with Health Services and, when that isn't there, with the plain sensors. The day,
+  the night, a list of workouts, a tile, the offer to record a walk or run that is under way
+- **While training:** pages for each sport, on both devices: the main numbers, more numbers, heart rate with zones, the
+  route, kilometres, sets for strength training
+- **Watch face** with weather, heart rate, calories, steps and goal, floors, battery and the hills of the day
+- Corrected tracks, two recordings into one workout, zones, load, VO2max, best efforts, unnoticed walks, sleep with
+  phases as an estimate
+- Straps over the standard Bluetooth service, RENPHO scales, Health Connect, import of GPX and TCX, export of GPX,
+  backup and restore
+- A recording survives a crash: tried by killing the app. It also starts with every permission refused
+- Import of a GPX file, backup and restore: tried on the emulator
+- The website in `website/`
 
 ## What the devices give us
 
-Checked in the documentation on 2026-12-24, **not yet on the real devices**. Step 1 does that.
+Checked in the documentation on 2026-12-24, **not yet on the real devices**. That is the next step.
 
 | Data | From | Notes |
 |---|---|---|
@@ -42,105 +56,60 @@ What follows from it:
   recovery, last workout) comes from the watch app as complications.
 - **Calculations live in `core/`**, plain Kotlin without Android, tested with recorded data.
 - **Room for a server from the start:** IDs made on the device, raw data that never changes, syncing
-  twice does no harm. No server is needed for anything before step 7.
-- **The Polar SDK** is free to use but not open source, and comes from JitPack. It stays behind an
-  interface of ours. The standard Bluetooth heart rate service is the fallback, and works with other
-  straps too.
+  twice does no harm. No server is needed for anything before step 4.
+- **Straps over the standard Bluetooth heart rate service**, which gives beat-to-beat intervals and works with every
+  maker. The Polar SDK is free to use but not open source; it can come later for what only it can do.
+- **Maps** from OpenFreeMap through MapLibre, without a key. Google Maps when the app is built with a key. Without
+  either, the path alone.
+- **The file of a recording is text**, one line per sample (see [spec/data.md](spec/data.md)). Raw motion at 50 Hz
+  isn't recorded, so size is no problem.
+- **No weather in the apps**, only on the watch face, where the system has it: asking for it would tell somebody
+  where the user is.
 
-## Steps
+## Next
 
-Each step ends with something to use every day.
+### 1. Try it on the real devices
 
-### 1. Find out what the devices really do
+- Which data types arrive, at which intervals? What does an hour of GPS and heart rate cost in battery, and the watch
+  face in a day?
+- Phone and watch together: sync, and one workout out of two recordings
+- The Verity Sense on the phone and on the watch; the RENPHO scale (its model decides the protocol, see
+  [spec/scale.md](spec/scale.md))
+- A measured road or a running track, to see how good the corrected distance is
+- One night with the watch: does "asleep" arrive, and how often the heart rate?
+- Health Connect: what does Google Health write, and how late? Above all night values
+- Then correct the table above
 
-A hidden page in both apps that lists every sensor and data type and records them to a file.
+### 2. Better numbers
 
-- Which data types, at which intervals, on the real Pixel Watch? What does an hour of GPS and heart
-  rate cost in battery?
-- The Polar SDK on the watch: Polar says it should work but doesn't promise it. Phone and watch in
-  turn, recording on the sensor, and connecting while the watch app is in the background.
-- What does Google Health write to Health Connect, and how late? Above all sleep phases and night values
-- One night of sleep: how often do heart rate and motion arrive on the watch, what does it cost in
-  battery, and is the Verity Sense comfortable and charged long enough for a whole night?
-- Then: choose the file format, and correct the table above.
+- Steps and GPS together: steps carry the pace through tunnels and for the live display, GPS calibrates the stride
+- Align the clocks of two recordings by what both saw
+- Elevation from a terrain model. almucantar already reads Copernicus tiles
+- Detect rides too. Correct start and end of what was detected
+- Recovery from resting heart rate, variability and sleep against one's own normal
+- Running form: stride, pace corrected for slope, drift of heart rate against pace
+- If Google's sleep phases can be read, show them beside ours
+- The Polar SDK, only if it is needed: recording on the sensor by itself, and raw signals
 
-### 2. The design
+### 3. Use it every day
 
-HTML pages in `design/` as in the other projects. Chosen from five directions: the look
-of Still with the data of Soft (`design/2026-12-24-still-soft.html`), with the main screens of phone, watch,
-face and website. Open: the logo, motion, first start and permissions, settings, editing a workout, empty and
-error states, tiles and widgets.
+- Editing: cut a workout, split and join
+- Auto-pause, spoken splits on the watch, choosing the pages while training
+- Week, month and year for everything; streaks
+- Encrypted backups, and one by itself now and then
+- A release: signing, CI, Google Play or only a file
 
-**The watch face** shows the time, weekday, day and month, heart rate, calories, steps with the goal as a ring,
-temperature and weather, floors, battery, and the hills of the day. The format has all of it but
-calories, floors and the hills. Those come from the watch app as complications, the hills as a picture, and
-refresh at most every five minutes. Weather needs version 2 of the format. To try on the watch: the hills as
-a picture complication, sharpness and battery.
+### 4. Import and server
 
-### 3. Record a workout
-
-- Phone and watch, each alone: run, walk, hike, ride, and "other". Start, pause, lap, auto-pause,
-  screens to choose from, spoken or felt splits
-- Verity Sense on either device, or by itself and fetched afterwards
-- Written to disk all the time, and picked up again after a crash
-- Sync, and two recordings of one workout become one
-- The workout page: map, pace, heart rate, elevation, splits, zones
-- Export as GPX and FIT
-
-### 4. Correct the track
-
-- Throw out jumps, notice standing still, smooth forwards and backwards over the whole track
-- Fuse the GPS of phone and watch, weighted by accuracy, after aligning their clocks
-- Distance and pace from GPS and steps together: steps carry the pace through tunnels and for the
-  live display, GPS calibrates the stride
-- Elevation from the barometer, tied to a terrain model. almucantar already reads Copernicus tiles
-- Test tracks with a known length: a running track, a measured road. Raw and corrected stay comparable
-  in the app
-
-### 5. All day
-
-- Steps, floors, moving minutes, distance, calories, resting heart rate, on both devices, never
-  counted twice
-- Goals, streaks, hourly charts, day, week, month and year
-- **Detect workouts:** walking, running, cycling first. From cadence, speed, motion and heart rate, with
-  start and end corrected afterwards. The user confirms or it is saved by itself, as they like.
-  A detected workout has no GPS before the moment it was noticed; the app says so
-- **Sleep**, in three stages of its own:
-  1. When and how long, from the watch's asleep and awake, corrected with motion and heart rate. The
-     user can change the times. Naps count too
-  2. The night: heart rate, its lowest point, restlessness, regular bedtimes, sleep debt against one's own need
-  3. Phases (light, deep, dream) as our own estimate from motion and heart rate, shown as one. A night with
-     the Verity Sense adds beat-to-beat intervals, so variability and probably better phases. If
-     Google's phases can be read, show them beside ours to see how far apart they are
-- Tiles and complications, then the full watch face
-- Widgets on the phone
-
-### 6. What it means
-
-Every score has a page that says how it is calculated, from what, and how sure it is.
-
-| Score | How |
-|---|---|
-| VO2max | Heart rate against speed and slope in steady outdoor runs (ACSM equation), extended to the maximum heart rate. Later walks. A range, not only a number |
-| Maximum heart rate and zones | From hard workouts, not only from age |
-| Training load, fitness, fatigue, form | Load of each workout from heart rate; long and short running averages |
-| Recovery, readiness | Resting heart rate, variability and sleep against one's own normal |
-| Best efforts, race predictions | Fastest 1 km, 5 km, 10 km and so on inside any workout |
-| Running form | Cadence, stride, pace corrected for slope, drift of heart rate against pace |
-
-### 7. Import, backup, server
-
-- **Import:** Google Takeout (Fit, and Fitbit or Google Health), Strava's export, GPX, TCX, FIT.
+- **Import:** daily values from Google Takeout (Fit, and Fitbit or Google Health), and FIT files.
   Imported data keeps its origin, and duplicates are found
-- **Backup** to a file the user chooses, encrypted. Moves forward to step 3 in a simple form: no real
-  data without a backup
 - **Server:** one Docker image like the other projects, self-hosted, optional. Sync, backup, a web
   view on a big screen, heavy calculations. The language is open; running `core/` on it speaks for the JVM
 
 **Not to miss:** Google moves Fit into Google Health during 2027 and announces the end of the Fit APIs in
 advance. Export Fit with Google Takeout now, and again before the move.
 
-### 8. The rest of Strava, without the social side
+### 5. The rest of Strava, without the social side
 
 Own segments and records on them, a heatmap of everywhere one has been, routes to plan and follow on the
 watch, matched runs, a training calendar and plans, gear with its mileage, structured workouts with
@@ -148,11 +117,10 @@ intervals on the watch, photos, a year in review, cycling power and other Blueto
 
 ## Open questions
 
-- **Which Pixel Watch?** Generations differ in sensors, and in the version of the Watch Face Format.
-- **Which features of Google Fit are missed most?** They move forward in step 5.
-- **File format of the raw samples:** an hour of motion data at 50 Hz is too much for JSON, so something
-  binary and documented. Decide in step 1 with real sizes.
-- **Maps:** MapLibre with OpenStreetMap data is the favourite; where do the tiles come from, and offline?
+- **Which RENPHO scale is it?** The model number (HVIN) on its back tells the protocol.
+- **Is the watch worn at night?** Sleep needs it.
+- **Which features of Google Fit are missed most?** They come first.
+- **Offline maps** for the phone, and a map on the watch?
 - **Google Health API:** it has the night values, but all its permissions are restricted and need a review by
   Google. Is it usable for one's own account without one?
 - **Public or only for us?** Google Play has extra rules for health data. Health Services and the Data

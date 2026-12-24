@@ -29,15 +29,17 @@ person. The devices it is made for: Pixel 9 Pro, Pixel Watch and Polar Verity Se
 | Path | What |
 |---|---|
 | `android/core/` | Plain Kotlin without Android: the data model and all calculations. Tested on the JVM. Package `at.stefl.kinora.core`. |
+| `android/shared/` | What both apps share: storage (Room), the recorder, straps, sync, the shore, the live pages, texts for both. Package `at.stefl.kinora.shared`. |
 | `android/phone/` | The phone app, Compose with Material 3. Package `at.stefl.kinora`. |
 | `android/wear/` | The watch app, Compose for Wear OS. Package `at.stefl.kinora.wear`. |
 | `android/watchface/` | The watch face in the Watch Face Format: only resources, no code. Application ID `at.stefl.kinora.watchface`. |
 | `spec/` | What the data means and how it is combined, one Markdown file per topic. Change the spec and the code together. |
 | `design/` | The design, as HTML pages that need no build. `2026-12-24-still-soft.html` is the chosen look: Still's shore above, Soft's cards below. Follow it. `2026-12-24-directions.html` is how we got there. |
+| `assets/` | The font (Hanken Grotesk, OFL) and the sources of the watch face's pictures, with `render.sh`. |
+| `website/` | The website, for GitHub Pages: plain HTML and CSS, no build step. Its pictures are screenshots with made-up data. |
 | `.github/workflows/` | CI, with path filters. |
 
-Planned: `server/`, `assets/` and `website/` (see PLAN.md). An Android library for code
-that both apps share (Polar, storage, sync) comes when the second app needs it, not before.
+Planned: `server/` (see PLAN.md).
 
 - The phone and the watch app have the same application ID, `at.stefl.kinora`, and must be signed
   with the same key. The Wearable Data Layer connects them only then.
@@ -51,6 +53,15 @@ that both apps share (Polar, storage, sync) comes when the second app needs it, 
   `./gradlew spotlessApply` formats (ktfmt, Kotlin style). Versions are in `gradle/libs.versions.toml`.
 - Install on an emulator only (`ANDROID_SERIAL`), because a phone or a watch can be connected. Real
   devices only when the user asks: they hold real health data.
+- **Made-up data** for an emulator, debug builds only. The receiver refuses to run on a real device:
+  `adb shell am broadcast -a at.stefl.kinora.DEMO -n at.stefl.kinora/at.stefl.kinora.shared.DemoReceiver`
+- **Every live page with the widest numbers**, to see whether the texts have room. Look at them after a change:
+  `adb shell am start -n at.stefl.kinora/.PreviewActivity --es sport RIDE --ei page 1` (on the watch
+  `.wear.PreviewActivity`; `--ez usual true` shows an ordinary run)
+- When the emulator has no room for the phone app, build it for one processor:
+  `-Pandroid.injected.build.abi=arm64-v8a`; the APK is then in `build/intermediates/apk/debug/`.
+- Show the watch face: `adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es
+  operation set-watchface --es watchFaceId at.stefl.kinora.watchface`
 - Sensors, Bluetooth and battery life can't be judged on an emulator. Say so when something was
   tested only there.
 - Tests use made-up or synthetic data. Never commit a real track, heart rate or export; `/data/` is
@@ -63,5 +74,7 @@ that both apps share (Polar, storage, sync) comes when the second app needs it, 
 - Commit messages follow Conventional Commits with the part as scope: `feat(phone): …`,
   `fix(wear): …`, `feat(core): …`, `feat(watchface): …`, `docs: …`, `ci: …`.
 - A change a user notices gets a line under `## Unreleased` in `CHANGELOG.md`, in the same commit.
+- **Texts must not touch** on any page, also with the largest system font. Pages that can't scroll limit how far the font
+  grows.
 - Internally everything is SI: metres, seconds, metres per second. Units for people are made in the
   user interface.

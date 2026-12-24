@@ -1,17 +1,30 @@
 # Kinora
 
-**Your training and health data, on your own devices.**
+**See how your day went.** Your training, sleep and every step, on your own devices.
 
 Kinora is an open-source fitness and health app for Android phones and Wear OS watches, with its own
-watch face. It is meant to replace Google Fit, Google Health and the training side of Strava: workouts
-with GPS, steps and floors, heart rate, VO2max, recovery and trends. No account, no ads, no tracking.
+watch face. It is meant to replace Google Fit, Google Health and the training side of Strava. No account, no
+ads, no tracking.
+
+The hills in the picture of your day are your steps, hour by hour. The sun stands where the time is.
+
+- **Record** runs, walks, hikes, rides and strength training, on the phone or on the watch alone
+- **While you train**, pages made for the sport: pace or speed, heart rate zones, the route, kilometres, laps, sets
+- **Afterwards** a corrected GPS track, splits, training load, fitness and fatigue, VO2max, best efforts
+- **All day** steps, floors, moving minutes, calories and heart rate; walks and runs you forgot to start
+- **At night** when and how long you slept, with an estimate of the phases
+- **Connects** to heart rate straps such as the Polar Verity Sense, RENPHO scales and Health Connect
+- **Yours:** import GPX and TCX, export GPX, back up everything into one file
 
 The name comes from the Kinora, an early hand-cranked viewer for moving pictures.
 
 ## Where it is
 
-Just started. The apps build and open, but don't record anything yet. What comes when is in the
-[plan](PLAN.md), what changed in the [changelog](CHANGELOG.md).
+Young. It has run on emulators with made-up data, not yet on real watches, straps or scales. What comes next is in
+the [plan](PLAN.md), what changed in the [changelog](CHANGELOG.md), and how every number is calculated in
+[spec/data.md](spec/data.md).
+
+Kinora is not a medical device. It shows trends, no diagnoses.
 
 ## Build
 
@@ -25,7 +38,13 @@ cd android
 | Module | Result |
 |---|---|
 | `phone` | The phone app, Android 14 or later |
-| `wear` | The watch app, Wear OS 4 or later |
-| `watchface` | The watch face, Wear OS 4 or later |
+| `wear` | The watch app, Wear OS 5 or later |
+| `watchface` | The watch face, Wear OS 5 or later |
 
-MIT licence.
+The phone app and the watch app must be signed with the same key, or they don't find each other.
+
+**Maps** come from [OpenFreeMap](https://openfreemap.org), without a key. For Google Maps, put
+`MAPS_API_KEY=…` into `~/.gradle/gradle.properties` before building. The map can be switched off in the
+settings; then only the path is drawn, and nothing is loaded.
+
+MIT licence. The font is Hanken Grotesk, under the SIL Open Font License.
