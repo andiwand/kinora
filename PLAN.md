@@ -127,15 +127,25 @@ What follows from it:
 - Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
 - The licences of the libraries and the font, on a page in the apps
-- Encrypted backups, and one by itself now and then
 - A release: signing, CI, Google Play or only a file
 
-### 5. Import and server
+### 5. Import, backup and server
+
+Not urgent: nine years with a whole Google Takeout are about 220 MB on the phone (measured on 2026-12-24). The reasons are a backup, a
+second or new device and a big screen, not the size. In this order:
 
 - **Import:** FIT files, and Fit's daily sums from before Google Health. Google Takeout with the activities of Fit and with
   Google Health is done (see [spec/data.md](spec/data.md))
-- **Server:** one Docker image like the other projects, self-hosted, optional. Sync, backup, a web
-  view on a big screen, heavy calculations. The language is open; running `core/` on it speaks for the JVM
+- **Backup by itself**, encrypted, to a WebDAV folder: allod, Nextcloud or a NAS. It needs no server of ours. Until then there is only the
+  backup by hand, which isn't encrypted
+- **Server:** one Docker image like the other projects, self-hosted, optional. It takes the raw recordings and calculates with
+  `core/`, so on the JVM
+- **Dashboard** on it: years side by side, all routes on one map, long trends beside training, a workout on a big screen. It only shows
+  at first; editing stays on the phone
+
+**Suggested: a server of its own, not a part of allod.** allod is TypeScript, so every calculation would exist twice. Its files are the truth,
+which fits recordings but not a million minutes and results that are calculated again. Kinora should also work without it. What speaks for allod
+are its accounts, sharing and encryption: it can keep the backups, and later link to the dashboard or do its sign-in.
 
 **Not to miss:** Google moves Fit into Google Health during 2027 and announces the end of the Fit APIs in
 advance. Export Fit with Google Takeout now, and again before the move.
