@@ -80,15 +80,10 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
         val sport = intent?.getStringExtra(SPORT)?.let(Sport::valueOf)
         if (sport == null || recorder != null) return START_NOT_STICKY
         outdoors = sport != Sport.STRENGTH && may(Manifest.permission.ACCESS_FINE_LOCATION)
-        val health = may(Manifest.permission.ACTIVITY_RECOGNITION) || may(PERMISSION_HEART)
+        // Without any permission it still keeps the time, the laps and the sets.
         val types =
-            (if (outdoors) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0) or
-                (if (health) ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH else 0)
-        if (types == 0) {
-            // Without any permission there is nothing to record. The app asks for them first.
-            stopSelf()
-            return START_NOT_STICKY
-        }
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH or
+                (if (outdoors) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
         ServiceCompat.startForeground(this, NOTIFICATION, notification(sport), types)
         val recorder = Recorder(Library.of(this), sport, Source.WATCH)
         this.recorder = recorder
@@ -137,6 +132,10 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
             client.setUpdateCallback(callback)
             client.startExercise(config.build())
         } catch (e: HealthServicesException) {
+            Log.w("Kinora", "Health Services", e)
+            listenPlainly()
+        } catch (e: SecurityException) {
+            // A permission was refused. What the others allow is still recorded.
             Log.w("Kinora", "Health Services", e)
             listenPlainly()
         }

@@ -64,6 +64,9 @@ object Passive {
             )
         } catch (e: HealthServicesException) {
             Log.w("Kinora", "passive listening", e)
+        } catch (e: SecurityException) {
+            // Refused, or taken back in the settings of the system.
+            Log.w("Kinora", "passive listening", e)
         }
     }
 }

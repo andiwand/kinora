@@ -1,6 +1,7 @@
 package at.stefl.kinora.ui
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -73,7 +74,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by library.settings.data.collectAsState()
-    var message by remember { mutableStateOf<String?>(null) }
+    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     var busy by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val door = remember { HealthDoor(context) }
@@ -90,12 +91,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
             busy = true
             scope.launch {
-                message =
+                say(
                     try {
                         resources.getString(R.string.imported, Files.import(context, uris))
                     } catch (_: IOException) {
                         resources.getString(R.string.import_failed)
                     }
+                )
                 busy = false
             }
         }
@@ -104,13 +106,14 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             if (uri == null) return@rememberLauncherForActivityResult
             busy = true
             scope.launch {
-                message =
+                say(
                     try {
                         Files.backup(context, uri)
                         resources.getString(R.string.backup_done)
                     } catch (_: IOException) {
                         resources.getString(R.string.backup_failed)
                     }
+                )
                 busy = false
             }
         }
@@ -197,12 +200,11 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             Choice(stringResource(R.string.bring_back), "") {
                 scope.launch {
                     val count = library.restoreDeleted()
-                    message = resources.getString(R.string.brought_back, count)
+                    say(resources.getString(R.string.brought_back, count))
                 }
             }
             if (busy)
                 Quiet(stringResource(R.string.working), Modifier.padding(top = 10.dp), palette.sun)
-            message?.let { Quiet(it, Modifier.padding(top = 10.dp), palette.lake) }
         }
         Quiet("Kinora ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp))
     }
@@ -217,7 +219,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                     busy = true
                     scope.launch {
                         if (!Files.restore(context, uri))
-                            message = resources.getString(R.string.restore_failed)
+                            say(resources.getString(R.string.restore_failed))
                         busy = false
                     }
                 }) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -108,6 +109,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     0.553f,
                     0.153f,
                     palette.background.toArgb(),
+                    bodyX = 0.84f,
                 )
             ShoreView(
                 shore,
@@ -118,7 +120,12 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
             Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
                 Column(Modifier.padding(horizontal = 32.dp).height(150.dp)) {
                     Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
-                    Text(bodySentence(resting, variability), style = Type.headline, color = ink)
+                    Text(
+                        bodySentence(resting, variability),
+                        Modifier.width(270.dp),
+                        style = Type.headline,
+                        color = ink,
+                    )
                 }
                 Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
                     Pair2(

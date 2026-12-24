@@ -1,7 +1,7 @@
 # Data
 
-What Kinora stores, and how data from several devices becomes one. This is the model; the file format
-is still open (see PLAN.md).
+What Kinora stores, and how data from several devices becomes one. The calculations are in
+`android/core/`, storage and sync in `android/shared/`.
 
 ## Three layers
 
@@ -26,26 +26,31 @@ a start, an end, and streams of samples (position, heart rate, steps, pressure, 
 A **workout** is what the user sees. It has one or more recordings. When the phone and the watch both
 recorded the same run, that is one workout with two recordings.
 
-- Recordings belong together when they overlap for most of the shorter one and their sports don't
-  contradict each other. The user can split and join them.
+- Recordings from two devices belong together when they overlap for more than half of the shorter one and their
+  sports don't contradict each other (all sports on foot fit together, and "other" fits everything).
 - Importing or syncing the same recording twice changes nothing: the ID decides.
 
 ## Time
 
 - Samples carry the time since the start of the recording from a clock that never jumps, plus one
   anchor in UTC. The time zone is stored with the recording.
-- The clocks of two devices differ. Before streams are combined, the difference is estimated from what
-  both saw, for example cadence or heart rate.
+- Recordings of one workout are lined up by their start in UTC. Phone and watch keep their clocks within
+  a second or so of each other. Not done yet: estimating the rest from what both saw, for example
+  cadence.
 
 ## Combining
 
 - **Streams are chosen, not averaged.** For each stream and stretch of time the best source wins: for
   heart rate a chest strap or armband before the watch. A gap is filled from the next source. The user can
   choose differently.
-- **Positions are the exception.** Two GPS tracks have independent errors, so they may be fused,
-  weighted by their accuracy.
-- **Counts are never added across devices.** Phone and watch count the same steps. For each stretch
-  of time one source counts.
+- **The order of trust for heart rate** is strap, watch, phone, imported. A worse source only fills
+  stretches where the better ones say nothing for 5 seconds before and after.
+- **Positions are the exception.** Two GPS tracks have independent errors, so all their points go into one
+  correction, each weighted by its accuracy.
+- **Counts are never added across devices.** Phone and watch count the same steps. In a workout the steps of
+  the watch count. In everyday life the source with more steps counts, for each quarter of an hour: the
+  other one lay on a table.
+- **Pauses and laps** come from the watch when both recorded.
 - **A gap is a gap.** Distance over a short loss of GPS may be estimated and is marked so. Heart rate
   is never invented.
 
@@ -54,3 +59,87 @@ recorded the same run, that is one workout with two recordings.
 The raw length of a track is the sum of the great-circle distances between its points, on a sphere
 with a radius of 6 371 008.8 m. GPS noise makes it too long, above all when standing still, so the
 distance shown to the user comes from the corrected track.
+
+**The correction** throws out points worse than 60 m, splits the track at pauses and at gaps longer than
+20 s, and runs a Kalman filter forwards and a Rauch–Tung–Striebel smoother backwards over each piece.
+Who gets no further than 0.5 m/s in 30 s stands still, and standing adds no distance. A gap without a
+pause (a tunnel) counts as a straight line; the way walked during a pause doesn't count.
+
+**While recording** only the past is known, so distance and pace are simpler: a step counts when it is
+larger than the noise, and pace is the last half minute. The result after the workout replaces them.
+
+Without any position or distance yet, the distance is a dash, not zero.
+
+A refused permission never stops a recording. What it would have given is missing; the time, the laps and
+the sets are always there.
+
+## File
+
+One recording is one text file, UTF-8, one line for each sample, written while it happens. A file that was
+cut off anywhere is still valid up to its last line break. Unknown lines are skipped, so a newer app can
+write more. Fields are separated by one space.
+
+```
+kinora-recording 1 <id> <source> <sport> <start, UTC in ms> <time zone>
+g <ms> <latitude> <longitude> <altitude or -> <accuracy in m or ->
+h <ms> <beats per minute> <source>
+b <ms> <one beat-to-beat interval in ms> <source>
+s <ms> <steps since the start> <source>
+p <ms> <air pressure in hPa> <source>
+m <ms> PAUSE | RESUME | LAP | END
+```
+
+`<ms>` counts from the start. Sources are `s` strap, `w` watch, `p` phone, `i` imported. Samples are not
+always in order: a watch with its screen off delivers them in bundles, each with its own time. A
+recording without `END` was cut off and ends with its last sample; the app takes it in at its next start.
+
+## Everyday life
+
+Stored by the minute and source: steps, floors, metres, energy and heart rate. An empty heart rate means
+nobody measured.
+
+- **Moving minutes** have 60 steps or more, or a heart rate from 60 % of the maximum on.
+- **Energy** is the resting energy (Mifflin–St Jeor) for the day so far, and what the watch measured above it.
+  Without a watch: half a kilocalorie per kilogram and kilometre on foot.
+- **Resting heart rate** is the calmest half hour of a day without steps.
+- **Unnoticed walks and runs:** ten minutes and more of moving, with stops of up to two minutes. From 140 steps
+  per minute on it is a run. The app asks; it never adds a workout by itself.
+
+Before any device has counted something, the day is shown as a dash, not as zero steps.
+
+## Sleep
+
+When and how long comes from the watch, which tells asleep from awake; interruptions of up to 45 minutes belong
+to the night. The user's correction wins over everything. The phases are **our own estimate**, in steps of
+five minutes: awake with movement, deep with a slow and calm heart in the first three quarters, dream with a
+fast or restless one after the first part, light otherwise. Heart rate in fewer than half of the
+steps gives no phases at all. Studies reach about 60 to 70 % agreement with a sleep laboratory this
+way.
+
+## Scores
+
+| Score | How |
+|---|---|
+| Zones | 60, 70, 80 and 90 % of the maximum heart rate. The maximum is the user's, or Tanaka's formula from the age |
+| Energy of a workout | From heart rate (Keytel 2005) when it covers 60 % of the time, else from sport and weight |
+| Training load | Banister's training impulse from the heart rate reserve |
+| Fitness, fatigue | Running averages of the daily load over 42 and 7 days |
+| VO2max | Steady stretches of 3 minutes on foot, after the first 10 minutes, slope up to 6 %: speed and slope (ACSM) against the heart rate reserve in use. The median of a workout, then of the last workouts, shown with a range |
+| Race times | From VO2max (Daniels and Gilbert) |
+| Variability | RMSSD of the beat-to-beat intervals of a strap, or the nightly value from Health Connect |
+
+## Sync
+
+Phone and watch talk over the Wearable Data Layer, which keeps everything until the other one has it.
+
+- **A recording** goes from the watch to the phone as its packed file. The watch lets go of the copy in the Data
+  Layer only after the phone answered that it has taken it in, and keeps its own file.
+- **The day** goes to the phone at most every 15 minutes, as whole columns that replace the old ones.
+- **The settings** (profile, goals, strap) go from the phone to the watch.
+
+Receiving anything twice changes nothing.
+
+## Backup
+
+A ZIP file with the database, the settings and all raw files, not encrypted. Restoring replaces everything,
+after the whole file has been unpacked and checked.

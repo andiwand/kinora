@@ -90,6 +90,8 @@ fun shoreAt(
     horizon: Float,
     height: Float,
     floor: Int?,
+    /** Where the sun or moon stands, for places where text would meet it. */
+    bodyX: Float? = null,
 ): Shore {
     val night = hour < 5 || hour >= 21.5f
     val sky =
@@ -107,7 +109,7 @@ fun shoreAt(
         horizon,
         height,
         moon = night,
-        bodyX = if (night) 0.76f else (hour / 24).coerceIn(0.1f, 0.9f),
+        bodyX = bodyX ?: if (night) 0.76f else (hour / 24).coerceIn(0.1f, 0.9f),
         bodyY = horizon - height * (0.36f + 0.46f * climb),
         floor = floor,
     )
@@ -177,7 +179,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     TwoCards(library, day, settings, open)
                     own.forEach { WorkoutCard(it) { open(Route.Workout(it.id)) } }
                     DetectedCards(library, open)
-                    if (day != null) StepsCard(day!!, hour.toInt())
+                    if (day?.measured == true) StepsCard(day!!, hour.toInt())
                     if (day?.heartRate?.any { it != null } == true) HeartCard(day!!)
                     WeekGoals(library, day, settings)
                     if (!morning && night != null) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
@@ -222,12 +224,16 @@ private fun headline(
         hour < 11 -> stringResource(R.string.say_morning)
         steps >= settings.stepGoal -> stringResource(R.string.say_goal)
         hour > 17 && steps < settings.stepGoal / 2 -> stringResource(R.string.say_evening_quiet)
-        else -> stringResource(R.string.say_on_way)
+        day?.measured != true -> stringResource(R.string.say_nothing_yet)
+        // The part of the goal that belongs to this hour, when the day goes from 7 to 21.
+        steps >= settings.stepGoal * (hour - 7) / 14 * 0.8f -> stringResource(R.string.say_on_way)
+        else -> stringResource(R.string.say_quiet)
     }
 }
 
 @Composable
 private fun RingsCard(day: DayResult?, settings: SettingsData) {
+    val counting = rememberPermission(PERMISSIONS_STEPS)
     Card(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Rings(
@@ -237,9 +243,13 @@ private fun RingsCard(day: DayResult?, settings: SettingsData) {
                 Modifier.size(148.dp).clearAndSetSemantics {},
             )
             Column(Modifier.padding(start = 22.dp), Arrangement.spacedBy(4.dp)) {
-                Number(Format.count(day?.steps ?: 0), stringResource(R.string.steps))
+                val known = day?.measured == true
                 Number(
-                    "${day?.movingMinutes ?: 0}",
+                    if (known) Format.count(day.steps) else Format.NONE,
+                    stringResource(R.string.steps),
+                )
+                Number(
+                    if (known) "${day.movingMinutes}" else Format.NONE,
                     pluralStringResource(
                         R.plurals.of_minutes,
                         settings.movingGoal,
@@ -248,7 +258,7 @@ private fun RingsCard(day: DayResult?, settings: SettingsData) {
                     small = true,
                 )
                 Number(
-                    "${day?.floors ?: 0}",
+                    if (known) "${day.floors}" else Format.NONE,
                     pluralStringResource(
                         R.plurals.of_floors,
                         settings.floorGoal,
@@ -258,6 +268,12 @@ private fun RingsCard(day: DayResult?, settings: SettingsData) {
                 )
             }
         }
+        if (!counting.granted)
+            Pill(
+                stringResource(R.string.count_steps),
+                Modifier.padding(top = 14.dp),
+                onClick = counting.ask,
+            )
     }
 }
 

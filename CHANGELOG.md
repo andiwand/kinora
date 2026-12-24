@@ -4,6 +4,8 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+- A website, with a page about privacy.
+- A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a ring, calories,
   floors and battery, above the hills of your day. Rain and snow show in the sky.
 - An icon: the shore of the app.

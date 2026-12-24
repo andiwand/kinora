@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.withClip
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -191,12 +192,11 @@ class Shore(
         paint.shader = null
 
         // The land once more, upside down in the water.
-        canvas.save()
-        canvas.clipRect(0f, line, width, height)
-        canvas.translate(0f, 2 * line)
-        canvas.scale(1f, -1f)
-        land(0.26f)
-        canvas.restore()
+        canvas.withClip(0f, line, width, height) {
+            translate(0f, 2 * line)
+            scale(1f, -1f)
+            land(0.26f)
+        }
 
         paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.ROUND

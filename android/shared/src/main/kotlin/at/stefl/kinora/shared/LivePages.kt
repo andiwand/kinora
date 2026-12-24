@@ -47,7 +47,7 @@ enum class LiveValue(@param:StringRes val label: Int) {
         return when (this) {
             PACE -> Format.pace(live.speed)
             SPEED -> Format.speed(live.speed)
-            DISTANCE -> Format.kilometres(live.distance)
+            DISTANCE -> if (live.located) Format.kilometres(live.distance) else Format.NONE
             TIME -> Format.clock(active)
             HEART -> Format.orNone(live.heartRate)
             AVERAGE_PACE -> Format.pace(average)
@@ -68,7 +68,9 @@ enum class LiveValue(@param:StringRes val label: Int) {
             HIGHEST_HEART -> Format.orNone(stats.highestHeartRate)
             ENERGY -> Format.orNone(stats.energy)
             LAP_TIME -> Format.clock(active - live.lapStartMs)
-            LAP_DISTANCE -> Format.kilometres(live.distance - live.lapStartMetres)
+            LAP_DISTANCE ->
+                if (live.located) Format.kilometres(live.distance - live.lapStartMetres)
+                else Format.NONE
         }
     }
 }
@@ -176,6 +178,10 @@ fun livePages(sport: Sport): List<LivePage> =
                 LivePage.Route(LiveValue.DISTANCE, LiveValue.ALTITUDE),
             )
     }
+
+/** Whether there has been any position or distance. Until then nobody knows how far it was. */
+val LiveState.located: Boolean
+    get() = distance > 0 || stats.route.isNotEmpty()
 
 /** In strength training a lap is a set, and the next one the rest after it. */
 val LiveState.resting: Boolean

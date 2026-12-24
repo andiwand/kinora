@@ -25,6 +25,8 @@ data class DayResult(
     val heartRate: List<Int?>,
     val lowestHeartRate: Int?,
     val highestHeartRate: Int?,
+    /** False when no device has counted anything yet. Then zero steps are not a fact. */
+    val measured: Boolean,
 )
 
 /** From this many steps in a minute on, somebody walks briskly. */
@@ -86,6 +88,7 @@ fun day(minutes: List<Minute>, start: Long, now: Long, profile: Profile, year: I
         heartRate = line,
         lowestHeartRate = line.filterNotNull().minOrNull(),
         highestHeartRate = line.filterNotNull().maxOrNull(),
+        measured = own.isNotEmpty(),
     )
 }
 

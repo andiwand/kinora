@@ -57,8 +57,8 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
             this,
             NOTIFICATION,
             notification(sport),
-            if (outdoors) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-            else ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH or
+                (if (outdoors) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0),
         )
         val recorder = Recorder(Library.of(this), sport, Source.PHONE)
         this.recorder = recorder

@@ -25,6 +25,9 @@
     <string name="say_morning">Good morning. The shore is still flat.</string>
     <string name="say_goal">Step goal reached. Well done.</string>
     <string name="say_evening_quiet">A quiet day. A short walk?</string>
+    <string name="say_nothing_yet">Nothing counted yet today.</string>
+    <string name="say_quiet">A quiet day so far.</string>
+    <string name="count_steps">Count steps with this phone</string>
     <string name="say_on_way">Well on your way today.</string>
     <string name="steps">steps</string>
     <plurals name="of_minutes">
@@ -111,9 +114,9 @@
     <string name="weight_none">Tap to weigh yourself</string>
     <string name="body_fat">Body fat, estimated by the scale</string>
     <string name="not_medical">Kinora shows trends, not diagnoses. If something worries you, ask a doctor.</string>
-    <string name="body_heart_high">Your heart rests faster than usual.</string>
-    <string name="body_variability_low">Your variability is lower than usual.</string>
-    <string name="body_learning">Getting to know what is normal for you.</string>
+    <string name="body_heart_high">Your resting heart rate is up.</string>
+    <string name="body_variability_low">Your variability is down.</string>
+    <string name="body_learning">Getting to know you.</string>
     <string name="body_usual">All as usual.</string>
     <string name="scale_permission">Kinora can read RENPHO scales directly over Bluetooth, without their app.</string>
     <string name="connect_scale">Connect the scale</string>
