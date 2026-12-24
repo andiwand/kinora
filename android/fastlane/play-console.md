@@ -19,7 +19,8 @@ Two apps, both free, in the private developer account: **Kinora** (`at.stefl.kin
 
 ## Kinora: health apps declaration
 
-Activity and fitness, sleep management, nutrition. **Not** a medical device, no diagnosis, no research.
+Activity and fitness, nutrition and weight management, sleep management, and stress management (the app shows "Stress
+signs" and imported stress). **Not** a medical device, no diagnosis, no research.
 
 Health Connect on the phone, only after the user switches it on:
 
@@ -49,8 +50,10 @@ No location in the background (`ACCESS_BACKGROUND_LOCATION` is not requested). A
 ## Kinora: data safety
 
 - Nothing goes to us: no server, no analytics, no crash reports.
-- **Approximate location**: leaves the device for the map (OpenFreeMap) and, if switched on, for the weather and the town of
-  a workout (Open-Meteo, Google's geocoder). For the function of the app, optional (both can be off), over HTTPS. Declare it.
+- **Approximate and precise location**: leaves the device for the map (OpenFreeMap) and, if switched on, for the weather and the
+  town of a workout (Open-Meteo, Google's geocoder). Precise too, because Google calls everything below 3 km² precise: a map
+  tile has about 2.7 km², and the town is asked for to about one kilometre. For the function of the app, optional (both can
+  be off), over HTTPS. Declare it.
 - Health and fitness data between phone and watch are encrypted from end to end by Google's Data Layer, which Google's
   form exempts. Health Connect, exports and backups stay with the user or go where the user sends them.
 - Deletion: removing the app deletes everything. There is no account.
