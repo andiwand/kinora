@@ -2,6 +2,7 @@ package at.stefl.kinora.core
 
 import java.time.DayOfWeek
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -354,6 +355,28 @@ fun readPlan(text: String): ReadPlan {
         ),
         emptyList(),
     )
+}
+
+/**
+ * Which workouts of a week are done, by their place in [planned]. First by the day; what is left
+ * over counts for one that was planned up to two days away, because runs get moved.
+ */
+fun doneOf(
+    planned: List<Pair<DayOfWeek, Sport>>,
+    done: List<Pair<DayOfWeek, Sport>>,
+): Set<Int> {
+    val left = done.toMutableList()
+    val found = planned.indices.filter { left.remove(planned[it]) }.toMutableSet()
+    for (i in planned.indices) {
+        if (i in found) continue
+        val (day, sport) = planned[i]
+        val other =
+            left.firstOrNull { it.second == sport && abs(it.first.value - day.value) <= 2 }
+                ?: continue
+        left.remove(other)
+        found += i
+    }
+    return found
 }
 
 private fun short(value: Double): String = if (value % 1.0 == 0.0) "${value.toLong()}" else "$value"

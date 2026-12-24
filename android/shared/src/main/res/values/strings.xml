@@ -63,4 +63,6 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+    <string name="step_in">in %1$s</string>
+    <string name="step_at">at %1$s</string>
 </resources>

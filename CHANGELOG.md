@@ -6,6 +6,9 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
+  model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.
+  Any plan can be changed and shared as text.
 - Workouts with steps: intervals, a warm-up, a target pace or heart zone. Phone and watch count down each step and say by
   vibration, by voice or both when the next one begins and when you are too fast or too slow. Choose it before each start, or once for all.
   Afterwards each step stands beside what you wanted.

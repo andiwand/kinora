@@ -10,7 +10,9 @@ import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.paceText
 import at.stefl.kinora.core.readWorkout
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
 
 /** A line of a plan or of the settings, or null when this version can't read it. */
@@ -27,10 +29,15 @@ fun SettingsData.planned(): List<Pair<LocalDate, PlannedWorkout>> = agenda.mapNo
     LocalDate.ofEpochDay(day) to (workoutOf(line.substringAfter(' ')) ?: return@mapNotNull null)
 }
 
-/** What one can follow today with this sport: first what is planned, then one's own. */
-fun SettingsData.choices(sport: Sport, today: LocalDate = LocalDate.now()): List<PlannedWorkout> =
-    (planned().filter { it.first == today }.map { it.second } + workouts.mapNotNull(::workoutOf))
+/** What one can follow today: what is planned, the other days of this week, and one's own. */
+fun SettingsData.choices(sport: Sport, today: LocalDate = LocalDate.now()): List<PlannedWorkout> {
+    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val week = planned().filter { it.first >= monday && it.first < monday.plusDays(7) }
+    val plan = week.sortedBy { if (it.first == today) 0 else 1 }.map { it.second }
+    return (plan + workouts.mapNotNull(::workoutOf))
         .filter { it.sport == sport && it.steps.isNotEmpty() }
+        .distinct()
+}
 
 /** What is chosen without asking: the plan of today, or what the user does usually. */
 fun SettingsData.usual(sport: Sport, today: LocalDate = LocalDate.now()): PlannedWorkout? =
@@ -123,7 +130,12 @@ fun Resources.summary(workout: PlannedWorkout): String =
                         StepKind.WORK -> step.note
                         else -> nameOf(PlannedWorkout.Placed(step, 1, 1)).lowercase()
                     }
-                listOf(amount(step), name, step.target?.let { target(it) }.orEmpty())
+                val aim =
+                    step.target?.let {
+                        val how = if (it is Target.Zone) R.string.step_in else R.string.step_at
+                        getString(how, target(it))
+                    }
+                listOf(amount(step), name, aim.orEmpty())
                     .filter { it.isNotEmpty() }
                     .joinToString(" ")
             }

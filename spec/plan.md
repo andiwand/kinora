@@ -65,13 +65,22 @@ Give it this, with your own words in the first line:
   one for "slower". **By voice** the same in words, over whatever plays the music, which gets quieter meanwhile.
 - On the watch, the processor stays awake for a workout with steps. That costs battery, and is not measured yet.
 
+## Following a plan
+
+- One plan is followed at a time. The others are kept.
+- The watch gets the title and steps of every day, and needs no phone for them.
+- At the start there is what is planned for today, then the other days of this week, then one's own workouts.
+- A day is done when there is a workout of the same sport on it. What is left over counts for a day up to two days away, because runs
+  get moved. Whether the steps were kept doesn't matter.
+
 ## Plans the app makes
 
 They need a distance, a number of weeks, the days of the week and what one runs now.
 
 - The kilometres of a week grow by a tenth at most. Every fourth week is a lighter one with 70 %, and the last one before the goal has half.
-- One long run, one hard run a week from three runs on (intervals and tempo in turn), and the others easy. The long run is a third of the week, up to
-  half of it with two runs, and grows to the distance of the goal, or 30 km at most.
+- One long run, one hard run a week from three runs on (intervals and tempo in turn), and the others easy. For endurance, every
+  second hard run is an easy one, and the goal has no pace. The long run is a third of the week, up to
+  half of it with two runs, and grows to a little more than the goal, 30 km at most.
 - Easy means zone 2. The paces of the hard runs come from VO2max (Daniels and Gilbert): intervals at 97 % of it, tempo at 86 %. Without
   a value for it they are zone 5 and zone 4.
 - They are common rules of thumb, not advice of a trainer who knows you, and no plan knows about an illness or a sore knee.

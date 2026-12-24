@@ -179,6 +179,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(GAP),
                 ) {
                     if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
+                    TodayPlan(library, workouts) { open(Route.Main(Tab.START)) }
                     RingsCard(day, settings, open)
                     TwoCards(library, day, settings, open)
                     if (settings.trackFood) FoodCard(library, day, settings) { open(Route.Food) }

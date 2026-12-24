@@ -58,6 +58,12 @@
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
+            <!-- A training plan as text, for example from a chat. -->
+            <intent-filter android:label="@string/take_plan">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <activity-alias
             android:name=".HealthPermissionUsage"

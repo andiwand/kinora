@@ -58,6 +58,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(GAP),
     ) {
         item { Week(rows, settings.weekGoalKm) { open(Route.Follow(Trend.WEEKS)) } }
+        item { PlanCard(library, rows) { open(Route.Plan) } }
         if (rows.isEmpty())
             item {
                 Empty(

@@ -45,9 +45,12 @@ import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
+import at.stefl.kinora.ui.MakePlanScreen
 import at.stefl.kinora.ui.MakeScreen
 import at.stefl.kinora.ui.Metric
 import at.stefl.kinora.ui.MetricScreen
+import at.stefl.kinora.ui.PlanScreen
+import at.stefl.kinora.ui.PlanTextScreen
 import at.stefl.kinora.ui.PrivacyScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
@@ -87,6 +90,11 @@ class MainActivity : ComponentActivity() {
         if (old) return
         when (intent.action) {
             START_WORKOUT -> wish.value = Route.Main(Tab.START)
+            // Only fills in a text field. The user decides what happens with it.
+            Intent.ACTION_SEND ->
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
+                    wish.value = Route.PlanText(null, it.take(60_000))
+                }
             Intent.ACTION_VIEW_PERMISSION_USAGE,
             WHY_HEALTH -> wish.value = Route.Privacy
         }
@@ -116,6 +124,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     val navigation = rememberNavController()
     var tab by rememberSaveable { mutableStateOf(Tab.DAY) }
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
+    var shared by rememberSaveable { mutableStateOf("") }
 
     fun open(route: Route) {
         when (route) {
@@ -133,6 +142,13 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             Route.Form -> navigation.navigate("form")
             is Route.Make ->
                 navigation.navigate("make/${route.sport}?line=${Uri.encode(route.line.orEmpty())}")
+            Route.Plan -> navigation.navigate("plan")
+            Route.MakePlan -> navigation.navigate("make-plan")
+            is Route.PlanText -> {
+                // Too long for the name of a page.
+                shared = route.text
+                navigation.navigate("plan-text?id=${route.id.orEmpty()}")
+            }
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
@@ -148,7 +164,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     recorder?.let { running ->
         return LiveScreen(library, running) { finished = it }
     }
-    Pages(library, navigation, tab, ::open)
+    Pages(library, navigation, tab, shared, ::open)
     LaunchedEffect(asked) {
         asked?.let(::open)
         wish.value = null
@@ -169,6 +185,7 @@ private fun Pages(
     library: Library,
     navigation: NavHostController,
     tab: Tab,
+    shared: String,
     open: (Route) -> Unit,
 ) {
     val back: () -> Unit = { navigation.popBackStack() }
@@ -233,6 +250,24 @@ private fun Pages(
                 library,
                 Sport.valueOf(entry.arguments?.getString("sport") ?: Sport.RUN.name),
                 entry.arguments?.getString("line")?.takeIf { it.isNotEmpty() },
+                back,
+            )
+        }
+        composable("plan") { PlanScreen(library, open, back) }
+        // Back to the plan, or to the page it was opened from.
+        val taken: () -> Unit = {
+            if (!navigation.popBackStack("plan", inclusive = false)) {
+                navigation.popBackStack()
+                open(Route.Plan)
+            }
+        }
+        composable("make-plan") { MakePlanScreen(library, taken, back) }
+        composable("plan-text?id={id}") { entry ->
+            PlanTextScreen(
+                library,
+                entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
+                shared,
+                taken,
                 back,
             )
         }

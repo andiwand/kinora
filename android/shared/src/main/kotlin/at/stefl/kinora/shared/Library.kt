@@ -29,12 +29,14 @@ import at.stefl.kinora.core.joinSleep
 import at.stefl.kinora.core.merge
 import at.stefl.kinora.core.mostlyAtOnce
 import at.stefl.kinora.core.night
+import at.stefl.kinora.core.readPlan
 import at.stefl.kinora.core.readRecording
 import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.core.vo2maxOf
 import at.stefl.kinora.core.wholeMinutes
+import at.stefl.kinora.core.writeWorkout
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
@@ -91,6 +93,35 @@ class Library private constructor(context: Context) {
         }
 
     // Recording
+
+    /** Keeps a plan. An active one becomes the one that is followed, here and on the watch. */
+    suspend fun putPlan(row: PlanRow) {
+        store.putPlan(row)
+        if (row.active) store.followPlan(row.id)
+        planChanged()
+    }
+
+    suspend fun removePlan(id: String) {
+        store.removePlan(id)
+        planChanged()
+    }
+
+    /** The settings carry the days of the plan to the watch. */
+    suspend fun planChanged() {
+        val row = store.plans().firstOrNull { it.active }
+        val plan = row?.let { readPlan(it.text).plan }
+        val agenda =
+            plan
+                ?.weeks
+                ?.flatMapIndexed { week, w ->
+                    w.days.map {
+                        val day = row.start + week * 7 + it.day.value - 1
+                        "$day ${writeWorkout(it.workout)}"
+                    }
+                }
+                .orEmpty()
+        if (agenda != settings.data.value.agenda) settings.change { it.copy(agenda = agenda) }
+    }
 
     /** The recordings being written by this process. Nobody else may touch their files. */
     private val active = ConcurrentHashMap.newKeySet<String>()

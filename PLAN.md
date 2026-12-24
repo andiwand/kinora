@@ -15,6 +15,8 @@ the database need a migration**. No real workout or night has been checked yet.
   the night, a list of workouts, a tile, the offer to record a walk or run that is under way
 - **While training:** pages for each sport, on both devices: the main numbers, more numbers, heart rate with zones, the
   route, kilometres, sets for strength training
+- **Workouts with steps and training plans** ([spec/plan.md](spec/plan.md)): cues by vibration and voice on both devices, plans made by the
+  app or brought as text. Not tried on a real run yet: whether the cues come in time with the screen off, and what they cost in battery
 - **Watch face** with weather, heart rate, calories, steps and goal, floors, battery and the hills of the day
 - Corrected tracks, two recordings into one workout, zones, load, VO2max, best efforts, unnoticed walks, sleep with
   phases as an estimate
@@ -92,10 +94,6 @@ What follows from it:
 
 ### 2. Asked for, next
 
-- **Intervals and pace:** warm-up, repeats and rests by distance or time, a target pace, and a cue when one is off it. Spoken, by
-  vibration or both, on phone and watch; a default, and a choice for each run
-- **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
-  exported, in a documented text format. They contain the workouts above
 - **A nicer watch face,** above all at rest: more than the steps
 
 ### 3. Better numbers
@@ -119,7 +117,7 @@ What follows from it:
 - Editing: cut a workout, or split it at a chosen moment. Curves that leave out long breaks
 - One device shows what the other records, with pause, lap and stop on both. The one that was started records and
   decides; when the connection breaks it just goes on. To be measured: what it costs in battery
-- Auto-pause, spoken splits on the watch, choosing the pages while training
+- Auto-pause, choosing the pages while training
 - Streaks
 - Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
 - Energy that a planned workout will use, in what one will probably burn

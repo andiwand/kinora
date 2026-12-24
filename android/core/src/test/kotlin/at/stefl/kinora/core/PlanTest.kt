@@ -168,6 +168,82 @@ class PlanTest {
         assertNotNull(cues[2].second as? Cue.Begins)
     }
 
+    private val wish =
+        PlanWish(
+            10_000.0,
+            10,
+            setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+            22.0,
+            48.0,
+        )
+
+    private fun km(week: PlanWeek) = week.days.sumOf { it.workout.metres(3.0) } / 1000
+
+    @Test
+    fun aMadePlanGrowsSlowly() {
+        val plan = makePlan("10 km", wish)
+        assertEquals(plan, readPlan(writePlan(plan)).plan)
+        assertEquals(10, plan.weeks.size)
+        assertTrue(plan.weeks.all { it.days.size == 4 })
+        val load = plan.weeks.map(::km)
+        assertEquals(22.0, load.first(), 4.0)
+        for (i in 1..8) assertTrue("week ${i + 1}: $load", load[i] < load.take(i).max() * 1.16)
+        assertTrue(load[3] < load[2] * 0.85)
+        val goal = plan.weeks.last().days.last().workout.steps.single().step
+        assertEquals(10_000.0, goal.metres!!, 0.0)
+    }
+
+    @Test
+    fun movedRunsCount() {
+        val run = Sport.RUN
+        val plan =
+            listOf(DayOfWeek.TUESDAY to run, DayOfWeek.THURSDAY to run, DayOfWeek.SUNDAY to run)
+        assertEquals(setOf(1), doneOf(plan, listOf(DayOfWeek.THURSDAY to run)))
+        val moved = listOf(DayOfWeek.WEDNESDAY to run, DayOfWeek.THURSDAY to run)
+        assertEquals(setOf(0, 1), doneOf(plan, moved))
+        assertEquals(emptySet<Int>(), doneOf(plan, listOf(DayOfWeek.TUESDAY to Sport.RIDE)))
+        // The run on Monday isn't the long one of Sunday.
+        val early = listOf(DayOfWeek.TUESDAY to run, DayOfWeek.MONDAY to run)
+        assertEquals(setOf(0), doneOf(listOf(plan[0], plan[2]), early))
+    }
+
+    @Test
+    fun enduranceHasFewerHardRuns() {
+        val plan = makePlan("x", wish.copy(focus = Focus.ENDURANCE))
+        val hard = plan.weeks.dropLast(1).count { w -> w.days.any { it.workout.title == "Tempo" } }
+        assertEquals(4, hard)
+        assertNull(plan.weeks.last().days.last().workout.steps.single().step.target)
+        assertEquals(plan, readPlan(writePlan(plan)).plan)
+    }
+
+    @Test
+    fun hardDaysAreApart() {
+        for (days in
+            listOf(
+                setOf(DayOfWeek.SUNDAY),
+                setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY),
+                setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.SATURDAY),
+                DayOfWeek.entries.toSet(),
+            )) for (goal in listOf(5000.0, 21_097.5, 42_195.0)) for (vo2max in listOf(null, 35.0)) {
+            val plan = makePlan("x", PlanWish(goal, 12, days, 0.0, vo2max))
+            assertEquals(plan, readPlan(writePlan(plan)).plan)
+            for (week in plan.weeks.dropLast(1)) {
+                val long = week.days.single { it.workout.title == "Long run" }.day.value
+                val hard = week.days.filter { it.workout.title in setOf("Intervals", "Tempo") }
+                assertEquals(if (days.size < 3) 0 else 1, hard.size)
+                for (h in hard) assertTrue(Math.floorMod(long - h.day.value, 7) in 2..5)
+                assertTrue(week.days.maxOf { it.workout.metres(3.0) } <= 30_000)
+            }
+        }
+    }
+
+    @Test
+    fun speedsAreThoseOfTheTables() {
+        // Daniels: VDOT 50 is 4:15 for threshold at 88 %, and 3:55 for intervals.
+        assertEquals(255.0, 1000 / speedAt(50.0, 0.88), 4.0)
+        assertEquals(235.0, 1000 / speedAt(50.0, 0.975), 5.0)
+    }
+
     @Test
     fun zonesAreThoseOfTheApp() {
         for (rate in 60..190) {

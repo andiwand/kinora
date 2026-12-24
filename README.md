@@ -24,7 +24,7 @@ The name comes from the Kinora, an early hand-cranked viewer for moving pictures
 Young. It is tested on emulators with made-up data, and has been installed on a Pixel 9 Pro and a Pixel Watch 3 since
 2026-12-24. Real workouts, nights, straps and scales are still to be tried. What comes next is in
 the [plan](PLAN.md), what changed in the [changelog](CHANGELOG.md), and how every number is calculated in
-[spec/data.md](spec/data.md).
+[spec/data.md](spec/data.md). Training plans are plain text: [spec/plan.md](spec/plan.md).
 
 Kinora is not a medical device. It shows trends, no diagnoses.
 

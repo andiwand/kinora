@@ -25,6 +25,13 @@ sealed interface Route {
     /** Puts a workout together, or changes one that is given as its line. */
     data class Make(val sport: Sport, val line: String?) : Route
 
+    data object Plan : Route
+
+    data object MakePlan : Route
+
+    /** A plan as text: one that is there, or something that came from another app. */
+    data class PlanText(val id: String?, val text: String) : Route
+
     data object Settings : Route
 
     data object Strap : Route
