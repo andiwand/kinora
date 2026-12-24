@@ -1,12 +1,16 @@
 /* Kinora's website. The colours are those of the app (android/shared, Shore.kt and Look.kt). */
 @font-face{font-family:Hanken;src:url(font/HankenGrotesk.ttf);font-weight:100 900;font-display:swap}
+/* Until it is there, a font of every system stands in, made as wide and as high, so that no line breaks anew. */
+@font-face{font-family:Stand-in;src:local("Arial"),local("ArialMT"),local("Liberation Sans");font-weight:100 500;size-adjust:99.8%;ascent-override:100%;descent-override:30%;line-gap-override:0%}
+@font-face{font-family:Stand-in;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold");font-weight:600 900;size-adjust:95.2%;ascent-override:105%;descent-override:31.5%;line-gap-override:0%}
+@font-face{font-family:Stand-in-Android;src:local("Roboto");font-weight:100 900;size-adjust:102%;ascent-override:98%;descent-override:29.4%;line-gap-override:0%}
 :root{color-scheme:light dark;--bg:#edf2ef;--card:#fff;--ink:#17302f;--soft:#4d6462;--lake:#1c626b;--deep:#071a1e;--line:#d5e0dd;
 --s1:#f3f8f8;--s2:#e6f2f3;--s3:#d9ebea;--w1:#6fb0b3;--w2:#1f6871;--far:#cfe0e0;--near:#a2c8c7;--h1:#3c8c8e;--h2:#1c626b;--sun:#f9be6b;--gl:#fff3df}
 @media (prefers-color-scheme:dark){:root{--bg:#071a1e;--card:#12282d;--ink:#eaf2f1;--soft:#a5b9b7;--lake:#63b3b1;--deep:#04090b;--line:#1f3a40;
 --s1:#04090b;--s2:#0b1e22;--s3:#12333a;--w1:#1c525a;--w2:#071c21;--far:#17383d;--near:#1b4a50;--h1:#63b3b1;--h2:#256067;--sun:#f6a85f;--gl:#ffe0b4}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 19px/1.6 Hanken,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 19px/1.6 Hanken,Stand-in,Stand-in-Android,system-ui,sans-serif}
 a{color:var(--lake)}
 img{display:block;max-width:100%;height:auto}
 h1,h2{font-weight:400;letter-spacing:-.03em;line-height:1.08;margin:0 0 .5em;text-wrap:balance}
@@ -29,8 +33,8 @@ p{margin:0 0 1.1em;text-wrap:pretty}
 .h1{stop-color:var(--h1)}.h2{stop-color:var(--h2)}.far{fill:var(--far)}.near{fill:var(--near)}.sun{fill:var(--sun)}
 .glint path{stroke:var(--gl);stroke-linecap:round}
 .say{width:100%;max-width:1240px;margin:0 auto;padding:4vh 28px 24px}
-.say h1{max-width:16ch;margin-bottom:.3em}
-.say p{max-width:34ch;font-size:21px;line-height:1.45}
+.say h1{max-width:9em;margin-bottom:.3em}
+.say p{max-width:19em;font-size:21px;line-height:1.45}
 .go{display:inline-block;background:#fff;color:#0d3b45;text-decoration:none;font-weight:600;font-size:18px;padding:14px 28px;border-radius:99px}
 .go:hover{background:#ffe9cc}
 .hero .go{background:var(--lake);color:#fff}.hero .go:hover{filter:brightness(1.12)}
