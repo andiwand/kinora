@@ -1,16 +1,16 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 # build.gradle.kts gives it to AGP, which compiles Kotlin itself.
-kotlin = "2.4.20"
-spotless = "8.10.4"
+kotlin = "2.5.0"
+spotless = "8.12.0"
 ktfmt = "0.64"
 
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 wearCompose = "1.7.2"
 activityCompose = "1.13.0"
 junit = "4.13.2"
 ksp = "2.3.16"
-coreKtx = "1.18.0"
+coreKtx = "1.20.0"
 coroutines = "1.11.0"
 room = "2.8.5"
 healthServices = "1.1.0"
@@ -28,8 +28,7 @@ concurrentFutures = "1.3.0"
 ongoing = "1.1.1"
 glance = "1.2.0"
 maplibre = "13.8.1"
-# 9 and later need a newer Android SDK than Compose does.
-mapsCompose = "8.6.0"
+mapsCompose = "10.0.0"
 
 [libraries]
 kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

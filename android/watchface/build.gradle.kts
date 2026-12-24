@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "at.stefl.kinora.watchface"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "at.stefl.kinora.watchface"
