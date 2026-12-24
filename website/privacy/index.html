@@ -26,27 +26,30 @@
 <p>Kinora is an open-source fitness and health app for Android phones and Wear OS watches. It has no server, no account, no analytics, no advertising and no crash reporting.</p>
 <h2>What stays on your devices</h2>
 <ul><li>Everything Kinora records: position, heart rate, steps, floors, sleep and workouts.</li>
-<li>What you enter: sex, year of birth, height, weight and your goals. They are used for calculating energy, zones and fitness, and all of them can stay empty.</li>
+<li>What you enter: sex, year of birth, height, weight and your goals. They are used for calculating energy, zones and fitness, and all of them can stay empty. Some scales need sex, age and height to work out body fat; see below.</li>
 <li>Kinora is excluded from Android's cloud backup.</li></ul>
 <h2>What leaves them, and where to</h2>
 <ul><li><b>Between your phone and your watch:</b> workouts, the day and your settings, through Google's Wearable Data Layer.</li>
-<li><b>The map behind a route</b> is loaded from OpenFreeMap, or from Google when the app was built for Google Maps. They see the area you look at and your internet address, not the route itself. You can switch the map off in the settings; then only the path is drawn, and nothing is loaded.</li>
+<li><b>The map behind a route</b> is loaded from OpenFreeMap, or from Google when the app was built for Google Maps. The map is on from the start. Its server sees your internet address and which area you look at. While you record with the map open, the area moves with you, so it can tell roughly where you are. It never gets the recorded track. You can switch the map off in the settings; then only the path is drawn, and nothing is loaded.</li>
 <li><b>Health Connect,</b> only if you switch it on: your workouts and weights go into it, and other apps you allow there can read them. Kinora reads weight, body fat, sleep and heart rate variability from it.</li>
+<li><b>Your scale:</b> some RENPHO models ask who is standing on them. Kinora then sends sex, age and height over Bluetooth, if you entered them, and no name.</li>
+<li><b>Steps on the phone</b> are counted by Google Play services on the phone itself, which keep them for some days.</li>
+<li><b>Spoken kilometres</b> are read out by the speech service of your phone, if you switch them on.</li>
 <li><b>Files</b> you export or back up go where you choose. A backup is not encrypted, so keep it somewhere safe.</li></ul>
 <p>The weather on the watch face comes from the watch's own weather service. Kinora doesn't ask for it.</p>
 <h2>Permissions</h2>
-<table><tr><th>Location</th><td>The route, distance and pace while you record.</td></tr>
+<table><tr><th>Location</th><td>The route, distance and pace while you record. On the start page it is already on, to find the satellites.</td></tr>
 <tr><th>Physical activity</th><td>Steps and floors.</td></tr>
 <tr><th>Heart rate</th><td>On the watch, also in the background, for the day and the night.</td></tr>
 <tr><th>Nearby devices</th><td>Heart rate straps and scales over Bluetooth.</td></tr>
 <tr><th>Notifications</th><td>To show a workout under way, and to offer to record a walk.</td></tr>
 <tr><th>Internet</th><td>Only for the map.</td></tr></table>
 <p>Kinora works without any of them, just with less to show.</p>
-<h2>Deleting</h2><p>Removing the app deletes everything it stored on that device.</p>
+<h2>Deleting</h2><p>Deleting a workout hides it; the original recording stays on your device, so nothing is lost by a slip. Removing the app deletes everything it stored on that device. What it wrote to Health Connect stays there, and you can delete it in the settings of Health Connect. Backups you saved stay where you put them.</p>
 <h2>Questions</h2><p>Open an issue at <a href="https://github.com/andiwand/kinora/issues">github.com/andiwand/kinora</a>. The source code shows exactly what the app does.</p>
 </main>
 <footer><div class="wrap"><p><b>Kinora</b> is open source under the MIT licence. It is not a medical device.</p>
 <p><a href="../privacy/">Privacy</a><a href="https://github.com/andiwand/kinora/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/kinora/blob/main/spec/data.md">How it calculates</a><a href="https://github.com/andiwand/kinora">GitHub</a></p>
-<p class="small">The pictures show made-up data. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, by <a href="https://openfreemap.org">OpenFreeMap</a>.</p></div></footer>
+<p class="small">The pictures show made-up data. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, <a href="https://openmaptiles.org">© OpenMapTiles</a>, by <a href="https://openfreemap.org">OpenFreeMap</a>.</p></div></footer>
 </body>
 </html>
