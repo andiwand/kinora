@@ -1,0 +1,250 @@
+package at.stefl.kinora
+
+import android.content.Context
+import android.os.RemoteException
+import android.util.Log
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Length
+import androidx.health.connect.client.units.Mass
+import at.stefl.kinora.core.Night
+import at.stefl.kinora.core.Phase
+import at.stefl.kinora.core.PhaseSpan
+import at.stefl.kinora.core.Sport
+import at.stefl.kinora.shared.BodyKind
+import at.stefl.kinora.shared.BodyRow
+import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.WorkoutRow
+import at.stefl.kinora.shared.toRow
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+/**
+ * Health Connect is a door, not our storage: weight, variability and nights of other apps come in,
+ * our workouts and weights go out. What we wrote ourselves is never read back.
+ */
+class HealthDoor(private val context: Context) {
+    val available
+        get() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
+
+    private val client by lazy { HealthConnectClient.getOrCreate(context) }
+    private val library = Library.of(context)
+
+    suspend fun allowed(): Set<String> = client.permissionController.getGrantedPermissions()
+
+    /** Reads and writes what the user allowed. Doing it twice changes nothing. */
+    suspend fun exchange(days: Long = 30) {
+        if (!available) return
+        try {
+            val allowed = allowed()
+            val since = Instant.now().minus(days, ChronoUnit.DAYS)
+            if (READ_WEIGHT in allowed)
+                body(
+                    BodyKind.WEIGHT,
+                    foreign<WeightRecord>(since).map { it.time to it.weight.inKilograms },
+                )
+            if (READ_FAT in allowed)
+                body(
+                    BodyKind.BODY_FAT,
+                    foreign<BodyFatRecord>(since).map { it.time to it.percentage.value },
+                )
+            if (READ_VARIABILITY in allowed) {
+                val zone = ZoneId.systemDefault()
+                // Other apps write many values a night. One a day is enough.
+                body(
+                    BodyKind.VARIABILITY,
+                    foreign<HeartRateVariabilityRmssdRecord>(since)
+                        .groupBy { it.time.atZone(zone).toLocalDate() }
+                        .map { (day, all) ->
+                            day.atStartOfDay(zone).toInstant() to
+                                all.map { it.heartRateVariabilityMillis }.average()
+                        },
+                )
+            }
+            if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since))
+            if (WRITE_EXERCISE in allowed)
+                library.store
+                    .workouts()
+                    .filter { it.startedAt >= since.toEpochMilli() }
+                    .forEach { write(it, allowed) }
+        } catch (e: RemoteException) {
+            Log.w("Kinora", "Health Connect", e)
+        } catch (e: IOException) {
+            Log.w("Kinora", "Health Connect", e)
+        } catch (e: IllegalStateException) {
+            // Too many requests in a short time. The next round gets the rest.
+            Log.w("Kinora", "Health Connect", e)
+        }
+    }
+
+    private suspend inline fun <reified T : Record> foreign(since: Instant): List<T> {
+        val records = mutableListOf<T>()
+        var page: String? = null
+        do {
+            val answer =
+                client.readRecords(
+                    ReadRecordsRequest(T::class, TimeRangeFilter.after(since), pageToken = page)
+                )
+            records +=
+                answer.records.filter { it.metadata.dataOrigin.packageName != context.packageName }
+            page = answer.pageToken
+        } while (page != null)
+        return records
+    }
+
+    private suspend fun body(kind: BodyKind, values: List<Pair<Instant, Double>>) =
+        library.store.putBody(
+            values.map { (time, value) -> BodyRow(kind.name, time.toEpochMilli(), value, "health") }
+        )
+
+    private suspend fun nights(sessions: List<SleepSessionRecord>) {
+        val zone = ZoneId.systemDefault()
+        fun minute(time: Instant) = time.epochSecond / 60
+        for ((day, all) in
+            sessions.groupBy { it.endTime.atZone(zone).toLocalDate().toEpochDay() }) {
+            val longest = all.maxBy { it.endTime.epochSecond - it.startTime.epochSecond }
+            val known = library.store.night(day)
+            // Phases of others are better than ours, but times the user corrected stay.
+            if (known?.source == "u") continue
+            val phases =
+                longest.stages.mapNotNull { stage ->
+                    val phase =
+                        when (stage.stage) {
+                            SleepSessionRecord.STAGE_TYPE_DEEP -> Phase.DEEP
+                            SleepSessionRecord.STAGE_TYPE_REM -> Phase.DREAM
+                            SleepSessionRecord.STAGE_TYPE_LIGHT,
+                            SleepSessionRecord.STAGE_TYPE_SLEEPING -> Phase.LIGHT
+                            SleepSessionRecord.STAGE_TYPE_AWAKE,
+                            SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
+                            SleepSessionRecord.STAGE_TYPE_OUT_OF_BED -> Phase.AWAKE
+                            else -> return@mapNotNull null
+                        }
+                    PhaseSpan(minute(stage.startTime), minute(stage.endTime), phase)
+                }
+            if (phases.isEmpty() && known != null) continue
+            library.store.putNight(
+                Night(
+                        minute(longest.startTime),
+                        minute(longest.endTime),
+                        phases,
+                        known?.lowestHeartRate,
+                    )
+                    .toRow(day, "i")
+            )
+        }
+    }
+
+    suspend fun writeWeight(time: Long, kilograms: Double) {
+        if (!available || !library.settings.data.value.healthConnect || WRITE_WEIGHT !in allowed())
+            return
+        val at = Instant.ofEpochMilli(time)
+        client.insertRecords(
+            listOf(
+                WeightRecord(
+                    at,
+                    ZoneId.systemDefault().rules.getOffset(at),
+                    Mass.kilograms(kilograms),
+                    Metadata.manualEntry("weight-$time"),
+                )
+            )
+        )
+    }
+
+    /** The same ID replaces what is there, so a changed title or sport arrives too. */
+    private suspend fun write(row: WorkoutRow, allowed: Set<String>) {
+        val start = Instant.ofEpochMilli(row.startedAt)
+        val end = start.plusMillis(row.durationMs.coerceAtLeast(1000))
+        val offset = ZoneId.systemDefault().rules.getOffset(start)
+        fun metadata(part: String) =
+            Metadata.unknownRecordingMethod("${row.id}-$part", clientRecordVersion = VERSION)
+        val records =
+            mutableListOf<Record>(
+                ExerciseSessionRecord(
+                    startTime = start,
+                    startZoneOffset = offset,
+                    endTime = end,
+                    endZoneOffset = offset,
+                    metadata = metadata("session"),
+                    exerciseType = row.kind.exerciseType(),
+                    title = row.title,
+                )
+            )
+        if (WRITE_DISTANCE in allowed && row.metres > 0)
+            records +=
+                DistanceRecord(
+                    start,
+                    offset,
+                    end,
+                    offset,
+                    Length.meters(row.metres),
+                    metadata("distance"),
+                )
+        if (WRITE_HEART in allowed) {
+            val beats = library.result(row.id)?.moments.orEmpty().filter { it.heartRate != null }
+            if (beats.isNotEmpty())
+                records +=
+                    HeartRateRecord(
+                        start,
+                        offset,
+                        end,
+                        offset,
+                        beats.map {
+                            HeartRateRecord.Sample(
+                                start.plusMillis(it.timeMs),
+                                it.heartRate!!.toLong(),
+                            )
+                        },
+                        metadata("heart"),
+                    )
+        }
+        client.insertRecords(records)
+    }
+
+    private fun Sport.exerciseType() =
+        when (this) {
+            Sport.RUN -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+            Sport.WALK -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+            Sport.HIKE -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
+            Sport.RIDE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+            Sport.STRENGTH -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+            Sport.OTHER -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
+        }
+
+    companion object {
+        private const val VERSION = 1L
+        private val READ_WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
+        private val READ_FAT = HealthPermission.getReadPermission(BodyFatRecord::class)
+        private val READ_SLEEP = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        private val READ_VARIABILITY =
+            HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)
+        private val WRITE_WEIGHT = HealthPermission.getWritePermission(WeightRecord::class)
+        private val WRITE_EXERCISE =
+            HealthPermission.getWritePermission(ExerciseSessionRecord::class)
+        private val WRITE_DISTANCE = HealthPermission.getWritePermission(DistanceRecord::class)
+        private val WRITE_HEART = HealthPermission.getWritePermission(HeartRateRecord::class)
+        val PERMISSIONS =
+            setOf(
+                READ_WEIGHT,
+                READ_FAT,
+                READ_SLEEP,
+                READ_VARIABILITY,
+                WRITE_WEIGHT,
+                WRITE_EXERCISE,
+                WRITE_DISTANCE,
+                WRITE_HEART,
+            )
+    }
+}

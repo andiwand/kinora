@@ -1,0 +1,465 @@
+package at.stefl.kinora.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import at.stefl.kinora.HealthDoor
+import at.stefl.kinora.R
+import at.stefl.kinora.Scale
+import at.stefl.kinora.ScaleEvent
+import at.stefl.kinora.core.Estimate
+import at.stefl.kinora.core.ScaleReading
+import at.stefl.kinora.core.Usual
+import at.stefl.kinora.core.estimate
+import at.stefl.kinora.core.raceTime
+import at.stefl.kinora.core.usual
+import at.stefl.kinora.shared.BodyKind
+import at.stefl.kinora.shared.BodyRow
+import at.stefl.kinora.shared.Format
+import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.ShoreView
+import at.stefl.kinora.shared.WorkoutRow
+import at.stefl.kinora.shared.palette
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.launch
+
+/**
+ * The estimate after each run that says something, oldest first. Each looks back at the last ten.
+ */
+fun vo2maxLine(rows: List<WorkoutRow>): List<Pair<Long, Estimate>> {
+    val runs = rows.filter { it.vo2max != null }.sortedBy { it.startedAt }
+    return runs.indices.mapNotNull { i ->
+        estimate(runs.subList(maxOf(0, i - 9), i + 1).map { it.vo2max!! })?.let {
+            runs[i].startedAt to it
+        }
+    }
+}
+
+@Composable
+private fun rows(library: Library, kind: BodyKind, count: Int = 90): List<BodyRow> {
+    val rows by
+        remember(kind) { library.store.watchBody(kind.name, count) }.collectAsState(emptyList())
+    return rows
+}
+
+@Composable
+fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
+    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val nights by remember { library.store.watchNights(28) }.collectAsState(emptyList())
+    val resting = rows(library, BodyKind.RESTING_HEART_RATE)
+    val variability = rows(library, BodyKind.VARIABILITY)
+    val weight = rows(library, BodyKind.WEIGHT)
+    val fat = rows(library, BodyKind.BODY_FAT)
+    val vo2max = remember(workouts) { vo2maxLine(workouts) }
+    var weighing by remember { mutableStateOf(false) }
+    val hour = LocalTime.now().let { it.hour + it.minute / 60f }
+
+    Column(
+        Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
+    ) {
+        Box {
+            val shore =
+                shoreAt(
+                    emptyList(),
+                    hour,
+                    palette.dark,
+                    0.553f,
+                    0.153f,
+                    palette.background.toArgb(),
+                )
+            ShoreView(
+                shore,
+                Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
+            )
+            StatusIcons(shore.sky.dark)
+            val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
+            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
+                Column(Modifier.padding(horizontal = 32.dp).height(150.dp)) {
+                    Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
+                    Text(bodySentence(resting, variability), style = Type.headline, color = ink)
+                }
+                Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
+                    Pair2(
+                        {
+                            Tile(
+                                it,
+                                stringResource(R.string.vo2max),
+                                vo2max.lastOrNull()?.let { (_, e) -> Format.orNone(e.value) },
+                                "",
+                                vo2max.map { (_, e) -> e.value },
+                                palette.lake,
+                                stringResource(R.string.vo2max_none),
+                            ) {
+                                open(Route.Vo2max)
+                            }
+                        },
+                        {
+                            Tile(
+                                it,
+                                stringResource(R.string.resting_heart),
+                                resting.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                stringResource(R.string.bpm),
+                                resting.reversed().map { r -> r.value },
+                                palette.heart,
+                                stringResource(R.string.resting_none),
+                            )
+                        },
+                    )
+                    Pair2(
+                        {
+                            Tile(
+                                it,
+                                stringResource(R.string.variability),
+                                variability.firstOrNull()?.let { r -> Format.orNone(r.value) },
+                                stringResource(R.string.ms),
+                                variability.reversed().map { r -> r.value },
+                                palette.dusk,
+                                stringResource(R.string.variability_none),
+                            )
+                        },
+                        {
+                            val asleep = nights.map { n -> n.toNight().asleep.toDouble() }
+                            Tile(
+                                it,
+                                stringResource(R.string.sleep_average),
+                                if (asleep.isEmpty()) null
+                                else hoursText(asleep.average().toLong()),
+                                "",
+                                asleep.reversed(),
+                                palette.dusk,
+                                stringResource(R.string.resting_none),
+                            ) {
+                                open(Route.Main(Tab.SLEEP))
+                            }
+                        },
+                    )
+                    Pair2(
+                        {
+                            val highest = workouts.mapNotNull { w ->
+                                w.highestHeartRate?.toDouble()
+                            }
+                            Tile(
+                                it,
+                                stringResource(R.string.highest_heart),
+                                highest.maxOrNull()?.let { h -> Format.orNone(h) },
+                                stringResource(R.string.bpm),
+                                highest.reversed().takeLast(20),
+                                palette.heart,
+                                stringResource(R.string.highest_none),
+                            )
+                        },
+                        {
+                            Tile(
+                                it,
+                                stringResource(R.string.weight),
+                                weight.firstOrNull()?.let { r -> Format.decimal(r.value, 1) },
+                                stringResource(R.string.kg),
+                                weight.reversed().map { r -> r.value },
+                                palette.moss,
+                                stringResource(R.string.weight_none),
+                            ) {
+                                weighing = true
+                            }
+                        },
+                    )
+                    if (fat.isNotEmpty())
+                        Card(Modifier.fillMaxWidth()) {
+                            Quiet(stringResource(R.string.body_fat))
+                            Number(Format.decimal(fat.first().value, 1), "%")
+                            Spark(
+                                fat.reversed().map { it.value },
+                                palette.moss,
+                                Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    Quiet(
+                        stringResource(R.string.not_medical),
+                        Modifier.padding(horizontal = 12.dp),
+                    )
+                    Spacer(Modifier.height(bottom.dp))
+                }
+            }
+        }
+    }
+    if (weighing) WeighDialog(library, weight.firstOrNull()) { weighing = false }
+}
+
+/** It speaks up only when something leaves the normal range of this person. */
+@Composable
+private fun bodySentence(resting: List<BodyRow>, variability: List<BodyRow>): String {
+    fun state(rows: List<BodyRow>) =
+        if (rows.isEmpty()) Usual.UNKNOWN
+        else usual(rows.first().value, rows.drop(1).take(28).map { it.value })
+    val heart = state(resting)
+    val beats = state(variability)
+    return when {
+        heart == Usual.ABOVE -> stringResource(R.string.body_heart_high)
+        beats == Usual.BELOW -> stringResource(R.string.body_variability_low)
+        heart == Usual.UNKNOWN && beats == Usual.UNKNOWN -> stringResource(R.string.body_learning)
+        else -> stringResource(R.string.body_usual)
+    }
+}
+
+@Composable
+private fun Pair2(left: @Composable (Modifier) -> Unit, right: @Composable (Modifier) -> Unit) {
+    Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(GAP)) {
+        left(Modifier.weight(1f).fillMaxHeight())
+        right(Modifier.weight(1f).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun Tile(
+    modifier: Modifier,
+    title: String,
+    value: String?,
+    unit: String,
+    line: List<Double>,
+    color: Color,
+    none: String,
+    onClick: (() -> Unit)? = null,
+) {
+    Card(modifier, onClick) {
+        Quiet(title)
+        if (value == null) {
+            Number("–")
+            Quiet(none)
+        } else {
+            Number(value, unit)
+            Spark(soften(line), color, Modifier.padding(top = 14.dp))
+        }
+    }
+}
+
+/** Reads the scale, or takes the weight by hand. */
+@Composable
+fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by library.settings.data.collectAsState()
+    var text by remember { mutableStateOf("") }
+    var reading by remember { mutableStateOf<ScaleReading?>(null) }
+    var found by remember { mutableStateOf<String?>(null) }
+    val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
+
+    LaunchedEffect(permission.granted) {
+        if (!permission.granted) return@LaunchedEffect
+        Scale(context, library.profile()).weigh(settings.scaleAddress).collect { event ->
+            when (event) {
+                is ScaleEvent.Found -> {
+                    found = event.name
+                    if (settings.scaleAddress == null)
+                        library.settings.change {
+                            it.copy(scaleAddress = event.address, scaleName = event.name)
+                        }
+                }
+                is ScaleEvent.Weight ->
+                    // Never let the flicker of stepping off replace the final value.
+                    if (reading?.final != true || event.reading.final) {
+                        reading = event.reading
+                        text = String.format(Locale.getDefault(), "%.2f", event.reading.weightKg)
+                    }
+            }
+        }
+    }
+    val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it in 20.0..350.0 }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(stringResource(R.string.weight)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    !permission.granted -> {
+                        Quiet(stringResource(R.string.scale_permission))
+                        Pill(stringResource(R.string.connect_scale), onClick = permission.ask)
+                    }
+                    reading?.final == true ->
+                        Quiet(stringResource(R.string.scale_done, found ?: "RENPHO"))
+                    reading != null -> Quiet(stringResource(R.string.scale_steady))
+                    else -> Quiet(stringResource(R.string.scale_step))
+                }
+                OutlinedTextField(
+                    text,
+                    { text = it },
+                    placeholder = { last?.let { Text(Format.decimal(it.value, 1)) } },
+                    suffix = { Text(stringResource(R.string.kg)) },
+                    singleLine = true,
+                    textStyle = Type.number.copy(color = palette.text),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                reading?.bodyFat?.let {
+                    Quiet(stringResource(R.string.scale_fat, Format.decimal(it, 1)))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                {
+                    scope.launch {
+                        val now = System.currentTimeMillis()
+                        val measured = reading?.takeIf {
+                            it.final && kotlin.math.abs(it.weightKg - value!!) < 0.01
+                        }
+                        val origin = if (measured != null) "scale" else "hand"
+                        library.store.putBody(
+                            listOfNotNull(
+                                BodyRow(BodyKind.WEIGHT.name, now, value!!, origin),
+                                measured?.bodyFat?.let {
+                                    BodyRow(BodyKind.BODY_FAT.name, now, it, origin)
+                                },
+                            )
+                        )
+                        library.settings.change {
+                            it.copy(profile = it.profile.copy(weightKg = value))
+                        }
+                        onDone()
+                        HealthDoor(context).writeWeight(now, value)
+                    }
+                },
+                enabled = value != null,
+            ) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onDone) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** One value, explained: what it is, how sure, and from what. */
+@Composable
+fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
+    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val settings by library.settings.data.collectAsState()
+    val line = remember(workouts) { vo2maxLine(workouts) }
+    val now = line.lastOrNull()?.second
+    val p = palette
+    Page(stringResource(R.string.vo2max), onBack) {
+        if (now == null) {
+            Empty(
+                stringResource(R.string.vo2max_missing),
+                stringResource(R.string.vo2max_missing_hint),
+            )
+        } else {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.Bottom) {
+                Text(Format.orNone(now.value), style = Type.huge)
+                Text(
+                    stringResource(
+                        R.string.likely_between,
+                        Format.orNone(now.low),
+                        Format.orNone(now.high),
+                    ),
+                    Modifier.padding(start = 14.dp, bottom = 28.dp),
+                )
+            }
+            if (line.size > 1) {
+                Canvas(Modifier.fillMaxWidth().height(180.dp)) {
+                    val low = line.minOf { it.second.low }
+                    val span = (line.maxOf { it.second.high } - low).coerceAtLeast(1.0)
+                    val first = line.first().first
+                    val length = (line.last().first - first).coerceAtLeast(1)
+                    fun points(value: (Estimate) -> Double) = line.map { (time, e) ->
+                        Offset(
+                            (time - first).toFloat() / length * (size.width - 12.dp.toPx()),
+                            (size.height * (0.96 - 0.92 * (value(e) - low) / span)).toFloat(),
+                        )
+                    }
+                    val upper = points { it.high }
+                    val lower = points { it.low }
+                    val band =
+                        Path().apply {
+                            moveTo(upper.first().x, upper.first().y)
+                            upper.forEach { lineTo(it.x, it.y) }
+                            lower.reversed().forEach { lineTo(it.x, it.y) }
+                            close()
+                        }
+                    drawPath(band, p.shallow.copy(alpha = 0.45f))
+                    val middle = points { it.value }
+                    drawPath(
+                        smooth(middle),
+                        p.lake,
+                        style = Stroke(4.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    drawCircle(p.card, 13.dp.toPx(), middle.last())
+                    drawCircle(p.sun, 9.dp.toPx(), middle.last())
+                }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    val format = DateTimeFormatter.ofPattern("d MMM")
+                    Quiet(dateOf(line.first().first).format(format))
+                    Quiet(dateOf(line.last().first).format(format))
+                }
+            }
+            Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(GAP)) {
+                for ((metres, title) in
+                    listOf(
+                        5000.0 to stringResource(R.string.race_5),
+                        10_000.0 to stringResource(R.string.race_10),
+                    )) Card(Modifier.weight(1f)) {
+                    Quiet(title)
+                    val fast = (raceTime(now.high, metres) / 60).toInt()
+                    val slow = kotlin.math.ceil(raceTime(now.low, metres) / 60).toInt()
+                    Number("$fast–$slow", stringResource(R.string.min), small = true)
+                    Quiet(stringResource(R.string.if_you_race))
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.how_worked_out), style = Type.title)
+            Quiet(
+                stringResource(R.string.vo2max_how),
+                Modifier.padding(top = 6.dp),
+            )
+            Quiet(
+                stringResource(R.string.vo2max_from),
+                Modifier.padding(top = 10.dp),
+            )
+            if (settings.profile.maxHeartRate == null)
+                Quiet(
+                    stringResource(R.string.vo2max_max),
+                    Modifier.padding(top = 10.dp),
+                    palette.heart,
+                )
+        }
+    }
+}

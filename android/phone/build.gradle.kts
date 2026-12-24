@@ -14,6 +14,11 @@ android {
         // The watch app has the same application ID, so its code is one higher.
         versionCode = 1000
         versionName = "0.1.0"
+
+        // Google Maps is used when there is a key, else OpenFreeMap. See README.md.
+        val mapsKey = providers.gradleProperty("MAPS_API_KEY").orElse("").get()
+        manifestPlaceholders["mapsKey"] = mapsKey
+        buildConfigField("boolean", "GOOGLE_MAPS", "${mapsKey.isNotEmpty()}")
     }
 
     buildTypes {
@@ -24,7 +29,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -40,15 +48,24 @@ android {
         disable += "AndroidGradlePluginVersion"
         // Checks that a library (androidx.lifecycle) brings for another version of lint.
         disable += "ObsoleteLintCustomCheck"
+        // This app does not use Timber, only a library brings its checks.
+        disable += "LogNotTimber"
     }
 }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(project(":shared"))
 
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.service)
+    implementation(libs.work)
+    implementation(libs.health.connect)
+    implementation(libs.glance)
+    implementation(libs.play.wearable)
+    implementation(libs.play.fitness)
+    implementation(libs.play.location)
+    implementation(libs.maplibre)
+    implementation(libs.maps.compose)
 }

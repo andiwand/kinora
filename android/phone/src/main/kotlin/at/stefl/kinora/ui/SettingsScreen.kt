@@ -1,0 +1,469 @@
+package at.stefl.kinora.ui
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.health.connect.client.PermissionController
+import at.stefl.kinora.BuildConfig
+import at.stefl.kinora.Files
+import at.stefl.kinora.HealthDoor
+import at.stefl.kinora.PhoneSteps
+import at.stefl.kinora.R
+import at.stefl.kinora.core.Profile
+import at.stefl.kinora.core.Sex
+import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.Nearby
+import at.stefl.kinora.shared.Shore
+import at.stefl.kinora.shared.ShoreView
+import at.stefl.kinora.shared.Sky
+import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.palette
+import java.io.IOException
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+
+@Composable
+fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
+    val resources = LocalResources.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by library.settings.data.collectAsState()
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf<Uri?>(null) }
+    val door = remember { HealthDoor(context) }
+
+    val health =
+        rememberLauncherForActivityResult(
+            PermissionController.createRequestPermissionResultContract()
+        ) { granted ->
+            library.settings.change { it.copy(healthConnect = granted.isNotEmpty()) }
+            if (granted.isNotEmpty()) scope.launch { door.exchange() }
+        }
+    val importing =
+        rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
+            if (uris.isEmpty()) return@rememberLauncherForActivityResult
+            busy = true
+            scope.launch {
+                message =
+                    try {
+                        resources.getString(R.string.imported, Files.import(context, uris))
+                    } catch (_: IOException) {
+                        resources.getString(R.string.import_failed)
+                    }
+                busy = false
+            }
+        }
+    val saving =
+        rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            busy = true
+            scope.launch {
+                message =
+                    try {
+                        Files.backup(context, uri)
+                        resources.getString(R.string.backup_done)
+                    } catch (_: IOException) {
+                        resources.getString(R.string.backup_failed)
+                    }
+                busy = false
+            }
+        }
+    val loading = rememberLauncherForActivityResult(OpenDocument()) { restoring = it }
+
+    Page(stringResource(R.string.settings), onBack) {
+        ProfileCard(settings.profile) { profile ->
+            library.settings.change { it.copy(profile = profile) }
+            scope.launch { library.recalculateAll() }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.goals), style = Type.title)
+            Stepper(stringResource(R.string.goal_steps), settings.stepGoal, 500, 1000..50_000) { v
+                ->
+                library.settings.change { it.copy(stepGoal = v) }
+            }
+            Stepper(stringResource(R.string.goal_moving), settings.movingGoal, 5, 5..300) { v ->
+                library.settings.change { it.copy(movingGoal = v) }
+            }
+            Stepper(stringResource(R.string.goal_floors), settings.floorGoal, 1, 1..100) { v ->
+                library.settings.change { it.copy(floorGoal = v) }
+            }
+            Stepper(stringResource(R.string.goal_week), settings.weekGoalKm, 1, 1..500) { v ->
+                library.settings.change { it.copy(weekGoalKm = v) }
+            }
+            Stepper(stringResource(R.string.goal_sleep), settings.sleepGoalMinutes, 15, 240..720) {
+                v ->
+                library.settings.change { it.copy(sleepGoalMinutes = v) }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.devices), style = Type.title)
+            Choice(
+                settings.strapName ?: stringResource(R.string.strap),
+                if (settings.strapAddress == null) stringResource(R.string.strap_connect)
+                else stringResource(R.string.connected_change),
+            ) {
+                open(Route.Strap)
+            }
+            settings.scaleAddress?.let {
+                Choice(settings.scaleName ?: "RENPHO", stringResource(R.string.scale_forget)) {
+                    library.settings.change { it.copy(scaleAddress = null, scaleName = null) }
+                }
+            }
+            Quiet(stringResource(R.string.watch_hint), Modifier.padding(top = 10.dp))
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Toggle(
+                stringResource(R.string.online_map),
+                if (BuildConfig.GOOGLE_MAPS) stringResource(R.string.map_google)
+                else stringResource(R.string.map_open),
+                settings.onlineMap,
+            ) { on ->
+                library.settings.change { it.copy(onlineMap = on) }
+            }
+            if (door.available)
+                Toggle(
+                    stringResource(R.string.health_connect),
+                    stringResource(R.string.health_connect_hint),
+                    settings.healthConnect,
+                ) { on ->
+                    if (on) health.launch(HealthDoor.PERMISSIONS)
+                    else library.settings.change { it.copy(healthConnect = false) }
+                }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.your_data), style = Type.title)
+            Quiet(stringResource(R.string.your_data_hint), Modifier.padding(top = 4.dp))
+            Choice(
+                stringResource(R.string.backup_save),
+                stringResource(R.string.backup_save_hint),
+            ) {
+                if (!busy) saving.launch("kinora-${LocalDate.now()}.zip")
+            }
+            Choice(
+                stringResource(R.string.backup_load),
+                stringResource(R.string.backup_load_hint),
+            ) {
+                if (!busy) loading.launch(arrayOf("application/zip"))
+            }
+            Choice(stringResource(R.string.import_files), stringResource(R.string.import_hint)) {
+                if (!busy) importing.launch(arrayOf("*/*"))
+            }
+            Choice(stringResource(R.string.bring_back), "") {
+                scope.launch {
+                    val count = library.restoreDeleted()
+                    message = resources.getString(R.string.brought_back, count)
+                }
+            }
+            if (busy)
+                Quiet(stringResource(R.string.working), Modifier.padding(top = 10.dp), palette.sun)
+            message?.let { Quiet(it, Modifier.padding(top = 10.dp), palette.lake) }
+        }
+        Quiet("Kinora ${BuildConfig.VERSION_NAME}", Modifier.padding(horizontal = 12.dp))
+    }
+    restoring?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoring = null },
+            title = { Text(stringResource(R.string.restore_question)) },
+            text = { Text(stringResource(R.string.restore_detail)) },
+            confirmButton = {
+                TextButton({
+                    restoring = null
+                    busy = true
+                    scope.launch {
+                        if (!Files.restore(context, uri))
+                            message = resources.getString(R.string.restore_failed)
+                        busy = false
+                    }
+                }) {
+                    Text(stringResource(R.string.restore), color = palette.heart)
+                }
+            },
+            dismissButton = {
+                TextButton({ restoring = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ProfileCard(profile: Profile, change: (Profile) -> Unit) {
+    var height by remember { mutableStateOf(profile.heightCm?.toInt()?.toString().orEmpty()) }
+    var weight by
+        remember(profile.weightKg) { mutableStateOf(profile.weightKg?.toString().orEmpty()) }
+    var born by remember { mutableStateOf(profile.birthYear?.toString().orEmpty()) }
+    var max by remember { mutableStateOf(profile.maxHeartRate?.toString().orEmpty()) }
+    val year = LocalDate.now().year
+    val next =
+        Profile(
+            profile.sex,
+            born.toIntOrNull()?.takeIf { it in year - 110..year - 5 },
+            height.toDoubleOrNull()?.takeIf { it in 80.0..250.0 },
+            weight.replace(',', '.').toDoubleOrNull()?.takeIf { it in 20.0..350.0 },
+            max.toIntOrNull()?.takeIf { it in 100..230 },
+            profile.restingHeartRate,
+        )
+    Card(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.about_you), style = Type.title)
+        Quiet(stringResource(R.string.about_you_hint), Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                profile.sex == Sex.FEMALE,
+                { change(next.copy(sex = Sex.FEMALE)) },
+                { Text(stringResource(R.string.female)) },
+            )
+            FilterChip(
+                profile.sex == Sex.MALE,
+                { change(next.copy(sex = Sex.MALE)) },
+                { Text(stringResource(R.string.male)) },
+            )
+            FilterChip(
+                profile.sex == null,
+                { change(next.copy(sex = null)) },
+                { Text(stringResource(R.string.not_said)) },
+            )
+        }
+        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) {
+            Field(stringResource(R.string.born), born, Modifier.weight(1f)) { born = it }
+            Field(stringResource(R.string.height), height, Modifier.weight(1f)) { height = it }
+        }
+        Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) {
+            Field(stringResource(R.string.weight_kg), weight, Modifier.weight(1f)) { weight = it }
+            Field(stringResource(R.string.max_heart), max, Modifier.weight(1f)) { max = it }
+        }
+        if (next != profile) {
+            Spacer(Modifier.height(12.dp))
+            Pill(stringResource(R.string.save), strong = true) { change(next) }
+        }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, modifier: Modifier, change: (String) -> Unit) =
+    OutlinedTextField(
+        value,
+        change,
+        modifier,
+        label = { Text(label, maxLines = 1) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+
+@Composable
+private fun Stepper(label: String, value: Int, step: Int, range: IntRange, change: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        TextButton({ change((value - step).coerceIn(range)) }) { Text("−", style = Type.sentence) }
+        Text("$value", style = Type.title)
+        TextButton({ change((value + step).coerceIn(range)) }) { Text("+", style = Type.sentence) }
+    }
+}
+
+@Composable
+private fun Choice(title: String, text: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)) {
+        Text(title)
+        if (text.isNotEmpty()) Quiet(text)
+    }
+}
+
+@Composable
+private fun Toggle(title: String, text: String, on: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title)
+            Quiet(text)
+        }
+        Switch(on, change)
+    }
+}
+
+@Composable
+fun StrapScreen(library: Library, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val settings by library.settings.data.collectAsState()
+    val found = remember { mutableStateListOf<Nearby>() }
+    val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
+    LaunchedEffect(permission.granted) {
+        if (permission.granted)
+            Straps(context).nearby().collect { new ->
+                if (found.none { it.address == new.address }) found += new
+            }
+    }
+    Page(stringResource(R.string.strap), onBack) {
+        Card(Modifier.fillMaxWidth()) {
+            Quiet(stringResource(R.string.strap_hint))
+            if (!permission.granted) {
+                Spacer(Modifier.height(14.dp))
+                Pill(
+                    stringResource(R.string.allow_bluetooth),
+                    strong = true,
+                    onClick = permission.ask,
+                )
+            }
+        }
+        if (permission.granted)
+            Card(Modifier.fillMaxWidth()) {
+                if (found.isEmpty()) Quiet(stringResource(R.string.searching))
+                for (strap in found) Choice(
+                    strap.name,
+                    if (strap.address == settings.strapAddress) stringResource(R.string.in_use)
+                    else stringResource(R.string.tap_to_use),
+                ) {
+                    library.settings.change {
+                        it.copy(strapAddress = strap.address, strapName = strap.name)
+                    }
+                    onBack()
+                }
+            }
+        if (settings.strapAddress != null)
+            Pill(stringResource(R.string.strap_forget, settings.strapName ?: "")) {
+                library.settings.change { it.copy(strapAddress = null, strapName = null) }
+            }
+    }
+}
+
+/** The first start: what Kinora needs, and why, one tap for all of it. */
+@Composable
+fun WelcomeScreen(library: Library) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun done() {
+        library.settings.change { it.copy(welcomed = true) }
+        scope.launch { PhoneSteps.read(context, 9) }
+    }
+    val permission =
+        rememberPermission(PERMISSIONS_STEPS + PERMISSIONS_LOCATION + PERMISSIONS_NOTIFY) { done() }
+    val hills =
+        listOf(
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            180,
+            3400,
+            640,
+            210,
+            320,
+            160,
+            1240,
+            380,
+            190,
+            270,
+            240,
+            980,
+            476,
+            200,
+            0,
+            0,
+            0,
+            0,
+        )
+    val shore =
+        Shore(
+            Sky.DUSK,
+            hills,
+            24f,
+            0.86f,
+            0.24f,
+            bodyX = 0.74f,
+            floor = palette.background.toArgb(),
+        )
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(300f / 400).clearAndSetSemantics {})
+        Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 40.dp).width(300.dp)) {
+            Text(stringResource(R.string.welcome), style = Type.headline, color = Color(0xFF17302F))
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = EDGE)
+                .navigationBarsPadding()
+                .padding(bottom = 20.dp),
+            Arrangement.spacedBy(GAP),
+        ) {
+            Card(Modifier.fillMaxWidth()) {
+                Reason(
+                    stringResource(R.string.why_activity),
+                    stringResource(R.string.why_activity_hint),
+                )
+                Reason(
+                    stringResource(R.string.why_location),
+                    stringResource(R.string.why_location_hint),
+                )
+                Reason(
+                    stringResource(R.string.why_notify),
+                    stringResource(R.string.why_notify_hint),
+                )
+                Quiet(stringResource(R.string.why_private), Modifier.padding(top = 12.dp))
+            }
+            Pill(
+                stringResource(R.string.welcome_go),
+                Modifier.fillMaxWidth().height(64.dp),
+                strong = true,
+                onClick = permission.ask,
+            )
+            Pill(stringResource(R.string.welcome_later), Modifier.fillMaxWidth()) { done() }
+        }
+    }
+}
+
+@Composable
+private fun Reason(title: String, text: String) =
+    Column(Modifier.padding(bottom = 8.dp)) {
+        Text(title, style = Type.title)
+        Quiet(text)
+    }

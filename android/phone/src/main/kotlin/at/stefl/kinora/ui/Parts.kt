@@ -1,0 +1,551 @@
+package at.stefl.kinora.ui
+
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import at.stefl.kinora.R
+import at.stefl.kinora.core.Night
+import at.stefl.kinora.core.Phase
+import at.stefl.kinora.shared.Icons
+import at.stefl.kinora.shared.LocalPalette
+import at.stefl.kinora.shared.Palette
+import at.stefl.kinora.shared.curve
+import at.stefl.kinora.shared.palette
+import java.util.Locale
+
+val EDGE = 20.dp
+val GAP = 13.dp
+
+@Composable
+fun Card(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    padding: PaddingValues = PaddingValues(horizontal = 21.dp, vertical = 18.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(32.dp))
+            .background(palette.card)
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(padding),
+        content = content,
+    )
+}
+
+@Composable
+fun Quiet(text: String, modifier: Modifier = Modifier, color: Color = palette.quiet) =
+    Text(text, modifier, style = Type.label, color = color)
+
+/** A number with its unit, on one line. */
+@Composable
+fun Number(value: String, unit: String = "", small: Boolean = false, color: Color = palette.text) {
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(value, style = if (small) Type.numberSmall else Type.number, color = color)
+        if (unit.isNotEmpty()) Quiet(unit, Modifier.padding(start = 6.dp, bottom = 3.dp))
+    }
+}
+
+/** The title of a card on the left, what it comes to on the right. */
+@Composable
+fun CardTitle(title: String, right: String = "") {
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = Type.title)
+        Quiet(right)
+    }
+}
+
+@Composable
+fun Pill(
+    text: String,
+    modifier: Modifier = Modifier,
+    strong: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier
+            .heightIn(min = 50.dp)
+            .clip(CircleShape)
+            .background(if (strong) palette.lake else palette.pale)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text,
+            style = Type.button,
+            color = if (strong) palette.onLake else palette.text,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun IconButton(icon: ImageVector, label: String, tint: Color = palette.text, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, Modifier.size(26.dp), tint)
+    }
+}
+
+/** The language of the screen, also right after it was changed. */
+val locale: Locale
+    @Composable get() = LocalConfiguration.current.locales[0]
+
+/** Keeps the clock and the battery readable while a page scrolls below them. */
+@Composable
+fun BoxScope.TopFade(scroll: ScrollState) {
+    val moved by remember(scroll) { derivedStateOf { scroll.value > 40 } }
+    val shown by animateFloatAsState(if (moved) 1f else 0f, label = "fade")
+    val back = palette.background
+    Box(
+        Modifier.align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .graphicsLayer { alpha = shown }
+            .background(
+                Brush.verticalGradient(
+                    0f to back,
+                    0.7f to back.copy(alpha = 0.9f),
+                    1f to back.copy(alpha = 0f),
+                )
+            )
+            .statusBarsPadding()
+            .height(18.dp)
+    )
+}
+
+/** Light or dark icons in the status bar, by what is behind them. */
+@Composable
+fun StatusIcons(onDark: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    val usual = !LocalPalette.current.dark
+    DisposableEffect(onDark) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        bars.isAppearanceLightStatusBars = !onDark
+        onDispose { bars.isAppearanceLightStatusBars = usual }
+    }
+}
+
+/** The running average of a week, so that a small line shows the way and not every day. */
+fun soften(values: List<Double>): List<Double> =
+    if (values.size < 10) values else values.windowed(7) { it.average() }
+
+/** A page below the main ones: a way back, a title, cards. */
+@Composable
+fun Page(
+    title: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize().background(palette.background)) {
+        Column(Modifier.verticalScroll(scroll)) {
+            Row(
+                Modifier.statusBarsPadding()
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(Icons.Back, stringResource(R.string.back), onClick = onBack)
+                Text(title, Modifier.weight(1f).padding(start = 4.dp), style = Type.title)
+                actions()
+            }
+            Column(
+                Modifier.padding(horizontal = EDGE).navigationBarsPadding().padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(GAP),
+                content = content,
+            )
+        }
+        TopFade(scroll)
+    }
+}
+
+enum class Tab(val icon: ImageVector) {
+    DAY(Icons.Day),
+    TRAINING(Icons.Training),
+    START(Icons.Play),
+    SLEEP(Icons.Sleep),
+    BODY(Icons.Body),
+}
+
+@Composable
+fun Dock(selected: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) {
+    val names =
+        listOf(
+            stringResource(R.string.tab_day),
+            stringResource(R.string.tab_training),
+            stringResource(R.string.tab_start),
+            stringResource(R.string.tab_sleep),
+            stringResource(R.string.tab_body),
+        )
+    Row(
+        modifier
+            .padding(horizontal = EDGE)
+            .fillMaxWidth()
+            .shadow(if (palette.dark) 0.dp else 14.dp, CircleShape, spotColor = Color(0xFF0D3B45))
+            .clip(CircleShape)
+            .background(if (palette.dark) Color(0xFF16353B) else palette.card)
+            .height(76.dp)
+            .padding(horizontal = 8.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        Tab.entries.forEachIndexed { i, tab ->
+            val on = tab == selected
+            val go = tab == Tab.START
+            Box(
+                Modifier.size(if (go) 66.dp else 58.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (go) palette.lake else if (on) palette.pale else Color.Transparent
+                    )
+                    .clickable(role = Role.Tab) { onSelect(tab) }
+                    .semantics {
+                        contentDescription = names[i]
+                        this.selected = on
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    tab.icon,
+                    null,
+                    Modifier.size(28.dp),
+                    if (go) palette.onLake else if (on) palette.lake else palette.quiet,
+                )
+            }
+        }
+    }
+}
+
+// Charts. They draw what is there; no value is a gap, never a zero.
+
+private fun DrawScope.ring(
+    center: Offset,
+    radius: Float,
+    width: Float,
+    part: Float,
+    color: Color,
+    back: Color,
+) {
+    drawCircle(back, radius, center, style = Stroke(width))
+    val sweep = 360 * part.coerceIn(0f, 1f)
+    if (part >= 1) drawCircle(color, radius, center, style = Stroke(width))
+    else if (part > 0)
+        drawArc(
+            color,
+            -90f,
+            sweep,
+            false,
+            center - Offset(radius, radius),
+            Size(radius * 2, radius * 2),
+            style = Stroke(width, cap = StrokeCap.Round),
+        )
+}
+
+/** Steps outside, moving minutes, floors inside; each against its goal. */
+@Composable
+fun Rings(steps: Float, moving: Float, floors: Float, modifier: Modifier = Modifier) {
+    val p = palette
+    Canvas(modifier) {
+        val unit = size.minDimension / 120
+        ring(center, 53 * unit, 10 * unit, steps, p.lake, p.pale)
+        ring(center, 39 * unit, 10 * unit, moving, p.sun, p.sunPale)
+        ring(center, 25 * unit, 10 * unit, floors, Color(0xFF8DBDB8), p.pale.copy(alpha = 0.6f))
+    }
+}
+
+@Composable
+fun SmallRing(part: Float, modifier: Modifier = Modifier) {
+    val p = palette
+    Canvas(modifier) {
+        val unit = size.minDimension / 28
+        ring(center, 11 * unit, 5 * unit, part, p.lake, p.pale)
+    }
+}
+
+fun smooth(points: List<Offset>): Path = curve(points.map { it.x to it.y }).asComposePath()
+
+/** A line without axes, for a card. */
+@Composable
+fun Spark(values: List<Double>, color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(30.dp)) {
+        if (values.size < 2) return@Canvas
+        val low = values.min()
+        val span = (values.max() - low).takeIf { it > 0 } ?: 1.0
+        val points = values.mapIndexed { i, v ->
+            Offset(
+                i * size.width / (values.size - 1),
+                (size.height * (0.9 - 0.8 * (v - low) / span)).toFloat(),
+            )
+        }
+        drawPath(
+            smooth(points),
+            color,
+            style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/** A curve with a soft area below it. Gaps stay open. [marker] is a place from 0 to 1. */
+@Composable
+fun Curve(
+    values: List<Double?>,
+    color: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 92.dp,
+    marker: Float? = null,
+    low: Double? = null,
+    high: Double? = null,
+    upsideDown: Boolean = false,
+) {
+    val ink = palette.text
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val known = values.filterNotNull()
+        if (known.size >= 2) {
+            val bottom = low ?: known.min()
+            val span = ((high ?: known.max()) - bottom).takeIf { it > 0 } ?: 1.0
+            var run = mutableListOf<Offset>()
+            fun finish() {
+                if (run.size > 1) {
+                    val line = smooth(run)
+                    val area =
+                        Path().apply {
+                            addPath(line)
+                            lineTo(run.last().x, size.height)
+                            lineTo(run.first().x, size.height)
+                            close()
+                        }
+                    drawPath(
+                        area,
+                        Brush.verticalGradient(
+                            listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0.01f))
+                        ),
+                    )
+                    drawPath(
+                        line,
+                        color,
+                        style =
+                            Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+                run = mutableListOf()
+            }
+            values.forEachIndexed { i, v ->
+                if (v == null) finish()
+                else {
+                    val part =
+                        ((v - bottom) / span).coerceIn(0.0, 1.0).let {
+                            if (upsideDown) 1 - it else it
+                        }
+                    run +=
+                        Offset(
+                            i * size.width / (values.size - 1),
+                            (size.height * (0.96 - 0.9 * part)).toFloat(),
+                        )
+                }
+            }
+            finish()
+        }
+        marker?.let {
+            drawLine(
+                ink.copy(alpha = 0.5f),
+                Offset(it * size.width, 0f),
+                Offset(it * size.width, size.height),
+                1.dp.toPx(),
+            )
+        }
+    }
+}
+
+@Composable
+fun HourBars(steps: List<Int>, nowHour: Int, modifier: Modifier = Modifier) {
+    val p = palette
+    val best = steps.indices.maxByOrNull { steps[it] }?.takeIf { steps[it] > 0 }
+    Canvas(modifier.fillMaxWidth().height(94.dp)) {
+        val slot = size.width / 24
+        val top = (steps.maxOrNull() ?: 0).coerceAtLeast(500)
+        steps.forEachIndexed { hour, count ->
+            // The root keeps a quiet hour visible beside a run.
+            val height = maxOf(4.dp.toPx(), kotlin.math.sqrt(count.toFloat() / top) * size.height)
+            drawRoundRect(
+                if (hour > nowHour) p.pale else if (hour == best) p.sun else p.lake,
+                Offset(hour * slot + slot * 0.13f, size.height - height),
+                Size(slot * 0.74f, height),
+                CornerRadius(4.dp.toPx()),
+            )
+        }
+    }
+}
+
+@Composable
+fun HourLabels() {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.SpaceBetween) {
+        for (hour in 0..24 step 6) Quiet("$hour")
+    }
+}
+
+fun Palette.of(phase: Phase) =
+    when (phase) {
+        Phase.AWAKE -> awake
+        Phase.DREAM -> dream
+        Phase.LIGHT -> light
+        Phase.DEEP -> deep
+    }
+
+/** The phases as steps, the deeper the lower. */
+@Composable
+fun PhaseBars(night: Night, modifier: Modifier = Modifier) {
+    val p = palette
+    Canvas(modifier.fillMaxWidth().height(68.dp)) {
+        val length = (night.to - night.from).toFloat().coerceAtLeast(1f)
+        for (span in night.phases) {
+            val top =
+                when (span.phase) {
+                    Phase.AWAKE -> 0f
+                    Phase.DREAM -> 0.05f
+                    Phase.LIGHT -> 0.36f
+                    Phase.DEEP -> 0.68f
+                }
+            val x = (span.from - night.from) / length * size.width
+            val width = (span.to - span.from) / length * size.width
+            drawRoundRect(
+                p.of(span.phase),
+                Offset(x, top * size.height),
+                Size((width - 1.5.dp.toPx()).coerceAtLeast(1f), size.height * 0.32f),
+                CornerRadius(minOf(5.dp.toPx(), width / 3)),
+            )
+        }
+    }
+}
+
+/** A labelled bar with its value, for kilometres and zones. */
+@Composable
+fun BarRow(label: String, value: String, part: Float, color: Color, labelWidth: Dp) {
+    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+        Quiet(label, Modifier.padding(end = 8.dp).then(Modifier.size(labelWidth, 22.dp)))
+        Canvas(Modifier.weight(1f).height(18.dp)) {
+            if (part > 0)
+                drawRoundRect(
+                    color,
+                    size =
+                        Size(maxOf(size.height, size.width * part.coerceIn(0f, 1f)), size.height),
+                    cornerRadius = CornerRadius(size.height / 2),
+                )
+        }
+        Text(
+            value,
+            Modifier.padding(start = 12.dp),
+            style = Type.label,
+            color = palette.quiet,
+        )
+    }
+}
+
+@Composable
+fun Progress(part: Float, color: Color, back: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+        val round = CornerRadius(size.height / 2)
+        drawRoundRect(back, cornerRadius = round)
+        if (part > 0)
+            drawRoundRect(
+                color,
+                size = Size(maxOf(size.height, size.width * part.coerceAtMost(1f)), size.height),
+                cornerRadius = round,
+            )
+    }
+}
+
+/** The shape of a route, small. */
+@Composable
+fun RouteShape(shape: String, modifier: Modifier = Modifier, color: Color = palette.lake) {
+    Canvas(modifier) {
+        val points =
+            shape.split(' ').mapNotNull { p ->
+                val (x, y) =
+                    p.split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }
+                        ?: return@mapNotNull null
+                Offset(x / 100 * size.width, y / 100 * size.height)
+            }
+        if (points.size > 1)
+            drawPath(
+                smooth(points),
+                color,
+                style = Stroke(3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
+    }
+}
+
+/** What stands where nothing has been measured yet: what is missing and what helps. */
+@Composable
+fun Empty(title: String, text: String, action: String? = null, onClick: () -> Unit = {}) {
+    Card(Modifier.fillMaxWidth()) {
+        Text(title, style = Type.title)
+        Quiet(text, Modifier.padding(top = 4.dp))
+        if (action != null) {
+            Spacer(Modifier.height(14.dp))
+            Pill(action, strong = true, onClick = onClick)
+        }
+    }
+}
