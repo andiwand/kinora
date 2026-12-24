@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The first face: the time, the date, heart rate and steps, all from the system. The ring is the way
+     to the step goal of the watch. -->
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+    <Metadata key="PREVIEW_TIME" value="10:08:32" />
+    <Scene backgroundColor="#FF000000">
+        <!-- Only the time stays on in ambient mode, to save the battery and the screen. -->
+        <PartDraw x="0" y="0" width="450" height="450" name="step_goal">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="360">
+                <Stroke color="#FF262B26" thickness="12" />
+            </Arc>
+            <Arc centerX="225" centerY="225" width="416" height="416" startAngle="0" endAngle="0">
+                <Transform target="endAngle" value="[STEP_PERCENT] * 3.6" />
+                <Stroke color="#FFB8F36B" thickness="12" cap="ROUND" />
+            </Arc>
+        </PartDraw>
+        <DigitalClock x="50" y="160" width="350" height="130">
+            <TimeText x="0" y="0" width="350" height="130" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="120" weight="MEDIUM" color="#FFFFFFFF" />
+            </TimeText>
+        </DigitalClock>
+        <PartText x="75" y="108" width="300" height="40" name="date">
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="28" weight="MEDIUM" color="#FFC2C9BD">
+                    <Template>%s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="125" y="300" width="200" height="40" name="heart_rate">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="30" weight="MEDIUM" color="#FFFF8A80">
+                    <Template>♥ %s<Parameter expression="round([HEART_RATE])" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="125" y="348" width="200" height="40" name="steps">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="28" weight="MEDIUM" color="#FFB8F36B">
+                    <Template>%s<Parameter expression="[STEP_COUNT]" /></Template>
+                </Font>
+            </Text>
+        </PartText>
+    </Scene>
+</WatchFace>

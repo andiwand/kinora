@@ -1,0 +1,22 @@
+.DS_Store
+.idea/
+.vscode/
+
+# Android
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/*/build/
+/android/local.properties
+
+# Signing keys and credentials stay on this computer
+*.jks
+*.keystore
+*-service-account.json
+.env
+
+# Real recordings and exports are health data: never commit them
+/data/
+
+# Claude Code worktrees and local settings
+.claude/

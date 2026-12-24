@@ -1,0 +1,66 @@
+# AGENTS.md
+
+Orientation for agents: what this is, the rules, the layout and the conventions. The plan is in
+[`PLAN.md`](PLAN.md), the user documentation in [`README.md`](README.md).
+
+## What this is
+
+Kinora is an open-source fitness and health app for Android phones and Wear OS watches, with its own
+watch face. It is meant to replace Google Fit, Google Health and the training side of Strava for one
+person. The devices it is made for: Pixel 9 Pro, Pixel Watch and Polar Verity Sense. MIT licence.
+
+## Rules
+
+- **Each device stands alone.** The phone and the watch record without each other. They combine what
+  they have when they meet. Nothing may need the other device, a server or the network to record.
+- **Raw data is never changed.** Corrected tracks, merged days and scores are calculated from it and
+  can be calculated again with a better method. What the user edits is stored beside it.
+- **Never lose a workout.** Samples go to disk while recording, not at the end. A crash, an empty
+  battery or another app taking over costs seconds, not the workout.
+- **Say where a number comes from.** Every value knows its source and whether it is measured,
+  estimated or imported. An estimate is shown as one. No data is shown as no data, never as zero.
+- **Health data is private.** No telemetry, no ads, no account. It stays out of logs, cloud backups
+  and the repository. It leaves the device only to where the user sends it.
+- **Not a medical device.** Show trends and facts, no diagnoses.
+- **Out of scope for now:** the social side of Strava (feed, followers, public segments), iOS.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `android/core/` | Plain Kotlin without Android: the data model and all calculations. Tested on the JVM. Package `at.stefl.kinora.core`. |
+| `android/phone/` | The phone app, Compose with Material 3. Package `at.stefl.kinora`. |
+| `android/wear/` | The watch app, Compose for Wear OS. Package `at.stefl.kinora.wear`. |
+| `android/watchface/` | The watch face in the Watch Face Format: only resources, no code. Application ID `at.stefl.kinora.watchface`. |
+| `spec/` | What the data means and how it is combined, one Markdown file per topic. Change the spec and the code together. |
+| `.github/workflows/` | CI, with path filters. |
+
+Planned: `server/`, `design/`, `assets/` and `website/` (see PLAN.md). An Android library for code
+that both apps share (Polar, storage, sync) comes when the second app needs it, not before.
+
+- The phone and the watch app have the same application ID, `at.stefl.kinora`, and must be signed
+  with the same key. The Wearable Data Layer connects them only then.
+- A calculation belongs in `core/`, so it can be tested with recorded data and used by a server later.
+
+## Development
+
+- The JDK of Android Studio
+  (`JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`) and `ANDROID_HOME`.
+- `cd android && ./gradlew build spotlessCheck` builds, tests and lints everything;
+  `./gradlew spotlessApply` formats (ktfmt, Kotlin style). Versions are in `gradle/libs.versions.toml`.
+- Install on an emulator only (`ANDROID_SERIAL`), because a phone or a watch can be connected. Real
+  devices only when the user asks: they hold real health data.
+- Sensors, Bluetooth and battery life can't be judged on an emulator. Say so when something was
+  tested only there.
+- Tests use made-up or synthetic data. Never commit a real track, heart rate or export; `/data/` is
+  ignored for local ones.
+
+## Conventions
+
+- Push only when asked.
+- Keep PLAN.md current and short: what is done is one bullet, what is open says what is left to do.
+- Commit messages follow Conventional Commits with the part as scope: `feat(phone): …`,
+  `fix(wear): …`, `feat(core): …`, `feat(watchface): …`, `docs: …`, `ci: …`.
+- A change a user notices gets a line under `## Unreleased` in `CHANGELOG.md`, in the same commit.
+- Internally everything is SI: metres, seconds, metres per second. Units for people are made in the
+  user interface.

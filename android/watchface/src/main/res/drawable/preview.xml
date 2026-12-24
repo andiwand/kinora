@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A placeholder until the design: the ring of the step goal without the texts. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="450"
+    android:viewportHeight="450">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M0,0 h450 v450 h-450 z" />
+    <path
+        android:pathData="M225,17 a208,208 0 1,1 -0.01,0 z"
+        android:strokeWidth="12"
+        android:strokeColor="#FF262B26" />
+    <path
+        android:pathData="M225,17 A208,208 0 1,1 17,225"
+        android:strokeWidth="12"
+        android:strokeColor="#FFB8F36B"
+        android:strokeLineCap="round" />
+</vector>
