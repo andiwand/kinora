@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -35,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,13 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.stretches
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
@@ -78,15 +78,17 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
         }
     val parts by
         produceState(emptyList<RecordingRow>(), id, row) { value = library.store.recordingsOf(id) }
-    var menu by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var joining by remember { mutableStateOf(false) }
+    var menu by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
     val neighbours by
         produceState(emptyList<WorkoutRow>(), row) {
             value = row?.let { library.neighbours(it) }.orEmpty()
         }
     val stretches by produceState(0, row) { value = library.stretchesOf(id).size }
+    val routeless by
+        produceState(emptyList<Library.Routeless>(), row) { value = library.routeless(id) }
     val workout = row ?: return Box(Modifier.fillMaxSize().background(palette.background))
     val title = titleOf(workout)
     val withRoute = workout.shape.isNotEmpty()
@@ -120,7 +122,7 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
                         Curves(r, workout.kind)
                         if (r.zonesMs.sum() > 0) Zones(r)
                         WorkoutGear(library, workout)
-                        Origin(r, parts)
+                        Origin(r, parts, routeless)
                     }
                     Spacer(Modifier.height(20.dp))
                 }
@@ -184,7 +186,7 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
             }
         }
     }
-    if (editing) Edit(library, workout, title) { editing = false }
+    if (editing) Edit(library, workout, title, routeless.isNotEmpty()) { editing = false }
     if (joining)
         AlertDialog(
             onDismissRequest = { joining = false },
@@ -243,8 +245,8 @@ private fun Summary(row: WorkoutRow, title: String) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
             if (row.metres > 0) Value(Format.kilometres(row.metres), stringResource(R.string.km))
             Value(Format.clock(row.movingMs), stringResource(R.string.moving))
-            if (row.metres > 0 && row.movingMs > 0) {
-                val speed = row.metres / (row.movingMs / 1000.0)
+            val speed = row.speed
+            if (speed != null) {
                 if (row.kind.onFoot) Value(Format.pace(speed), stringResource(R.string.per_km))
                 else Value(Format.speed(speed), stringResource(R.string.kmh))
             } else row.heartRate?.let { Value("$it", stringResource(R.string.bpm)) }
@@ -265,7 +267,7 @@ private fun More(row: WorkoutRow, result: WorkoutResult) {
             row.heartRate?.let { "$it" to stringResource(R.string.bpm_average) },
             row.highestHeartRate?.let { "$it" to stringResource(R.string.bpm_highest) },
             row.climbed?.let { "${it.roundToInt()} m" to stringResource(R.string.climbed) },
-            row.energy?.let { Format.orNone(it) to stringResource(R.string.kcal) },
+            row.energy?.let { Format.orNone(it) to stringResource(R.string.kcal_estimated) },
             row.load?.let { "${it.roundToInt()}" to stringResource(R.string.load) },
             result.steps
                 ?.takeIf { it > 0 && result.movingMs > 0 }
@@ -429,13 +431,25 @@ private fun Zones(result: WorkoutResult) {
 
 /** Every number says which sensor it came from. */
 @Composable
-private fun Origin(result: WorkoutResult, parts: List<RecordingRow>) {
-    if (parts.isNotEmpty() && parts.all { it.info().noticed })
-        return Quiet(
-            stringResource(R.string.origin_noticed),
-            Modifier.padding(horizontal = 12.dp),
-        )
-    val names = parts.mapNotNull { Source.of(it.source[0]) }.distinct().map { sourceName(it) }
+private fun Origin(
+    result: WorkoutResult,
+    parts: List<RecordingRow>,
+    routeless: List<Library.Routeless>,
+) {
+    val recordedParts = parts.filter { !it.info().noticed }
+    val noticed =
+        if (recordedParts.size == parts.size) null
+        else if (recordedParts.isEmpty()) stringResource(R.string.origin_noticed)
+        else stringResource(R.string.origin_noticed_part)
+    // The step counter gives a distance to what was noticed. Anything else was typed in.
+    val typed =
+        if (routeless.any { it.metres != null && it.parts.none { p -> p.info().noticed } })
+            stringResource(R.string.origin_typed)
+        else null
+    if (recordedParts.isEmpty())
+        return Quiet(noticed.orEmpty(), Modifier.padding(horizontal = 12.dp))
+    val names =
+        recordedParts.mapNotNull { Source.of(it.source[0]) }.distinct().map { sourceName(it) }
     val heart =
         result.heartRateSource?.let { stringResource(R.string.origin_heart, sourceName(it)) }
     val recorded =
@@ -445,14 +459,18 @@ private fun Origin(result: WorkoutResult, parts: List<RecordingRow>) {
                 R.string.origin_recorded,
                 names.joinToString(stringResource(R.string.origin_and)),
             )
+    // One after the other, nothing was combined.
+    val apart =
+        stretches(recordedParts) { it.startedAt..it.startedAt + it.durationMs }.all { it.size == 1 }
     val track =
         when {
             result.track.isEmpty() -> null
-            parts.distinctBy { it.source }.size > 1 -> stringResource(R.string.origin_combined)
+            recordedParts.distinctBy { it.source }.size > 1 && !apart ->
+                stringResource(R.string.origin_combined)
             else -> stringResource(R.string.origin_corrected)
         }
     Quiet(
-        listOfNotNull(recorded, heart, track).joinToString(" "),
+        listOfNotNull(recorded, heart, track, noticed, typed).joinToString(" "),
         Modifier.padding(horizontal = 12.dp),
     )
 }
@@ -467,14 +485,19 @@ private fun sourceName(source: Source) =
     }
 
 @Composable
-private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () -> Unit) {
-    var name by remember { mutableStateOf(row.title.orEmpty()) }
-    var sport by remember { mutableStateOf(row.kind) }
+private fun Edit(
+    library: Library,
+    row: WorkoutRow,
+    title: String,
     // Without a route the user may know the distance better.
-    val typed = row.shape.isEmpty()
-    var far by remember {
-        mutableStateOf(if (row.metres > 0) "${(row.metres / 10).roundToInt() / 100.0}" else "")
-    }
+    typed: Boolean,
+    onDone: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(row.title.orEmpty()) }
+    var sport by rememberSaveable { mutableStateOf(row.kind) }
+    val before = if (row.metres > 0) "${(row.metres / 10).roundToInt() / 100.0}" else ""
+    var far by rememberSaveable { mutableStateOf(before) }
+    val km = numberOf(far, 0.0..1000.0)
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDone,
@@ -489,14 +512,14 @@ private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () ->
                     singleLine = true,
                 )
                 if (typed)
-                    OutlinedTextField(
+                    NumberField(
+                        stringResource(R.string.distance_km),
                         far,
-                        { far = it },
+                        0.0..1000.0,
                         Modifier.padding(top = 8.dp),
-                        label = { Text(stringResource(R.string.distance_km)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    )
+                    ) {
+                        far = it
+                    }
                 Row(
                     Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
                     Arrangement.spacedBy(8.dp),
@@ -510,18 +533,17 @@ private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () ->
             }
         },
         confirmButton = {
-            TextButton({
-                scope.launch {
-                    val km = far.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..2000.0 }
-                    library.rename(
-                        row.id,
-                        name,
-                        sport,
-                        if (typed && km != null) km * 1000 else null,
-                    )
-                    onDone()
-                }
-            }) {
+            TextButton(
+                {
+                    scope.launch {
+                        // Unchanged, it keeps the metres that were rounded away.
+                        val metres = if (typed && far != before) (km ?: 0.0) * 1000 else null
+                        library.rename(row.id, name, sport, metres)
+                        onDone()
+                    }
+                },
+                enabled = !typed || far.isBlank() || km != null,
+            ) {
                 Text(stringResource(R.string.save))
             }
         },

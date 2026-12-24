@@ -24,6 +24,7 @@ import at.stefl.kinora.core.Minute
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.detect
+import at.stefl.kinora.core.mostlyAtOnce
 import at.stefl.kinora.core.spread
 import at.stefl.kinora.shared.AsleepRow
 import at.stefl.kinora.shared.Library
@@ -45,11 +46,12 @@ object Passive {
             DataType.HEART_RATE_BPM,
         )
 
-    suspend fun register(context: Context) {
+    /** Whether there is nothing left to do. */
+    suspend fun register(context: Context): Boolean {
         val active = context.may(Manifest.permission.ACTIVITY_RECOGNITION)
         // Asking for more than is allowed all the time would lose everything, the steps too.
         val heart = context.may(PERMISSION_HEART) && context.may(PERMISSION_BACKGROUND)
-        if (!active && !heart) return
+        if (!active && !heart) return true
         val client = HealthServices.getClient(context).passiveMonitoringClient
         try {
             val able = client.getCapabilities().supportedDataTypesPassiveMonitoring
@@ -63,11 +65,14 @@ object Passive {
                     .setShouldUserActivityInfoBeRequested(active)
                     .build(),
             )
+            return true
         } catch (e: HealthServicesException) {
             Log.w("Kinora", "passive listening", e)
+            return false
         } catch (e: SecurityException) {
             // Refused, or taken back in the settings of the system.
             Log.w("Kinora", "passive listening", e)
+            return true
         }
     }
 
@@ -135,7 +140,16 @@ class PassiveService : PassiveListenerService() {
         val minute = info.stateChangeTime.toEpochMilli() / 60_000
         val since = memory.getLong(ASLEEP_SINCE, 0)
         if (info.userActivityState == UserActivityState.USER_ACTIVITY_ASLEEP) {
-            if (since == 0L) memory.edit { putLong(ASLEEP_SINCE, minute) }
+            // Somebody who walked in between was awake, and nobody told us.
+            val walked =
+                since != 0L &&
+                    minute > since &&
+                    runBlocking {
+                        Library.of(applicationContext).store.minutes(since, minute).sumOf {
+                            it.steps
+                        }
+                    } > 100
+            if (since == 0L || walked) memory.edit { putLong(ASLEEP_SINCE, minute) }
             return
         }
         if (since == 0L) return
@@ -174,13 +188,20 @@ class PassiveService : PassiveListenerService() {
         val rows = Library.of(context).store.minutes(now - 45, now + 1).filter { it.source == "w" }
         val found = detect(rows.map { it.toMinute() }).lastOrNull() ?: return
         if (now - found.to > 4) return
+        val from = found.from * 60_000
+        val length = (now - found.from) * 60_000
+        val recorded =
+            Library.of(context).store.recordingsBetween(from - 24 * 3_600_000L, now * 60_000).any {
+                mostlyAtOnce(it.startedAt, it.durationMs, from, length)
+            }
+        if (recorded) return
         memory.edit { putLong(NOTICED_AT, now) }
         val start =
             PendingIntent.getActivity(
                 context,
                 1,
-                Intent(context, MainActivity::class.java)
-                    .setAction(MainActivity.START)
+                Intent()
+                    .setClassName(context, MainActivity.STARTER)
                     .putExtra(MainActivity.SPORT, found.sport.name),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

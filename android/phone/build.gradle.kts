@@ -26,6 +26,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // For one's own devices: as fast as a real release, without a key for it.
+            if (providers.gradleProperty("debugKey").isPresent)
+                signingConfig = signingConfigs.getByName("debug")
         }
     }
 

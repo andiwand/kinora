@@ -1,6 +1,5 @@
 package at.stefl.kinora.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -10,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -28,12 +27,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.GearKind
@@ -176,20 +176,21 @@ val GearKind.label: Int
             GearKind.BIKE -> R.string.gear_bike
         }
 
-private fun kilometres(text: String) =
-    text.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..1_000_000.0 }
+private val ANY_DISTANCE = 0.0..1_000_000.0
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone: () -> Unit) {
     var row by remember { mutableStateOf(first) }
-    var before by remember {
+    var before by rememberSaveable {
         mutableStateOf(
             if (first.metresBefore > 0) "${(first.metresBefore / 1000).roundToInt()}" else ""
         )
     }
-    var limit by remember { mutableStateOf(first.limitKm?.toString().orEmpty()) }
-    var picking by remember { mutableStateOf(false) }
+    var limit by rememberSaveable { mutableStateOf(first.limitKm?.toString().orEmpty()) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    val valid = listOf(before, limit).all { it.isBlank() || numberOf(it, ANY_DISTANCE) != null }
     val scope = rememberCoroutineScope()
     val shoes = row.type != GearKind.BIKE
     AlertDialog(
@@ -245,35 +246,55 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
                     Toggle(stringResource(R.string.gear_no_longer), "", row.retired) {
                         row = row.copy(retired = it)
                     }
-                    TextButton({
-                        scope.launch {
-                            library.removeGear(row.id)
-                            onDone()
-                        }
-                    }) {
+                    TextButton({ removing = true }) {
                         Text(stringResource(R.string.gear_remove), color = palette.heart)
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton({
-                scope.launch {
-                    library.saveGear(
-                        row.copy(
-                            name = row.name.trim(),
-                            metresBefore = (kilometres(before) ?: 0.0) * 1000,
-                            limitKm = kilometres(limit)?.toInt()?.takeIf { shoes && it > 0 },
+            TextButton(
+                {
+                    scope.launch {
+                        library.saveGear(
+                            row.copy(
+                                name = row.name.trim(),
+                                metresBefore = (numberOf(before, ANY_DISTANCE) ?: 0.0) * 1000,
+                                limitKm =
+                                    numberOf(limit, ANY_DISTANCE)?.toInt()?.takeIf {
+                                        shoes && it > 0
+                                    },
+                            )
                         )
-                    )
-                    onDone()
-                }
-            }) {
+                        onDone()
+                    }
+                },
+                enabled = valid,
+            ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = { TextButton(onDone) { Text(stringResource(R.string.cancel)) } },
     )
+    if (removing)
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(stringResource(R.string.gear_remove_question)) },
+            text = { Text(stringResource(R.string.gear_remove_detail)) },
+            confirmButton = {
+                TextButton({
+                    scope.launch {
+                        library.removeGear(row.id)
+                        onDone()
+                    }
+                }) {
+                    Text(stringResource(R.string.gear_remove), color = palette.heart)
+                }
+            },
+            dismissButton = {
+                TextButton({ removing = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
     if (picking) {
         val day = 24 * 3_600_000L
         // The picker speaks UTC, and so do days since 1970.
@@ -296,14 +317,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
 
 @Composable
 private fun Distance(label: String, value: String, change: (String) -> Unit) =
-    OutlinedTextField(
-        value,
-        change,
-        Modifier.fillMaxWidth(),
-        label = { Text(label, maxLines = 1) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-    )
+    NumberField(label, value, ANY_DISTANCE, Modifier.fillMaxWidth(), change)
 
 /** On the page of a workout: which shoes or bike it was, and a way to change it. */
 @Composable
@@ -339,7 +353,7 @@ fun WorkoutGear(library: Library, workout: WorkoutRow) {
                     for ((id, name) in choices) Text(
                         name,
                         Modifier.fillMaxWidth()
-                            .clickable {
+                            .selectable(id == workout.gear.orEmpty(), role = Role.RadioButton) {
                                 scope.launch { library.chooseGear(workout.id, id) }
                                 choosing = false
                             }

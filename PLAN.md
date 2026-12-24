@@ -6,7 +6,8 @@ Health and the training side of Strava. Modern, quick and good to look at. Rules
 
 ## Done
 
-Everything here was tested **on emulators only**, with made-up data.
+Tested on emulators with made-up data. Since 2026-12-24 it is installed on the Pixel 9 Pro and the Pixel Watch 3, so **changes of
+the database need a migration**. No real workout or night has been checked yet.
 
 - The look, from the design in `design/`, on phone, watch and watch face
 - **Phone:** day, training, sleep, body, workout page with map, settings, widget. Records by itself
@@ -21,13 +22,15 @@ Everything here was tested **on emulators only**, with made-up data.
   backup and restore
 - A recording survives a crash and goes on: tried by killing the app on both devices. It also starts with every
   permission refused
+- Walks, runs and rides nobody started become workouts; workouts can be joined and taken apart
+- The maximum heart rate learned from the workouts, unless the user gives one
 - Shoes and bikes with their distance, and the usual life of shoes
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
 - The website in `website/`
 
 ## What the devices give us
 
-Checked in the documentation on 2026-12-24, **not yet on the real devices**. That is the next step.
+Checked in the documentation on 2026-12-24, **not yet confirmed on the real devices**. That is the next step.
 
 | Data | From | Notes |
 |---|---|---|
@@ -58,7 +61,7 @@ What follows from it:
   recovery, last workout) comes from the watch app as complications.
 - **Calculations live in `core/`**, plain Kotlin without Android, tested with recorded data.
 - **Room for a server from the start:** IDs made on the device, raw data that never changes, syncing
-  twice does no harm. No server is needed for anything before step 4.
+  twice does no harm. No server is needed for anything before step 5.
 - **Straps over the standard Bluetooth heart rate service**, which gives beat-to-beat intervals and works with every
   maker. The Polar SDK is free to use but not open source; it can come later for what only it can do.
 - **Maps** from OpenFreeMap through MapLibre, without a key. Google Maps when the app is built with a key. Without
@@ -82,7 +85,18 @@ What follows from it:
 - Health Connect: what does Google Health write, and how late? Above all night values
 - Then correct the table above
 
-### 2. Better numbers
+### 2. Asked for, next
+
+- **Intervals and pace:** warm-up, repeats and rests by distance or time, a target pace, and a cue when one is off it. Spoken, by
+  vibration or both, on phone and watch; a default, and a choice for each run
+- **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
+  exported, in a documented text format. They contain the workouts above
+- **A strap that is switched on is always used,** also outside workouts: the day's heart rate and the watch face
+- **Calories:** first what one will probably burn today, from the resting energy, the day so far and one's usual days, shown
+  as an estimate. Then a goal, and simple tracking of food with calories and macronutrients
+- **A nicer watch face,** above all at rest: more than the steps
+
+### 3. Better numbers
 
 - Steps and GPS together: steps carry the pace through tunnels and for the live display, GPS calibrates the stride
 - Align the clocks of two recordings by what both saw
@@ -92,11 +106,13 @@ What follows from it:
 - Heart rate that arrives after a noticed workout was made should still get into it
 - Correct start and end of what was detected
 - Recovery from resting heart rate, variability and sleep against one's own normal
+- Heart rate variability from the intervals of a strap, which are recorded already
+- The GPS of the watch searching before the start
 - Running form: stride, pace corrected for slope, drift of heart rate against pace
 - If Google's sleep phases can be read, show them beside ours
 - The Polar SDK, only if it is needed: recording on the sensor by itself, and raw signals
 
-### 3. Use it every day
+### 4. Use it every day
 
 - Editing: cut a workout, or split it at a chosen moment. Curves that leave out long breaks
 - One device shows what the other records, with pause, lap and stop on both. The one that was started records and
@@ -108,7 +124,7 @@ What follows from it:
 - Encrypted backups, and one by itself now and then
 - A release: signing, CI, Google Play or only a file
 
-### 4. Import and server
+### 5. Import and server
 
 - **Import:** daily values from Google Takeout (Fit, and Fitbit or Google Health), and FIT files.
   Imported data keeps its origin, and duplicates are found
@@ -118,11 +134,10 @@ What follows from it:
 **Not to miss:** Google moves Fit into Google Health during 2027 and announces the end of the Fit APIs in
 advance. Export Fit with Google Takeout now, and again before the move.
 
-### 5. The rest of Strava, without the social side
+### 6. The rest of Strava, without the social side
 
 Own segments and records on them, a heatmap of everywhere one has been, routes to plan and follow on the
-watch, matched runs, a training calendar and plans, structured workouts with
-intervals on the watch, photos, a year in review, cycling power and other Bluetooth sensors.
+watch, matched runs, photos, a year in review, cycling power and other Bluetooth sensors.
 
 ## Open questions
 

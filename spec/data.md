@@ -6,28 +6,28 @@ What Kinora stores, and how data from several devices becomes one. The calculati
 ## Three layers
 
 1. **Raw:** what a device measured, exactly as it arrived. Never changed.
-2. **Edits:** what the user decided: a title, another sport, a cut, a corrected split. Stored beside
-   the raw data, with a time.
+2. **Edits:** what the user decided: a title, another sport, a distance, which workouts belong together. Stored beside
+   the raw data.
 3. **Derived:** everything calculated from the first two: the corrected track, the merged day, pace,
-   zones, VO2max. A cache: it can be deleted and calculated again. It carries the version of the
-   method.
+   zones, VO2max. A cache: it can be calculated again. A workout carries the version of the
+   method, and is calculated again when that is an older one.
 
 ## Sources
 
 Every raw value belongs to a **source**: one sensor on one device, for example the heart rate of the
-watch, or the Verity Sense connected to the phone. The same Verity Sense is one source, whichever
-device received it or if it recorded by itself.
+watch, or a strap. The same strap is one source, whichever device received it.
 
 ## Recordings
 
 A **recording** is what one device captured in one workout. It has an ID made on that device, a sport,
-a start, an end, and streams of samples (position, heart rate, steps, pressure, motion).
+a start, an end, and streams of samples (position, heart rate, steps, pressure).
 
 A **workout** is what the user sees. It has one or more recordings. When the phone and the watch both
 recorded the same run, that is one workout with two recordings.
 
 - Recordings from two devices belong together when they overlap for more than half of the shorter one and their
-  sports don't contradict each other (all sports on foot fit together, and "other" fits everything).
+  sports don't contradict each other (all sports on foot fit together, and "other" fits everything). Two imports can also belong together, because two services
+  may know the same run.
 - Importing or syncing the same recording twice changes nothing: the ID decides.
 - Two parts of one device, because it was started again, also become one workout when a recording of the other
   device joins them.
@@ -44,8 +44,7 @@ recorded the same run, that is one workout with two recordings.
 ## Combining
 
 - **Streams are chosen, not averaged.** For each stream and stretch of time the best source wins: for
-  heart rate a chest strap or armband before the watch. A gap is filled from the next source. The user can
-  choose differently.
+  heart rate a chest strap or armband before the watch. A gap is filled from the next source.
 - **The order of trust for heart rate** is strap, watch, phone, imported. A worse source only fills
   stretches where the better ones say nothing for 5 seconds before and after.
 - **Positions are the exception.** Two GPS tracks have independent errors, so all their points go into one
@@ -53,10 +52,10 @@ recorded the same run, that is one workout with two recordings.
 - **Counts are never added across devices.** Phone and watch count the same steps. In a workout the steps of
   the watch count, and parts of one device add up. In everyday life the source with more steps counts, for each quarter of an hour: the
   other one lay on a table.
-- **Height** comes from the barometer of one device, never of two mixed.
+- **Height** comes from the barometer of one device, never of two mixed. Its level comes from the GPS of the same time.
+  What changes during a pause isn't climbed.
 - **Pauses and laps** come from the watch when both recorded.
-- **A gap is a gap.** Distance over a short loss of GPS may be estimated and is marked so. Heart rate
-  is never invented.
+- **A gap is a gap.** Heart rate is never invented.
 
 ## Distance
 
@@ -118,8 +117,11 @@ nobody measured.
   From ten minutes on they are treated like the walks below.
 - **Unnoticed walks and runs:** ten minutes and more of moving, with stops of up to two minutes. From 140 steps
   per minute on it is a run. Half an hour after the end the phone makes a workout of it, without a route, and says so on
-  its page. The user can delete it, and it doesn't come back; or have the app ask first. When a recording of the
-  same time arrives later, it takes over the workout, and what was noticed no longer counts.
+  its page. When the watch was worn and is out of reach, it waits up to six hours for the rest. The user can delete it,
+  and it doesn't come back; or have the app ask first. When a recording of the same time arrives later, it takes over the
+  workout, and what was noticed no longer counts. What was mostly recorded, for more than half of the shorter one, isn't noticed at
+  all; of anything else only the part that wasn't recorded becomes a workout.
+- **The heart rate of a noticed workout** is one value a minute, and each stands for its whole minute.
 
 Before any device has counted something, the day is shown as a dash, not as zero steps.
 
@@ -136,23 +138,29 @@ way.
 
 | Score | How |
 |---|---|
-| Zones | 60, 70, 80 and 90 % of the maximum heart rate. The maximum is the user's, or Tanaka's formula from the age |
+| Zones | 60, 70, 80 and 90 % of the maximum heart rate. The maximum is the user's. Without one it is Tanaka's formula from the age, or the highest heart rate held for 8 seconds in a workout of the last two years when that is higher |
 | Energy of a workout | From heart rate (Keytel 2005) when it covers 60 % of the time, else from sport and weight |
 | Training load | Banister's training impulse from the heart rate reserve |
 | Fitness, fatigue | Running averages of the daily load over 42 and 7 days |
 | VO2max | Steady stretches of 3 minutes on foot, after the first 10 minutes, slope up to 6 %: speed and slope (ACSM) against the heart rate reserve in use. The median of a workout, then of the last workouts, shown with a range |
 | Race times | From VO2max (Daniels and Gilbert) |
-| Variability | RMSSD of the beat-to-beat intervals of a strap, or the nightly value from Health Connect |
+| Variability | The nightly value from Health Connect. The intervals of a strap are recorded, but not used yet |
 
 ## Joining and taking apart
 
 The user can join two workouts of the same kind within half a day, and take them apart again: every group of recordings
 that don't overlap in time with the others becomes a workout of its own. A break of more than five minutes between
-them is a pause, so the way in between doesn't count. A shorter one is a gap in the recording. Distances of parts
-without a route are added. When two parts have different barometers, only the first one gives the height.
+them is a pause, so the way in between doesn't count. A shorter one is a gap in the recording. When two parts have different barometers, only the first one gives the height.
 
 This happens by itself only when the app made a workout that nobody started, and another one of the same sport ended
 or began within ten minutes. Two workouts the user started both stay separate: a warm-up isn't the race.
+
+**Distances.** A part with a route is measured. A part without one keeps its distance beside the recording: from the step
+counter when it was only noticed, or typed in. Typing a new whole distance changes only the parts without a route. Pace and speed
+use the time of the parts whose distance is known, so a strength session joined to a run doesn't slow it down.
+
+**What the user said** about each workout (title, sport, shoes) is remembered at the join, and comes back when they are
+taken apart.
 
 ## Shoes and bikes
 
@@ -171,12 +179,14 @@ that aren't deleted. It is added up when shown, never stored.
 
 ## Sync
 
-Phone and watch talk over the Wearable Data Layer, which keeps everything until the other one has it.
+Phone and watch talk over the Wearable Data Layer, which keeps everything until the other one has it. Nearby that is
+Bluetooth. Otherwise Google Play services may pass the data on over Google's servers, encrypted from end to end.
 
 - **A recording** goes from the watch to the phone as its packed file. The watch lets go of the copy in the Data
   Layer only after the phone answered that it has taken it in, and keeps its own file.
 - **The day** goes to the phone at most every 15 minutes, as whole columns that replace the old ones.
-- **The settings** (profile, goals, strap) go from the phone to the watch.
+- **The settings** (profile, goals, strap) go from the phone to the watch. The strap only when it changed on the phone:
+  the watch may have one of its own.
 
 Receiving anything twice changes nothing. At every start the phone also looks for what arrived while it wasn't
 running. What has been taken in is cleared away, days after three days. One damaged item doesn't hold up the others.

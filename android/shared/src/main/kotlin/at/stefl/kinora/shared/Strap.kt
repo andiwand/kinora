@@ -94,6 +94,9 @@ class Straps(private val context: Context) {
             close()
             return@callbackFlow
         }
+        // The first try is quick, and gives up after half a minute.
+        var gatt: BluetoothGatt? = null
+        var again: (() -> Unit)? = null
         val callback =
             object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(
@@ -102,7 +105,12 @@ class Straps(private val context: Context) {
                     newState: Int,
                 ) {
                     if (newState == BluetoothProfile.STATE_CONNECTED) gatt.discoverServices()
-                    else trySend(StrapEvent.Lost)
+                    else {
+                        trySend(StrapEvent.Lost)
+                        // Only the patient kind waits for a strap that is off or far away.
+                        again?.invoke()
+                        again = null
+                    }
                 }
 
                 override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
@@ -142,17 +150,17 @@ class Straps(private val context: Context) {
                     parseHeartRate(value)?.let { trySend(StrapEvent.Beat(it)) }
                 }
             }
-        var gatt: BluetoothGatt? = null
-        fun connect() {
+        fun connect(patient: Boolean) {
             gatt?.close()
-            gatt = device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
+            gatt = device.connectGatt(context, patient, callback, BluetoothDevice.TRANSPORT_LE)
         }
+        again = { connect(patient = true) }
         // Switching Bluetooth off ends every connection for good, so a new one is needed after.
         val switch =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
-                    if (state == BluetoothAdapter.STATE_ON) connect()
+                    if (state == BluetoothAdapter.STATE_ON) connect(patient = false)
                     else if (state == BluetoothAdapter.STATE_TURNING_OFF) trySend(StrapEvent.Lost)
                 }
             }
@@ -161,8 +169,9 @@ class Straps(private val context: Context) {
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
             Context.RECEIVER_NOT_EXPORTED,
         )
-        connect()
+        connect(patient = false)
         awaitClose {
+            again = null
             context.unregisterReceiver(switch)
             gatt?.close()
         }

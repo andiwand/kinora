@@ -12,4 +12,6 @@ sealed interface Route {
     data object Vo2max : Route
 
     data object Gear : Route
+
+    data object Privacy : Route
 }

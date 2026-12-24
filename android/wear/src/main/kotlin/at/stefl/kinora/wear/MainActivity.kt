@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.rememberAmbientModeManager
 import androidx.wear.compose.material3.AppScaffold
@@ -23,9 +22,7 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
-import at.stefl.kinora.shared.Sync
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** Where a tile or a notification wants to go. */
@@ -43,29 +40,32 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun follow(intent: Intent) {
+        // Opened from the list of recent apps, the wish is an old one.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == Intent.ACTION_VIEW_PERMISSION_USAGE) wish.value = PAGE_WHY
         val sport = Sport.entries.firstOrNull { it.name == intent.getStringExtra(SPORT) }
-        if (intent.action == START && sport != null && ExerciseService.current.value == null)
+        // Only our own notification knows this name: other apps can't start a workout.
+        val own = intent.component?.className == STARTER
+        if (own && sport != null && ExerciseService.current.value == null)
             ExerciseService.start(this, sport)
+        if (intent.component?.className == START_PAGE) wish.value = PAGE_START
         intent.getStringExtra(PAGE)?.let { wish.value = it }
     }
 
     override fun onResume() {
         super.onResume()
         ExerciseService.goOn(this)
-        lifecycleScope.launch {
-            Library.of(this@MainActivity).adopt()
-            Sync(this@MainActivity).sendRecordings()
-            Passive.register(this@MainActivity)
-            Library.of(this@MainActivity).review()
-            Sync(this@MainActivity).sendDays()
-        }
+        (application as WearApp).refresh()
     }
 
     companion object {
-        const val START = "at.stefl.kinora.START"
+        /** The alias in the manifest that nobody else may open. */
+        const val STARTER = "at.stefl.kinora.wear.StartActivity"
+        private const val START_PAGE = "at.stefl.kinora.wear.StartPage"
         const val SPORT = "sport"
         const val PAGE = "page"
         const val PAGE_START = "start"
+        const val PAGE_WHY = "why"
     }
 }
 
@@ -98,14 +98,22 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
     val settings by library.settings.data.collectAsState()
     val recorder by ExerciseService.current.collectAsState()
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
-    var strap by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    val asked by wish.collectAsState()
     val running = recorder
     val done = finished
     when {
         running != null -> RunningScreen(library, running) { finished = it }
         done != null -> SummaryScreen(library, done) { finished = null }
+        asked == MainActivity.PAGE_WHY -> WhyScreen { wish.value = null }
         !settings.welcomed -> WelcomeScreen(library)
-        strap -> StrapScreen(library) { strap = false }
-        else -> HomeScreen(library, wish) { if (it == STRAP) strap = true else finished = it }
+        page == STRAP -> StrapScreen(library) { page = SETTINGS }
+        page == SETTINGS ->
+            SettingsScreen(library, { page = it }) {
+                // Back to where the settings were opened.
+                wish.value = MainActivity.PAGE_START
+                page = null
+            }
+        else -> HomeScreen(library, wish) { if (it == SETTINGS) page = it else finished = it }
     }
 }

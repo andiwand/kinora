@@ -6,11 +6,20 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import androidx.work.BackoffPolicy
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Sync
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 const val CHANNEL_RECORDING = "recording"
@@ -44,6 +53,25 @@ class WearApp : Application() {
         }
     }
 
+    private var refreshedAt = 0L
+
+    /** Called when the app is opened. Not on the thread that draws, and not each time. */
+    fun refresh() {
+        val now = SystemClock.elapsedRealtime()
+        if (refreshedAt != 0L && now - refreshedAt < 5 * 60_000) return
+        refreshedAt = now
+        val context: Context = this
+        scope.launch {
+            // The screen comes first.
+            delay(1500)
+            Library.of(context).adopt()
+            Sync(context).sendRecordings()
+            Passive.register(context)
+            Library.of(context).review()
+            Sync(context).sendDays()
+        }
+    }
+
     companion object {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
@@ -60,9 +88,27 @@ class BootReceiver : BroadcastReceiver() {
             return
         val pending = goAsync()
         WearApp.scope.launch {
-            if (intent.action == Intent.ACTION_BOOT_COMPLETED) Passive.closeSleep(context)
-            Passive.register(context)
-            pending.finish()
+            try {
+                if (intent.action == Intent.ACTION_BOOT_COMPLETED) Passive.closeSleep(context)
+                // Right after the start Health Services may not answer yet.
+                WorkManager.getInstance(context)
+                    .enqueueUniqueWork(
+                        "register",
+                        ExistingWorkPolicy.REPLACE,
+                        OneTimeWorkRequestBuilder<RegisterWorker>()
+                            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+                            .build(),
+                    )
+            } finally {
+                pending.finish()
+            }
         }
     }
+}
+
+class RegisterWorker(context: Context, parameters: WorkerParameters) :
+    CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result =
+        if (Passive.register(applicationContext) || runAttemptCount > 6) Result.success()
+        else Result.retry()
 }

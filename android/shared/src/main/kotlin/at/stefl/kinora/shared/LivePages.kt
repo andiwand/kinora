@@ -60,7 +60,7 @@ enum class LiveValue(@param:StringRes val label: Int) {
             }
             LAST_SPLIT -> live.splits.lastOrNull()?.let { Format.clock(it.timeMs) } ?: Format.NONE
             CADENCE -> Format.orNone(stats.cadence)
-            STEPS -> Format.count(live.steps)
+            STEPS -> Format.orNone(live.steps)
             CLIMBED -> Format.orNone(stats.climbed)
             DESCENDED -> Format.orNone(stats.descended)
             ALTITUDE -> Format.orNone(stats.altitude)

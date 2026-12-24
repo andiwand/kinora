@@ -67,9 +67,11 @@ class RideReceiver : BroadcastReceiver() {
         for (event in events) {
             val ago = SystemClock.elapsedRealtimeNanos() - event.elapsedRealTimeNanos
             val minute = (System.currentTimeMillis() - ago / 1_000_000) / 60_000
-            if (event.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER)
-                memory.edit(commit = true) { putLong(SINCE, minute) }
-            else {
+            if (event.transitionType == ActivityTransition.ACTIVITY_TRANSITION_ENTER) {
+                // Asking for the events again reports a ride under way as a new one.
+                if (minute - memory.getLong(SINCE, 0) !in 0..12 * 60)
+                    memory.edit(commit = true) { putLong(SINCE, minute) }
+            } else {
                 val since = memory.getLong(SINCE, 0)
                 memory.edit(commit = true) { remove(SINCE) }
                 // Longer than that, and the end of an earlier one was missed.

@@ -77,6 +77,7 @@ suspend fun refresh(context: Context) {
     if (library.settings.data.value.healthConnect) HealthDoor(context).exchange()
     library.review()
     library.addNoticed()
+    library.learnMaximum()
     TodayWidget().updateAll(context)
 }
 

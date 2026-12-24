@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -60,7 +63,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -83,6 +88,7 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
+import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.WorkoutResult
 import at.stefl.kinora.core.zoneOf
@@ -99,11 +105,13 @@ import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.Sky
+import at.stefl.kinora.shared.StrapEvent
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
@@ -157,18 +165,50 @@ private fun Wide(
     modifier: Modifier = Modifier,
     back: Color = palette.pale,
     ink: Color = palette.text,
+    below: String? = null,
     onClick: () -> Unit,
 ) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .clip(CircleShape)
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(27.dp))
             .background(back)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = ink, style = type(19.sp, tight = false), maxLines = 1)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Names of devices are long. They get smaller, then a second line.
+            Text(
+                text,
+                color = ink,
+                style = type(if (text.length > 14) 16.sp else 19.sp, tight = false),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (below != null) Small(below)
+        }
+    }
+}
+
+/** What the system opens when somebody asks why Kinora wants the heart rate. */
+@Composable
+fun WhyScreen(onDone: () -> Unit) {
+    BackHandler { onDone() }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Small(stringResource(R.string.why_first), Modifier.padding(top = 18.dp)) }
+            item { Small(stringResource(R.string.why_data)) }
+            item { Wide(stringResource(R.string.done), onClick = onDone) }
+        }
     }
 }
 
@@ -224,7 +264,7 @@ fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String)
         HorizontalPager(pager) { page ->
             when (page) {
                 0 -> Fixed { DayPage(library) }
-                1 -> StartPage(library, open)
+                1 -> Fixed { StartPage(library, pager.currentPage == 1, open) }
                 2 -> WorkoutsPage(library, open)
                 else -> Fixed { NightPage(library) }
             }
@@ -239,7 +279,9 @@ fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String)
 @Composable
 internal fun Fixed(content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    val capped = Density(density.density, density.fontScale.coerceAtMost(1f))
+    // The pages were drawn for the 45 mm watch. On a smaller one everything shrinks together.
+    val size = (LocalConfiguration.current.screenWidthDp / 228f).coerceAtMost(1f)
+    val capped = Density(density.density * size, density.fontScale.coerceAtMost(1f))
     CompositionLocalProvider(LocalDensity provides capped, content = content)
 }
 
@@ -274,34 +316,30 @@ private fun DayPage(library: Library) {
                 ),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
-            Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-                val width = 7.dp.toPx()
-                val edge = width / 2 + 3.dp.toPx()
-                val arc = Size(size.width - 2 * edge, size.height - 2 * edge)
-                val stroke = Stroke(width, cap = StrokeCap.Round)
-                drawArc(p.pale, 0f, 360f, false, Offset(edge, edge), arc, style = stroke)
-                val part = (steps.toFloat() / settings.stepGoal).coerceIn(0f, 1f)
-                if (part > 0)
-                    drawArc(
-                        p.lake,
-                        -90f,
-                        360 * part,
-                        false,
-                        Offset(edge, edge),
-                        arc,
-                        style = stroke,
-                    )
-            }
             Column(
                 Modifier.fillMaxSize().padding(top = maxHeight * 0.415f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val known = day?.measured == true
                 Big(if (known) Format.count(steps) else Format.NONE, 46)
+                // How much of the goal that is.
+                Box(
+                    Modifier.padding(bottom = 6.dp)
+                        .size(76.dp, 4.dp)
+                        .clip(CircleShape)
+                        .background(p.pale)
+                ) {
+                    val part = (steps.toFloat() / settings.stepGoal).coerceIn(0f, 1f)
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(part).background(p.lake))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    day?.heartRate
-                        ?.lastOrNull { it != null }
-                        ?.let { Fact(Icons.Body, p.heart, "$it") }
+                    // An hour old, it says nothing about now. One value stands for five minutes.
+                    val now = (hour * 12).toInt()
+                    val line = day?.heartRate.orEmpty()
+                    if (line.any { it != null }) {
+                        val rate = line.take(now + 1).takeLast(4).lastOrNull { it != null }
+                        Fact(Icons.Body, p.heart, Format.orNone(rate))
+                    }
                     day?.energy?.let { Fact(Icons.Flame, p.sun, Format.orNone(it)) }
                 }
                 Spacer(Modifier.height(2.dp))
@@ -327,40 +365,149 @@ private fun Fact(icon: ImageVector, color: Color, text: String) =
         Text(text, Modifier.padding(start = 4.dp), color = palette.text, style = type(18.sp))
     }
 
+/** All sports at one glance. One tap starts, with wet hands too. */
 @Composable
-private fun StartPage(library: Library, open: (String) -> Unit) {
+private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
-    val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
-    ScreenScaffold(list) {
-        ScalingLazyColumn(
-            Modifier.fillMaxSize().background(palette.background),
-            state = list,
-            contentPadding = PaddingValues(horizontal = 22.dp),
-        ) {
-            item { Small(stringResource(R.string.start), Modifier.padding(top = 18.dp)) }
-            val sports =
-                listOf(Sport.RUN, Sport.WALK, Sport.RIDE, Sport.HIKE, Sport.STRENGTH, Sport.OTHER)
-            for (sport in sports) item {
-                val first = sport == Sport.RUN
-                Wide(
-                    stringResource(sport.label),
-                    back = if (first) Color(0xFF1C626B) else palette.pale,
-                ) {
-                    ExerciseService.start(context, sport)
+    val strap = strapState(settings.strapAddress, shown)
+    val missing = !PERMISSIONS.all(context::may)
+    ScreenScaffold {
+        BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
+            val cell = maxWidth * 0.255f
+            Column(
+                Modifier.fillMaxSize().padding(top = maxHeight * 0.17f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                for (line in SPORTS.chunked(3)) Row(Modifier.padding(bottom = 3.dp)) {
+                    for (sport in line) SportButton(sport, cell) {
+                        ExerciseService.start(context, sport)
+                    }
                 }
-            }
-            item {
-                Wide(
-                    settings.strapName ?: stringResource(R.string.strap),
-                    back = Color.Transparent,
-                    ink = palette.quiet,
+                Row(
+                    Modifier.clip(CircleShape)
+                        .clickable(role = Role.Button) { open(SETTINGS) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    open(STRAP)
+                    if (settings.strapAddress != null) {
+                        val beating = (strap as? StrapEvent.Beat)?.beat?.heartRate
+                        val here = beating != null || strap is StrapEvent.Connected
+                        Icon(
+                            if (here) Icons.Heart else Icons.Body,
+                            stringResource(R.string.strap),
+                            Modifier.size(17.dp),
+                            if (here) palette.heart else palette.quiet,
+                        )
+                        Text(
+                            beating?.toString() ?: if (here) "" else "…",
+                            Modifier.padding(start = 4.dp, end = 12.dp),
+                            color = palette.text,
+                            style = type(16.sp),
+                        )
+                    }
+                    Icon(
+                        Icons.Gear,
+                        stringResource(R.string.settings),
+                        Modifier.size(20.dp),
+                        // Something is missing there.
+                        if (missing) palette.sun else palette.quiet,
+                    )
                 }
             }
         }
     }
+}
+
+private val SPORTS =
+    listOf(Sport.RUN, Sport.WALK, Sport.RIDE, Sport.HIKE, Sport.STRENGTH, Sport.OTHER)
+
+@Composable
+private fun SportButton(sport: Sport, size: Dp, onClick: () -> Unit) =
+    Column(
+        Modifier.width(size)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(size * 0.8f)
+                .clip(CircleShape)
+                .background(if (sport == Sport.RUN) Color(0xFF1C626B) else palette.pale),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(sport.icon, null, Modifier.size(size * 0.47f), palette.text)
+        }
+        Text(
+            stringResource(sport.label),
+            color = palette.quiet,
+            style = type(13.sp, tight = false),
+            maxLines = 1,
+        )
+    }
+
+/** What belongs to this watch alone. Goals and the profile come from the phone. */
+@Composable
+fun SettingsScreen(library: Library, open: (String) -> Unit, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val settings by library.settings.data.collectAsState()
+    var missing by remember { mutableStateOf(!PERMISSIONS.all(context::may)) }
+    val ask =
+        rememberLauncherForActivityResult(RequestMultiplePermissions()) {
+            missing = !PERMISSIONS.all(context::may)
+            WearApp.scope.launch { Passive.register(context) }
+        }
+    BackHandler { onDone() }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Small(stringResource(R.string.settings)) }
+            item {
+                Wide(
+                    stringResource(R.string.strap),
+                    below = settings.strapName ?: stringResource(R.string.strap_none),
+                ) {
+                    open(STRAP)
+                }
+            }
+            if (missing)
+                item {
+                    Wide(
+                        stringResource(R.string.allow_sensors),
+                        below = stringResource(R.string.allow_sensors_hint),
+                    ) {
+                        ask.launch(PERMISSIONS.toTypedArray())
+                    }
+                }
+            item { Small(stringResource(R.string.settings_phone), Modifier.padding(top = 6.dp)) }
+        }
+    }
+}
+
+/**
+ * Connects to the strap while somebody looks, so that they know before the start whether it works.
+ * A workout connects by itself.
+ */
+@Composable
+private fun strapState(address: String?, shown: Boolean): StrapEvent? {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val event by
+        produceState<StrapEvent?>(null, address, shown) {
+            if (address == null || !shown || !context.mayUseBluetooth()) return@produceState
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                Straps(context).beats(address).collect {
+                    // The battery comes once, the beats all the time.
+                    if (it !is StrapEvent.Beat || it.beat.contact) value = it
+                }
+            }
+        }
+    return event
 }
 
 /** What this watch has recorded. Works without a phone. */
@@ -403,25 +550,33 @@ private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
 }
 
 const val STRAP = "strap"
+const val SETTINGS = "settings"
 
-/** Connects a strap to the watch itself, so that it needs no phone for that either. */
+/**
+ * The strap of this watch, so that it needs no phone for that either: how it is doing, or a search
+ * for one. The Bluetooth settings of the watch are not needed.
+ */
 @Composable
 fun StrapScreen(library: Library, onDone: () -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val found = remember { mutableStateListOf<Nearby>() }
+    var searching by remember { mutableStateOf(settings.strapAddress == null) }
     var allowed by remember { mutableStateOf(context.mayUseBluetooth()) }
     val ask =
         rememberLauncherForActivityResult(RequestMultiplePermissions()) {
             allowed = context.mayUseBluetooth()
         }
-    LaunchedEffect(allowed) {
-        if (allowed)
+    LaunchedEffect(allowed, searching) {
+        if (allowed && searching)
             Straps(context).nearby().collect { new ->
                 if (found.none { it.address == new.address }) found += new
             }
     }
-    BackHandler { onDone() }
+    val now = strapState(settings.strapAddress, allowed && !searching)
+    BackHandler {
+        if (searching && settings.strapAddress != null) searching = false else onDone()
+    }
     val list = rememberScalingLazyListState()
     ScreenScaffold(list) {
         ScalingLazyColumn(
@@ -430,14 +585,8 @@ fun StrapScreen(library: Library, onDone: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item {
-                Small(
-                    if (found.isEmpty()) stringResource(R.string.strap_hint)
-                    else stringResource(R.string.strap_choose),
-                    Modifier.padding(horizontal = 14.dp),
-                )
-            }
-            if (!allowed)
+            if (!allowed) {
+                item { Small(stringResource(R.string.strap_allow)) }
                 item {
                     Wide(
                         stringResource(R.string.allow),
@@ -452,19 +601,53 @@ fun StrapScreen(library: Library, onDone: () -> Unit) {
                         )
                     }
                 }
-            items(found, key = { it.address }) { strap ->
-                Wide(strap.name) {
-                    library.settings.change {
-                        it.copy(strapAddress = strap.address, strapName = strap.name)
-                    }
-                    onDone()
-                }
-            }
-            settings.strapName?.let { name ->
+            } else if (searching) {
                 item {
-                    Wide(stringResource(R.string.strap_forget, name), ink = palette.heart) {
+                    Small(
+                        if (found.isEmpty()) stringResource(R.string.strap_hint)
+                        else stringResource(R.string.strap_choose),
+                        Modifier.padding(horizontal = 14.dp),
+                    )
+                }
+                items(found, key = { it.address }) { strap ->
+                    Wide(strap.name) {
+                        library.settings.change {
+                            it.copy(strapAddress = strap.address, strapName = strap.name)
+                        }
+                        searching = false
+                    }
+                }
+            } else {
+                item { Small(settings.strapName.orEmpty(), Modifier.padding(horizontal = 14.dp)) }
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val beating = (now as? StrapEvent.Beat)?.beat?.heartRate
+                        if (beating != null) {
+                            Icon(Icons.Heart, null, Modifier.size(20.dp), palette.heart)
+                            Big("$beating", 38, Modifier.padding(start = 6.dp))
+                        } else
+                            Text(
+                                if (now is StrapEvent.Connected)
+                                    stringResource(R.string.strap_connected)
+                                else stringResource(R.string.strap_searching),
+                                color = palette.text,
+                                style = type(20.sp),
+                            )
+                    }
+                }
+                if (now == null || now == StrapEvent.Lost)
+                    item { Small(stringResource(R.string.strap_hint)) }
+                item {
+                    Wide(stringResource(R.string.strap_other)) {
+                        found.clear()
+                        searching = true
+                    }
+                }
+                item {
+                    Wide(stringResource(R.string.strap_forget), ink = palette.heart) {
                         library.settings.change { it.copy(strapAddress = null, strapName = null) }
-                        onDone()
+                        found.clear()
+                        searching = true
                     }
                 }
             }
@@ -588,6 +771,14 @@ fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) ->
             while (true) {
                 active = recorder.live.value.activeMs()
                 delay(250)
+            }
+        }
+    }
+    LaunchedEffect(recorder) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                ExerciseService.refresh()
+                delay(10_000)
             }
         }
     }
@@ -775,8 +966,11 @@ private fun HeartPage(live: LiveState, max: Int) {
         ) {
             Big(LiveValue.HEART.text(live, 0), 58, color = Color.White)
             Small(
-                if (zone == null) stringResource(R.string.bpm)
-                else stringResource(ZONE_NAMES[zone]),
+                (if (zone == null) stringResource(R.string.bpm)
+                else stringResource(ZONE_NAMES[zone])) +
+                    if (rate != null && live.heartRateSource == Source.STRAP)
+                        ", " + stringResource(R.string.from_strap)
+                    else "",
                 color = if (zone == null) SOFT else p.zones[zone],
             )
             Canvas(
@@ -935,6 +1129,7 @@ private fun Controls(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var ending by remember { mutableStateOf(false) }
+    var throwing by remember { mutableStateOf(false) }
     fun end(keep: Boolean) {
         if (ending) return
         ending = true
@@ -946,7 +1141,13 @@ private fun Controls(
         Alignment.CenterHorizontally,
     ) {
         if (ending) Text(stringResource(R.string.saving), color = palette.text, style = type(22.sp))
-        else if (live.paused) {
+        else if (throwing) {
+            Small(stringResource(R.string.throw_question))
+            Wide(stringResource(R.string.keep_it), back = palette.lake, ink = palette.onLake) {
+                throwing = false
+            }
+            Wide(stringResource(R.string.throw_away), ink = palette.heart) { end(false) }
+        } else if (live.paused) {
             Wide(stringResource(R.string.go_on), back = palette.lake, ink = palette.onLake) {
                 recorder.resume()
                 back()
@@ -957,7 +1158,7 @@ private fun Controls(
                 Modifier.padding(horizontal = 8.dp),
                 ink = palette.heart,
             ) {
-                end(false)
+                throwing = true
             }
         } else {
             Wide(stringResource(R.string.pause), back = Color.White, ink = Color(0xFF0D3B45)) {
@@ -994,9 +1195,7 @@ fun SummaryScreen(library: Library, id: String, onDone: () -> Unit) {
                     Row(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(16.dp)) {
                         if (far) {
                             Value(Format.clock(done.movingMs), stringResource(R.string.time))
-                            val speed =
-                                if (done.movingMs > 0) done.metres / (done.movingMs / 1000.0)
-                                else null
+                            val speed = done.speed
                             if (done.kind.onFoot)
                                 Value(Format.pace(speed), stringResource(R.string.per_km))
                             else Value(Format.speed(speed), stringResource(R.string.kmh))
@@ -1040,7 +1239,7 @@ fun SummaryScreen(library: Library, id: String, onDone: () -> Unit) {
                     Modifier.padding(horizontal = 20.dp),
                     palette.lake,
                     palette.onLake,
-                    onDone,
+                    onClick = onDone,
                 )
             }
         }

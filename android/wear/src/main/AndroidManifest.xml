@@ -58,6 +58,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The button on the watch face opens the sports. It starts nothing by itself. -->
+        <activity-alias
+            android:name=".StartPage"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
+        <!-- Starts a workout at once. Only for our own notification. -->
+        <activity-alias
+            android:name=".StartActivity"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
         <!-- The system shows this when somebody asks why Kinora wants the heart rate. -->
         <activity-alias
             android:name=".WhyActivity"

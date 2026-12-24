@@ -27,6 +27,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,7 +60,6 @@ import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.Sky
-import at.stefl.kinora.shared.firstMinute
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.toRow
 import java.time.Instant
@@ -330,10 +330,13 @@ private fun EditNight(library: Library, row: NightRow, onDone: () -> Unit) {
             TextButton({
                 scope.launch {
                     val day = LocalDate.ofEpochDay(row.day)
-                    val end = day.firstMinute() + stop.hour * 60 + stop.minute
-                    var begin = day.firstMinute() + start.hour * 60 + start.minute
+                    // Not every day has 24 hours.
+                    fun minute(day: LocalDate, time: TimePickerState) =
+                        day.atTime(time.hour, time.minute).atZone(zone).toEpochSecond() / 60
+                    val end = minute(day, stop)
                     // Later than the end can only be the evening before.
-                    if (begin >= end) begin -= 24 * 60
+                    val begin =
+                        minute(day, start).takeIf { it < end } ?: minute(day.minusDays(1), start)
                     val minutes = library.store.minutes(begin, end).map { it.toMinute() }
                     library.store.putNight(night(begin, end, minutes).toRow(row.day, "u"))
                     onDone()

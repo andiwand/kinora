@@ -36,7 +36,8 @@ data class LiveState(
     val heartRateSource: Source? = null,
     /** Metres, or null before the first position. */
     val accuracy: Float? = null,
-    val steps: Int = 0,
+    /** Null as long as nothing counts them. */
+    val steps: Int? = null,
     val paused: Boolean = false,
     /** Where the clock stands when it is paused, else what to take from the running clock. */
     val pausedAt: Long? = null,
@@ -125,7 +126,7 @@ private constructor(
         }
         firstSteps = 0
         events.sortedBy { it.first }.forEach { it.second() }
-        stepsBefore = state.value.steps
+        stepsBefore = state.value.steps ?: 0
         firstSteps = null
         // A kilometre from before is no news.
         state.value = state.value.copy(split = null)
@@ -344,8 +345,13 @@ private constructor(
 
         /** Goes on with a recording that a crash cut off. The time in between is a gap in it. */
         suspend fun resume(library: Library, cut: Interrupted): Recorder? {
-            val before = library.read(cut.id) ?: return null
+            library.claim(cut.id)
             library.repeated()
+            val before = library.read(cut.id)
+            if (before == null) {
+                library.ended(cut.id)
+                return null
+            }
             return withContext(Dispatchers.Default) {
                 Recorder(
                     library,

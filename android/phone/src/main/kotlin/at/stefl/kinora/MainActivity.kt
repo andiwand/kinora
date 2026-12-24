@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,6 +38,7 @@ import at.stefl.kinora.ui.Dock
 import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
+import at.stefl.kinora.ui.PrivacyScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
 import at.stefl.kinora.ui.SetupScreen
@@ -49,46 +49,59 @@ import at.stefl.kinora.ui.TrainingScreen
 import at.stefl.kinora.ui.Vo2maxScreen
 import at.stefl.kinora.ui.WelcomeScreen
 import at.stefl.kinora.ui.WorkoutScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    /** Where the widget or a question of the system wants to go. */
+    private val wish = MutableStateFlow<Route?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val library = Library.of(this)
-        val start = if (intent.action == START_WORKOUT) Tab.START else Tab.DAY
-        setContent { KinoraTheme { Kinora(library, start) } }
+        if (savedInstanceState == null) follow(intent)
+        setContent { KinoraTheme { Kinora(library, wish) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // The widget asks for the start page while the app is already open.
-        if (intent.action == START_WORKOUT) {
-            setIntent(intent)
-            recreate()
+        follow(intent)
+    }
+
+    private fun follow(intent: Intent) {
+        val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (old) return
+        when (intent.action) {
+            START_WORKOUT -> wish.value = Route.Main(Tab.START)
+            Intent.ACTION_VIEW_PERMISSION_USAGE,
+            WHY_HEALTH -> wish.value = Route.Privacy
         }
     }
 
     override fun onResume() {
         super.onResume()
         RecordService.goOn(this)
-        lifecycleScope.launch {
-            Library.of(this@MainActivity).adopt()
-            refresh(this@MainActivity)
+        val app = application as KinoraApp
+        // Not on the thread that draws.
+        app.scope.launch {
+            Library.of(app).adopt()
+            refresh(app)
         }
     }
 
     companion object {
         const val START_WORKOUT = "at.stefl.kinora.START_WORKOUT"
+        private const val WHY_HEALTH = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
     }
 }
 
 @Composable
-private fun Kinora(library: Library, start: Tab) {
+private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     val settings by library.settings.data.collectAsState()
     val recorder by RecordService.current.collectAsState()
     val navigation = rememberNavController()
-    var tab by rememberSaveable { mutableStateOf(start) }
+    var tab by rememberSaveable { mutableStateOf(Tab.DAY) }
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun open(route: Route) {
@@ -102,14 +115,22 @@ private fun Kinora(library: Library, start: Tab) {
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
             Route.Gear -> navigation.navigate("gear")
+            Route.Privacy -> navigation.navigate("privacy")
         }
     }
 
+    val asked by wish.collectAsState()
+    // The answer may be wanted before anything is allowed.
+    if (!settings.welcomed && asked == Route.Privacy) return PrivacyScreen { wish.value = null }
     if (!settings.welcomed) return WelcomeScreen(library)
     recorder?.let { running ->
         return LiveScreen(library, running) { finished = it }
     }
     Pages(library, navigation, tab, ::open)
+    LaunchedEffect(asked) {
+        asked?.let(::open)
+        wish.value = null
+    }
     LaunchedEffect(finished) {
         finished?.let {
             finished = null
@@ -163,6 +184,7 @@ private fun Pages(
         composable("settings") { SettingsScreen(library, open, back) }
         composable("strap") { StrapScreen(library, back) }
         composable("gear") { GearScreen(library, back) }
+        composable("privacy") { PrivacyScreen(back) }
         composable("vo2max") { Vo2maxScreen(library, back) }
     }
 }

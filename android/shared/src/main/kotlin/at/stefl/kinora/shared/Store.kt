@@ -1,17 +1,19 @@
 package at.stefl.kinora.shared
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.Index
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import at.stefl.kinora.core.GearKind
 import at.stefl.kinora.core.Minute
 import at.stefl.kinora.core.Night
@@ -63,6 +65,13 @@ data class RecordingRow(
     val workout: String,
     /** On the watch: the phone has it. */
     val delivered: Boolean = false,
+    /** The distance without a route: from the step counter, or typed in. */
+    val metres: Double? = null,
+    // What the user had said about the workout that began with this recording, before it was joined
+    // with another one. It comes back when they are taken apart.
+    val saidTitle: String? = null,
+    val saidSport: String? = null,
+    val saidGear: String? = null,
 ) {
     fun info() =
         RecordingInfo(
@@ -102,9 +111,15 @@ data class WorkoutRow(
     val shape: String = "",
     /** The version of the method that calculated it. */
     val method: Int = 0,
+    /** The moving time of the parts whose distance is known. */
+    @ColumnInfo(defaultValue = "0") val measuredMs: Long = 0,
 ) {
     val kind: Sport
         get() = Sport.valueOf(sport)
+
+    /** Metres per second while moving, or null when it isn't known. */
+    val speed: Double?
+        get() = if (metres > 0 && measuredMs > 0) metres / (measuredMs / 1000.0) else null
 }
 
 /** The main sleep that ended on [day], as days since 1970. */
@@ -166,7 +181,13 @@ data class DetectedRow(
     val metres: Double,
     /** 0: not answered, 1: kept, 2: not a workout, 3: it was recorded after all. */
     val answer: Int = 0,
-)
+) {
+    val startedAt: Long
+        get() = start * 60_000
+
+    val durationMs: Long
+        get() = (stop - start) * 60_000
+}
 
 /** Shoes or a bike. The distance is the sum of its workouts, and is never stored. */
 @Entity(tableName = "gear")
@@ -261,15 +282,25 @@ interface Store {
     @Query("SELECT MAX(minute) FROM minute WHERE source = :source")
     suspend fun lastMinute(source: String): Long?
 
+    @Query("UPDATE recording SET metres = :metres WHERE id = :id")
+    suspend fun setRecordedMetres(id: String, metres: Double?)
+
     @Query(
-        "UPDATE detected SET answer = 3 WHERE answer = 0 AND start < :to AND stop > :from " +
-            "AND sport != :except"
+        "UPDATE recording SET saidTitle = :title, saidSport = :sport, saidGear = :gear " +
+            "WHERE id = :id"
     )
-    suspend fun withdrawDetected(from: Long, to: Long, except: String = "")
+    suspend fun setSaid(id: String, title: String?, sport: String?, gear: String?)
 
     @Query("UPDATE recording SET delivered = 1 WHERE id = :id") suspend fun setDelivered(id: String)
 
     @Upsert suspend fun putWorkout(row: WorkoutRow)
+
+    /** Above 220 it is a slip of the sensor and not a heart. */
+    @Query(
+        "SELECT MAX(highestHeartRate) FROM workout WHERE deleted = 0 AND startedAt > :from " +
+            "AND highestHeartRate <= 220"
+    )
+    suspend fun highestHeartRate(from: Long): Int?
 
     @Query("SELECT * FROM workout WHERE id = :id") suspend fun workout(id: String): WorkoutRow?
 
@@ -286,9 +317,6 @@ interface Store {
     @Query("SELECT id FROM workout WHERE deleted = 1") suspend fun deletedWorkouts(): List<String>
 
     @Query("UPDATE workout SET deleted = 0 WHERE deleted = 1") suspend fun restoreWorkouts(): Int
-
-    @Query("UPDATE workout SET metres = :metres WHERE id = :id AND metres = 0")
-    suspend fun setMetresIfNone(id: String, metres: Double)
 
     @Upsert suspend fun putNight(row: NightRow)
 
@@ -308,7 +336,12 @@ interface Store {
     @Query("DELETE FROM body WHERE kind = :kind AND time = :time")
     suspend fun deleteBody(kind: String, time: Long)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addDetected(row: DetectedRow)
+    @Upsert suspend fun putDetected(row: DetectedRow)
+
+    @Query("DELETE FROM detected WHERE start = :start") suspend fun removeDetected(start: Long)
+
+    @Query("SELECT * FROM detected WHERE start = :start")
+    suspend fun detected(start: Long): DetectedRow?
 
     // A ride shorter than ten minutes may still go on after a stop, and is no workout yet.
     @Query("SELECT * FROM detected WHERE start < :to AND stop > :from AND stop - start >= 10")
@@ -331,12 +364,6 @@ interface Store {
             "ORDER BY start DESC LIMIT 1"
     )
     suspend fun openRide(after: Long): DetectedRow?
-
-    @Query("SELECT metres FROM detected WHERE start = :start")
-    suspend fun detectedMetres(start: Long): Double?
-
-    @Query("UPDATE detected SET metres = :metres WHERE start = :start")
-    suspend fun setDetectedMetres(start: Long, metres: Double)
 
     @Query("UPDATE detected SET stop = :stop WHERE start = :start")
     suspend fun extendDetected(start: Long, stop: Long)
@@ -364,10 +391,42 @@ abstract class KinoraDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "kinora.db"
-        const val VERSION = 1
+        const val VERSION = 2
+
+        /**
+         * The distance of a workout without a route was only in its calculated row. It moves to the
+         * recording it belongs to.
+         */
+        private val SECOND =
+            object : Migration(1, 2) {
+                override fun migrate(connection: SQLiteConnection) {
+                    for (sql in
+                        listOf(
+                            "ALTER TABLE recording ADD COLUMN metres REAL",
+                            "ALTER TABLE recording ADD COLUMN saidTitle TEXT",
+                            "ALTER TABLE recording ADD COLUMN saidSport TEXT",
+                            "ALTER TABLE recording ADD COLUMN saidGear TEXT",
+                            "ALTER TABLE workout ADD COLUMN measuredMs INTEGER NOT NULL DEFAULT 0",
+                            "UPDATE recording SET metres = (SELECT metres FROM detected WHERE " +
+                                "start = recording.startedAt / 60000 AND metres > 0) " +
+                                "WHERE id LIKE '${RecordingInfo.NOTICED}%'",
+                            // Typed in, or the same as above.
+                            "UPDATE recording SET metres = (SELECT metres FROM workout WHERE " +
+                                "id = recording.workout) WHERE workout IN (SELECT w.id FROM " +
+                                "workout w JOIN recording r ON r.workout = w.id WHERE " +
+                                "w.shape = '' AND w.metres > 0 GROUP BY w.id HAVING COUNT(*) = 1)",
+                            "UPDATE recording SET metres = (SELECT metres FROM workout WHERE " +
+                                "id = recording.workout) WHERE id IN (SELECT MIN(r.id) FROM " +
+                                "workout w JOIN recording r ON r.workout = w.id WHERE " +
+                                "w.shape = '' AND w.metres > 0 GROUP BY w.id HAVING " +
+                                "COUNT(*) > 1 AND COUNT(r.metres) = 0)",
+                        )) connection.execSQL(sql)
+                }
+            }
 
         fun open(context: Context, name: String = NAME): KinoraDatabase =
             Room.databaseBuilder(context.applicationContext, KinoraDatabase::class.java, name)
+                .addMigrations(SECOND)
                 .build()
     }
 }

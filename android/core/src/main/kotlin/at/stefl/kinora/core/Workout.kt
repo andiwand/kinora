@@ -18,12 +18,19 @@ data class Profile(
     val weightKg: Double? = null,
     val maxHeartRate: Int? = null,
     val restingHeartRate: Int? = null,
+    /** The highest one seen in workouts. It only counts when the user gave none. */
+    val measuredMaxHeartRate: Int? = null,
 ) {
     fun age(year: Int): Int? = birthYear?.let { year - it }
 
-    /** What the user gave, or the average for the age (Tanaka 2001). */
+    /**
+     * What the user gave. Else the average for the age (Tanaka 2001), or what was measured when
+     * that is more: nobody knows whether an easy run came close to the limit.
+     */
     fun maxHeartRateOr(year: Int): Int? =
-        maxHeartRate ?: age(year)?.let { (208 - 0.7 * it).roundToInt() }
+        maxHeartRate ?: listOfNotNull(usualMaxHeartRate(year), measuredMaxHeartRate).maxOrNull()
+
+    fun usualMaxHeartRate(year: Int): Int? = age(year)?.let { (208 - 0.7 * it).roundToInt() }
 
     /** Energy at rest in kcal per day (Mifflin-St Jeor). */
     fun restingEnergy(year: Int): Double? {
@@ -229,8 +236,9 @@ private fun together(recordings: List<Recording>): Recording {
 /** Do two recordings show the same workout? See "Recordings" in spec/data.md. */
 fun sameWorkout(a: RecordingInfo, aMs: Long, b: RecordingInfo, bMs: Long): Boolean {
     if (a.id == b.id) return true
-    // The same device can't do two workouts at once, but it can be restarted.
-    if (a.source == b.source && !a.noticed && !b.noticed) return false
+    // The same device can't do two workouts at once, but it can be restarted. Two services one
+    // imports from may well know the same workout.
+    if (a.source == b.source && a.source != Source.IMPORT && !a.noticed && !b.noticed) return false
     val foot = setOf(Sport.RUN, Sport.WALK, Sport.HIKE)
     val fits =
         a.sport == b.sport ||
@@ -238,8 +246,29 @@ fun sameWorkout(a: RecordingInfo, aMs: Long, b: RecordingInfo, bMs: Long): Boole
             b.sport == Sport.OTHER ||
             (a.sport in foot && b.sport in foot)
     if (!fits) return false
-    val overlap = min(a.startedAt + aMs, b.startedAt + bMs) - maxOf(a.startedAt, b.startedAt)
+    return mostlyAtOnce(a.startedAt, aMs, b.startedAt, bMs)
+}
+
+/** Do two stretches of time share more than half of the shorter one? */
+fun mostlyAtOnce(aStart: Long, aMs: Long, bStart: Long, bMs: Long): Boolean {
+    val overlap = min(aStart + aMs, bStart + bMs) - maxOf(aStart, bStart)
     return overlap > 0 && overlap * 2 > min(aMs, bMs)
+}
+
+/**
+ * The heart rate of the day is one value a minute, and a workout counts a value for seconds only.
+ * So for something noticed each value stands for its whole minute.
+ */
+fun wholeMinutes(recording: Recording): Recording {
+    if (!recording.info.noticed) return recording
+    val heart = recording.streams[Stream.HEART_RATE] ?: return recording
+    val end = recording.durationMs
+    val filled = heart.flatMap { s ->
+        (0L until 60_000 step 10_000).map { s.copy(timeMs = s.timeMs + it) }
+    }
+    return recording.copy(
+        streams = recording.streams + (Stream.HEART_RATE to filled.filter { it.timeMs <= end })
+    )
 }
 
 fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
@@ -258,9 +287,17 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
     val altitudes: List<Pair<Long, Double>> =
         if (pressure.size > 10) {
             val raw = pressure.map { it.timeMs to altitudeOf(it.value) }
-            val known = track.mapNotNull { it.altitude }
+            // Only where both know something: one of them may have begun much later.
+            val known =
+                track
+                    .filter { it.timeMs in raw.first().first..raw.last().first }
+                    .mapNotNull { p -> p.altitude?.let { p.timeMs to it } }
+            val beside =
+                if (known.isEmpty()) emptyList()
+                else raw.filter { it.first in known.first().first..known.last().first }
             val offset =
-                if (known.isEmpty()) 0.0 else known.average() - raw.map { it.second }.average()
+                if (beside.isEmpty()) 0.0
+                else known.map { it.second }.average() - beside.map { it.second }.average()
             smooth(raw.map { (time, value) -> time to value + offset }, 10_000)
         } else smooth(track.mapNotNull { p -> p.altitude?.let { p.timeMs to it } }, 30_000)
 
@@ -312,9 +349,9 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
         durationMs = duration,
         movingMs = moving,
         distance = distance,
-        climbed = if (altitudes.size > 10) climb(altitudes.map { it.second }).first else null,
+        climbed = if (altitudes.size > 10) climbed(altitudes, pauses) else null,
         averageHeartRate = if (beatsMs > 0) (beats / beatsMs).roundToInt() else null,
-        highestHeartRate = heart.maxOfOrNull { it.value }?.roundToInt(),
+        highestHeartRate = highest(heart)?.roundToInt(),
         heartRateSource = heart.groupingBy { it.source }.eachCount().maxByOrNull { it.value }?.key,
         steps = steps,
         energy = kcal,
@@ -325,6 +362,29 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
         track = track,
     )
 }
+
+/**
+ * The highest heart rate that was held for some seconds. A single value can be a slip of the
+ * sensor. With one value every now and then there is nothing to compare it with.
+ */
+private fun highest(heart: List<Sample>, holdMs: Long = 8_000): Double? {
+    var best: Double? = null
+    var from = 0
+    for (to in heart.indices) {
+        while (heart[to].timeMs - heart[from].timeMs > holdMs) from++
+        if (to - from < 2) continue
+        val held = (from..to).minOf { heart[it].value }
+        if (held > (best ?: 0.0)) best = held
+    }
+    return best ?: heart.maxOfOrNull { it.value }
+}
+
+/** What happened to the height in a pause wasn't climbed: a lift, or another place. */
+private fun climbed(altitudes: List<Pair<Long, Double>>, pauses: List<LongRange>): Double =
+    altitudes
+        .groupBy { (time, _) -> pauses.count { it.last <= time } }
+        .values
+        .sumOf { part -> climb(part.map { it.second }).first }
 
 /**
  * Kilocalories per minute from heart rate (Keytel 2005). Not made for rest, so never below zero.

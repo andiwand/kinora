@@ -33,10 +33,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +73,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.R
 import at.stefl.kinora.RecordService
 import at.stefl.kinora.core.Source
@@ -90,8 +96,10 @@ import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.livePages
+import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
@@ -107,7 +115,8 @@ import kotlinx.coroutines.launch
 private fun gpsAccuracy(allowed: Boolean): Float? {
     val context = LocalContext.current
     var accuracy by remember { mutableStateOf<Float?>(null) }
-    DisposableEffect(allowed) {
+    // Only while somebody looks: the satellites cost battery.
+    LifecycleStartEffect(allowed) {
         val manager = context.getSystemService(LocationManager::class.java)
         val listener = LocationListener { accuracy = it.accuracy }
         if (allowed)
@@ -118,7 +127,7 @@ private fun gpsAccuracy(allowed: Boolean): Float? {
                 context.mainExecutor,
                 listener,
             )
-        onDispose { manager.removeUpdates(listener) }
+        onStopOrDispose { manager.removeUpdates(listener) }
     }
     return accuracy
 }
@@ -138,13 +147,16 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val mayLocate = rememberPermission(PERMISSIONS_LOCATION)
     val bluetooth = rememberPermission(PERMISSIONS_BLUETOOTH) { if (it) open(Route.Strap) }
     val accuracy = gpsAccuracy(mayLocate.granted)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val strap by
         produceState<StrapEvent?>(null, settings.strapAddress, bluetooth.granted) {
             val address = settings.strapAddress
             if (address != null && bluetooth.granted)
-                Straps(context).beats(address).collect {
-                    // Keep "connected, 82 %" while the beats come in.
-                    if (it !is StrapEvent.Beat || value !is StrapEvent.Connected) value = it
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    Straps(context).beats(address).collect {
+                        // Keep "connected, 82 %" while the beats come in.
+                        if (it !is StrapEvent.Beat || value !is StrapEvent.Connected) value = it
+                    }
                 }
         }
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
@@ -177,17 +189,21 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                                 val on = choice == sport
                                 Box(
                                     Modifier.weight(1f)
-                                        .height(50.dp)
-                                        .clip(CircleShape)
+                                        .height(68.dp)
+                                        .clip(RoundedCornerShape(24.dp))
                                         .background(if (on) palette.lake else Color.Transparent)
-                                        .clickable(role = Role.RadioButton) { sport = choice },
+                                        .selectable(on, role = Role.RadioButton) { sport = choice },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        stringResource(choice.label),
-                                        style = Type.button,
-                                        color = if (on) palette.onLake else palette.quiet,
-                                    )
+                                    val ink = if (on) palette.onLake else palette.quiet
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(choice.icon, null, Modifier.size(26.dp), ink)
+                                        Text(
+                                            stringResource(choice.label),
+                                            style = Type.label,
+                                            color = ink,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -302,6 +318,7 @@ fun LiveScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Un
     val settings by library.settings.data.collectAsState()
     val scope = rememberCoroutineScope()
     var asking by remember { mutableStateOf(false) }
+    var throwing by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf(false) }
     var active by remember { mutableLongStateOf(live.activeMs()) }
     LaunchedEffect(recorder) {
@@ -331,7 +348,27 @@ fun LiveScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Un
             LiveAction.FINISH -> asking = true
         }
     }
-    if (asking)
+    if (throwing)
+        AlertDialog(
+            onDismissRequest = { throwing = false },
+            title = { Text(stringResource(R.string.throw_question)) },
+            text = { Text(stringResource(R.string.throw_detail)) },
+            confirmButton = {
+                TextButton(
+                    {
+                        ending = true
+                        scope.launch { onFinished(RecordService.stop(context, keep = false)) }
+                    },
+                    enabled = !ending,
+                ) {
+                    Text(stringResource(R.string.throw_away), color = palette.heart)
+                }
+            },
+            dismissButton = {
+                TextButton({ throwing = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    else if (asking)
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text(stringResource(R.string.finish_question)) },
@@ -339,7 +376,7 @@ fun LiveScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Un
                 Text(
                     stringResource(
                         R.string.finish_detail,
-                        Format.kilometres(live.distance),
+                        if (live.located) Format.kilometres(live.distance) else Format.NONE,
                         Format.clock(active),
                     )
                 )
@@ -357,13 +394,7 @@ fun LiveScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Un
             },
             dismissButton = {
                 Row {
-                    TextButton(
-                        {
-                            ending = true
-                            scope.launch { onFinished(RecordService.stop(context, keep = false)) }
-                        },
-                        enabled = !ending,
-                    ) {
+                    TextButton({ throwing = true }, enabled = !ending) {
                         Text(stringResource(R.string.throw_away), color = palette.heart)
                     }
                     TextButton({ asking = false }) { Text(stringResource(R.string.go_on)) }

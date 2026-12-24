@@ -22,11 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +37,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,8 +46,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import at.stefl.kinora.BuildConfig
@@ -68,6 +70,7 @@ import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.palette
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -92,7 +95,8 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
         rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
             busy = true
-            scope.launch {
+            // Goes on when this page is left.
+            (context.applicationContext as KinoraApp).scope.launch(Dispatchers.Main) {
                 say(
                     Files.import(context, uris).let {
                         when {
@@ -214,6 +218,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             Choice(stringResource(R.string.import_files), stringResource(R.string.import_hint)) {
                 if (!busy) importing.launch(arrayOf("*/*"))
             }
+            Choice(stringResource(R.string.privacy), "") { open(Route.Privacy) }
             Choice(stringResource(R.string.bring_back), "") {
                 scope.launch {
                     val count = library.restoreDeleted()
@@ -252,21 +257,31 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
 
 @Composable
 private fun ProfileCard(profile: Profile, change: (Profile) -> Unit) {
-    var height by remember { mutableStateOf(profile.heightCm?.toInt()?.toString().orEmpty()) }
+    var height by rememberSaveable {
+        mutableStateOf(profile.heightCm?.toInt()?.toString().orEmpty())
+    }
     var weight by
-        remember(profile.weightKg) { mutableStateOf(profile.weightKg?.toString().orEmpty()) }
-    var born by remember { mutableStateOf(profile.birthYear?.toString().orEmpty()) }
-    var max by remember { mutableStateOf(profile.maxHeartRate?.toString().orEmpty()) }
-    val year = LocalDate.now().year
+        rememberSaveable(profile.weightKg) {
+            mutableStateOf(profile.weightKg?.toString().orEmpty())
+        }
+    var born by rememberSaveable { mutableStateOf(profile.birthYear?.toString().orEmpty()) }
+    var max by rememberSaveable { mutableStateOf(profile.maxHeartRate?.toString().orEmpty()) }
+    val years = LocalDate.now().year.let { it - 110.0..it - 5.0 }
     val next =
         Profile(
             profile.sex,
-            born.toIntOrNull()?.takeIf { it in year - 110..year - 5 },
-            height.toDoubleOrNull()?.takeIf { it in 80.0..250.0 },
-            weight.replace(',', '.').toDoubleOrNull()?.takeIf { it in 20.0..350.0 },
-            max.toIntOrNull()?.takeIf { it in 100..230 },
+            numberOf(born, years)?.toInt(),
+            numberOf(height, HEIGHTS),
+            numberOf(weight, WEIGHTS),
+            numberOf(max, RATES)?.toInt(),
             profile.restingHeartRate,
+            profile.measuredMaxHeartRate,
         )
+    val valid =
+        listOf(born to years, height to HEIGHTS, weight to WEIGHTS, max to RATES).all {
+            (text, range) ->
+            text.isBlank() || numberOf(text, range) != null
+        }
     Card(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.about_you), style = Type.title)
         Quiet(stringResource(R.string.about_you_hint), Modifier.padding(top = 4.dp))
@@ -288,30 +303,44 @@ private fun ProfileCard(profile: Profile, change: (Profile) -> Unit) {
             )
         }
         Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) {
-            Field(stringResource(R.string.born), born, Modifier.weight(1f)) { born = it }
-            Field(stringResource(R.string.height), height, Modifier.weight(1f)) { height = it }
+            NumberField(stringResource(R.string.born), born, years, Modifier.weight(1f)) {
+                born = it
+            }
+            NumberField(stringResource(R.string.height), height, HEIGHTS, Modifier.weight(1f)) {
+                height = it
+            }
         }
         Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) {
-            Field(stringResource(R.string.weight_kg), weight, Modifier.weight(1f)) { weight = it }
-            Field(stringResource(R.string.max_heart), max, Modifier.weight(1f)) { max = it }
+            NumberField(stringResource(R.string.weight_kg), weight, WEIGHTS, Modifier.weight(1f)) {
+                weight = it
+            }
+            NumberField(stringResource(R.string.max_heart), max, RATES, Modifier.weight(1f)) {
+                max = it
+            }
         }
-        if (next != profile) {
+        if (max.isBlank()) {
+            val usual = next.usualMaxHeartRate(LocalDate.now().year)
+            val measured = profile.measuredMaxHeartRate
+            Quiet(
+                when {
+                    measured != null && measured >= (usual ?: 0) ->
+                        stringResource(R.string.max_measured, measured)
+                    usual != null -> stringResource(R.string.max_usual, usual)
+                    else -> stringResource(R.string.max_unknown)
+                },
+                Modifier.padding(top = 8.dp),
+            )
+        }
+        if (valid && next != profile) {
             Spacer(Modifier.height(12.dp))
             Pill(stringResource(R.string.save), strong = true) { change(next) }
         }
     }
 }
 
-@Composable
-private fun Field(label: String, value: String, modifier: Modifier, change: (String) -> Unit) =
-    OutlinedTextField(
-        value,
-        change,
-        modifier,
-        label = { Text(label, maxLines = 1) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-    )
+private val HEIGHTS = 80.0..250.0
+private val WEIGHTS = 20.0..350.0
+private val RATES = 100.0..230.0
 
 @Composable
 private fun Stepper(
@@ -327,9 +356,15 @@ private fun Stepper(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, Modifier.weight(1f))
-        TextButton({ change((value - step).coerceIn(range)) }) { Text("−", style = Type.sentence) }
+        val less = stringResource(R.string.less, label)
+        val more = stringResource(R.string.more_of, label)
+        TextButton({ change((value - step).coerceIn(range)) }) {
+            Text("−", Modifier.semantics { contentDescription = less }, style = Type.sentence)
+        }
         Text(text, style = Type.title)
-        TextButton({ change((value + step).coerceIn(range)) }) { Text("+", style = Type.sentence) }
+        TextButton({ change((value + step).coerceIn(range)) }) {
+            Text("+", Modifier.semantics { contentDescription = more }, style = Type.sentence)
+        }
     }
 }
 
@@ -344,14 +379,33 @@ private fun Choice(title: String, text: String, onClick: () -> Unit) {
 @Composable
 internal fun Toggle(title: String, text: String, on: Boolean, change: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth()
+            .toggleable(on, role = Role.Switch, onValueChange = change)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title)
             if (text.isNotEmpty()) Quiet(text)
         }
-        Switch(on, change)
+        Switch(on, null)
+    }
+}
+
+/** What is read, what for, and where it goes. Health Connect links here too. */
+@Composable
+fun PrivacyScreen(onBack: () -> Unit) {
+    Page(stringResource(R.string.privacy), onBack) {
+        for ((title, text) in
+            listOf(
+                R.string.privacy_kept to R.string.privacy_kept_hint,
+                R.string.privacy_watch to R.string.privacy_watch_hint,
+                R.string.privacy_health to R.string.privacy_health_hint,
+                R.string.privacy_map to R.string.privacy_map_hint,
+            )) Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(title), style = Type.title)
+            Quiet(stringResource(text), Modifier.padding(top = 4.dp))
+        }
     }
 }
 

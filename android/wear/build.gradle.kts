@@ -21,6 +21,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // For one's own devices: as fast as a real release, without a key for it.
+            if (providers.gradleProperty("debugKey").isPresent)
+                signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -51,6 +54,7 @@ dependencies {
     implementation(libs.protolayout.material3)
     implementation(libs.concurrent.futures)
     implementation(libs.ongoing)
+    implementation(libs.work)
     implementation(libs.wear.compose.foundation)
     implementation(libs.wear.compose.material3)
     implementation(libs.activity.compose)

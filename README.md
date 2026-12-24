@@ -11,7 +11,8 @@ The hills in the picture of your day are your steps, hour by hour. The sun stand
 - **Record** runs, walks, hikes, rides and strength training, on the phone or on the watch alone
 - **While you train**, pages made for the sport: pace or speed, heart rate zones, the route, kilometres, laps, sets
 - **Afterwards** a corrected GPS track, splits, training load, fitness and fatigue, VO2max, best efforts
-- **All day** steps, floors, moving minutes, calories and heart rate; walks and runs you forgot to start
+- **All day** steps, floors, moving minutes, calories and heart rate; walks, runs and rides you forgot to start
+  become workouts by themselves, and workouts can be joined
 - **At night** when and how long you slept, with an estimate of the phases
 - **Connects** to heart rate straps such as the Polar Verity Sense, RENPHO scales and Health Connect
 - **Yours:** import GPX and TCX, export GPX, back up everything into one file
@@ -20,7 +21,8 @@ The name comes from the Kinora, an early hand-cranked viewer for moving pictures
 
 ## Where it is
 
-Young. It has run on emulators with made-up data, not yet on real watches, straps or scales. What comes next is in
+Young. It is tested on emulators with made-up data, and has been installed on a Pixel 9 Pro and a Pixel Watch 3 since
+2026-12-24. Real workouts, nights, straps and scales are still to be tried. What comes next is in
 the [plan](PLAN.md), what changed in the [changelog](CHANGELOG.md), and how every number is calculated in
 [spec/data.md](spec/data.md).
 
@@ -42,6 +44,9 @@ cd android
 | `watchface` | The watch face, Wear OS 5 or later |
 
 The phone app and the watch app must be signed with the same key, or they don't find each other.
+
+For your own devices build `./gradlew assembleRelease -PdebugKey`: signed with the debug key of your computer, and much
+faster than a debug build, above all on the watch.
 
 **Maps** come from [OpenFreeMap](https://openfreemap.org), without a key. For Google Maps, put
 `MAPS_API_KEY=…` into `~/.gradle/gradle.properties` before building. The map can be switched off in the

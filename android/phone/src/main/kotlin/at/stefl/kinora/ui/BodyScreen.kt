@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,7 +96,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val weight = rows(library, BodyKind.WEIGHT)
     val fat = rows(library, BodyKind.BODY_FAT)
     val vo2max = remember(workouts) { vo2maxLine(workouts) }
-    var weighing by remember { mutableStateOf(false) }
+    var weighing by rememberSaveable { mutableStateOf(false) }
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
     Column(
@@ -287,7 +288,7 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by library.settings.data.collectAsState()
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     var reading by remember { mutableStateOf<ScaleReading?>(null) }
     var found by remember { mutableStateOf<String?>(null) }
     val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
@@ -312,7 +313,7 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
             }
         }
     }
-    val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it in 20.0..350.0 }
+    val value = numberOf(text, 20.0..350.0)
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.weight)) },

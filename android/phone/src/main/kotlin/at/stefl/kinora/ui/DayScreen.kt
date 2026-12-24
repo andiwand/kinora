@@ -224,8 +224,8 @@ private fun headline(
         hour < 11 && sleep != null -> stringResource(R.string.say_short_night)
         hour < 11 -> stringResource(R.string.say_morning)
         steps >= settings.stepGoal -> stringResource(R.string.say_goal)
-        hour > 17 && steps < settings.stepGoal / 2 -> stringResource(R.string.say_evening_quiet)
         day?.measured != true -> stringResource(R.string.say_nothing_yet)
+        hour > 17 && steps < settings.stepGoal / 2 -> stringResource(R.string.say_evening_quiet)
         // The part of the goal that belongs to this hour, when the day goes from 7 to 21.
         steps >= settings.stepGoal * (hour - 7) / 14 * 0.8f -> stringResource(R.string.say_on_way)
         else -> stringResource(R.string.say_quiet)
@@ -359,11 +359,8 @@ fun WorkoutCard(row: WorkoutRow, date: Boolean = false, onClick: () -> Unit) {
                                 stringResource(R.string.km_value, Format.kilometres(row.metres))
                             else null,
                             Format.clock(row.movingMs),
-                            if (row.kind == Sport.RUN && row.metres > 50)
-                                stringResource(
-                                    R.string.per_km_value,
-                                    Format.pace(row.metres / (row.movingMs / 1000.0)),
-                                )
+                            if (row.kind == Sport.RUN && row.speed != null)
+                                stringResource(R.string.per_km_value, Format.pace(row.speed))
                             else null,
                         )
                         .joinToString(", ")
@@ -428,7 +425,7 @@ private fun DetectedCards(library: Library, open: (Route) -> Unit) {
                 Arrangement.spacedBy(10.dp),
             ) {
                 Pill(stringResource(R.string.keep_it), strong = true) {
-                    scope.launch { library.keep(row)?.let { open(Route.Workout(it)) } }
+                    scope.launch { library.keep(row)?.let { open(Route.Workout(it.workout)) } }
                 }
                 Pill(stringResource(R.string.not_a_workout)) {
                     scope.launch { library.store.answer(row.start, 2) }

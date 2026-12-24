@@ -53,6 +53,8 @@ Planned: `server/` (see PLAN.md).
   `./gradlew spotlessApply` formats (ktfmt, Kotlin style). Versions are in `gradle/libs.versions.toml`.
 - Install on an emulator only (`ANDROID_SERIAL`), because a phone or a watch can be connected. Real
   devices only when the user asks: they hold real health data.
+- For a real device build `assembleRelease -PdebugKey`: signed with the debug key, so it goes over an installed debug build
+  and keeps the data. A debug build is slow on the watch.
 - **Made-up data** for an emulator, debug builds only. The receiver refuses to run on a real device:
   `adb shell am broadcast -a at.stefl.kinora.DEMO -n at.stefl.kinora/at.stefl.kinora.shared.DemoReceiver`
 - **Every live page with the widest numbers**, to see whether the texts have room. Look at them after a change:

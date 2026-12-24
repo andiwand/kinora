@@ -61,6 +61,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                     float("weight"),
                     int("maxHeartRate"),
                     int("restingHeartRate"),
+                    int("measuredMaxHeartRate"),
                 ),
                 int("stepGoal") ?: d.stepGoal,
                 int("movingGoal") ?: d.movingGoal,
@@ -88,6 +89,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putFloat("weight", d.profile.weightKg?.toFloat() ?: 0f)
             putInt("maxHeartRate", d.profile.maxHeartRate ?: 0)
             putInt("restingHeartRate", d.profile.restingHeartRate ?: 0)
+            putInt("measuredMaxHeartRate", d.profile.measuredMaxHeartRate ?: 0)
             putInt("stepGoal", d.stepGoal)
             putInt("movingGoal", d.movingGoal)
             putInt("floorGoal", d.floorGoal)
@@ -117,6 +119,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 profile.weightKg?.let { put("weight", "$it") }
                 profile.maxHeartRate?.let { put("maxHeartRate", "$it") }
                 profile.restingHeartRate?.let { put("restingHeartRate", "$it") }
+                profile.measuredMaxHeartRate?.let { put("measuredMaxHeartRate", "$it") }
                 put("stepGoal", "$stepGoal")
                 put("movingGoal", "$movingGoal")
                 put("floorGoal", "$floorGoal")
@@ -131,8 +134,21 @@ class Settings private constructor(private val preferences: SharedPreferences) {
     fun fromPhone(values: Map<String, String>) {
         val message = values.toSortedMap().toString().hashCode()
         if (preferences.contains(MESSAGE) && preferences.getInt(MESSAGE, 0) == message) return
-        change { d -> d.with(values) }
-        preferences.edit { putInt(MESSAGE, message) }
+        // Another goal must not bring back a strap that was changed here since.
+        val strap = values["strapAddress"]
+        val own = state.value.strapAddress
+        val changed =
+            if (preferences.contains(PHONE_STRAP)) strap != preferences.getString(PHONE_STRAP, null)
+            else own == null || !preferences.contains(MESSAGE)
+        change { d ->
+            val new = d.with(values)
+            if (strap == null || !changed) new
+            else new.copy(strapAddress = strap, strapName = values["strapName"])
+        }
+        preferences.edit {
+            putInt(MESSAGE, message)
+            if (strap != null) putString(PHONE_STRAP, strap)
+        }
     }
 
     private fun SettingsData.with(values: Map<String, String>): SettingsData {
@@ -146,21 +162,20 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                     values["weight"]?.toDoubleOrNull(),
                     values["maxHeartRate"]?.toIntOrNull(),
                     values["restingHeartRate"]?.toIntOrNull(),
+                    values["measuredMaxHeartRate"]?.toIntOrNull(),
                 ),
             stepGoal = values["stepGoal"]?.toIntOrNull() ?: d.stepGoal,
             movingGoal = values["movingGoal"]?.toIntOrNull() ?: d.movingGoal,
             floorGoal = values["floorGoal"]?.toIntOrNull() ?: d.floorGoal,
             weekGoalKm = values["weekGoal"]?.toIntOrNull() ?: d.weekGoalKm,
             splitBuzz = values["splitBuzz"]?.toBoolean() ?: d.splitBuzz,
-            // The watch may know a strap of its own.
-            strapAddress = values["strapAddress"] ?: d.strapAddress,
-            strapName = values["strapName"] ?: d.strapName,
         )
     }
 
     companion object {
         const val FILE = "settings"
         private const val MESSAGE = "message"
+        private const val PHONE_STRAP = "phoneStrap"
         @Volatile private var instance: Settings? = null
 
         fun of(context: Context): Settings =

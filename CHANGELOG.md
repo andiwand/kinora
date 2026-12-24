@@ -4,7 +4,15 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
-Not tried with real devices yet: everything below was tested on emulators, with made-up data.
+Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
+
+- The watch starts a workout from six buttons with icons, and the watch face has a button that leads there. Everything
+  on the face but the weather can be tapped.
+- The watch has a page for your strap: whether it is connected, its pulse, and a search for another one.
+- Your highest heart rate is learned from your workouts. What you type in the settings always counts first.
+- Throwing a workout away and removing shoes or a bike ask first.
+- A distance you typed in, titles and shoes survive joining workouts and taking them apart.
+- A page in the settings says where your data is kept and where it goes.
 
 - Walks, runs and rides of ten minutes and more become workouts even when you didn't press start,
   without a route. For a ride you can enter the distance. Delete what you don't want, or switch it off in the settings to be asked first.
@@ -14,7 +22,7 @@ Not tried with real devices yet: everything below was tested on emulators, with 
   the end of their usual life.
 - A website, with a page about privacy.
 - A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
-- The watch face: the time, the date, weather, heart rate, steps with the goal as a ring, calories,
+- The watch face: the time, the date, weather, heart rate, steps with the goal as a line, calories,
   floors and battery, above the hills of your day. Rain and snow show in the sky.
 - An icon: the shore of the app.
 - The phone app: the day as a landscape with hills where you moved, training with load and best

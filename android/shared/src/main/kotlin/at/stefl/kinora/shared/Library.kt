@@ -25,12 +25,14 @@ import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
 import at.stefl.kinora.core.joinSleep
 import at.stefl.kinora.core.merge
+import at.stefl.kinora.core.mostlyAtOnce
 import at.stefl.kinora.core.night
 import at.stefl.kinora.core.readRecording
 import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.core.vo2maxOf
+import at.stefl.kinora.core.wholeMinutes
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
@@ -52,7 +54,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 1
+private const val METHOD = 2
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -100,6 +102,11 @@ class Library private constructor(context: Context) {
             putInt("boot", boot)
             putInt("times", 0)
         }
+
+    /** Nobody else takes the recording in from here on. */
+    fun claim(id: String) {
+        active += id
+    }
 
     fun repeated() = memory.edit(commit = true) { putInt("times", memory.getInt("times", 0) + 1) }
 
@@ -195,12 +202,20 @@ class Library private constructor(context: Context) {
             // One device had two parts, and this recording shows that they belong together.
             same.drop(1).forEach { unite(workout, it) }
             calculate(workout)
-            store.withdrawDetected(
-                info.startedAt / 60_000,
-                (info.startedAt + duration) / 60_000,
-            )
+            withdraw(info.startedAt, duration)
         }
         return workout
+    }
+
+    /** What was noticed isn't news any more when most of it was recorded. */
+    private suspend fun withdraw(startedAt: Long, durationMs: Long, except: Sport? = null) {
+        val from = startedAt / 60_000
+        for (row in store.detectedBetween(from, from + durationMs / 60_000 + 1)) if (
+            row.answer == OPEN &&
+                row.sport != except?.name &&
+                mostlyAtOnce(startedAt, durationMs, row.startedAt, row.durationMs)
+        )
+            store.answer(row.start, WITHDRAWN)
     }
 
     /** Moves the recordings of [other] to [workout], with what the user said about them. */
@@ -287,7 +302,7 @@ class Library private constructor(context: Context) {
         val recorded = all.filter { !it.info.noticed }
         val parts = all.filter { part -> !part.info.noticed || recorded.none { it.overlaps(part) } }
         if (parts.isEmpty()) return null
-        val merged = merge(parts)
+        val merged = merge(parts.map(::wholeMinutes))
         val row = store.workout(workout)
         return if (row?.sportEdited == true) merged.copy(info = merged.info.copy(sport = row.kind))
         else merged
@@ -303,20 +318,20 @@ class Library private constructor(context: Context) {
         info.startedAt < other.info.startedAt + other.durationMs &&
             other.info.startedAt < info.startedAt + durationMs
 
-    /** The distance of the parts that were only noticed, and have no route to measure. */
-    private suspend fun noticedMetres(workout: String): Double {
-        val rows = store.recordingsOf(workout)
-        val recorded = rows.filter { !it.info().noticed }
-        return rows
-            .filter { part ->
-                part.info().noticed &&
-                    recorded.none {
-                        it.startedAt < part.startedAt + part.durationMs &&
-                            part.startedAt < it.startedAt + it.durationMs
-                    }
-            }
-            .sumOf { store.detectedMetres(it.startedAt / 60_000) ?: 0.0 }
+    /** Recordings of the same time without a route, and the distance that is known all the same. */
+    data class Routeless(val parts: List<RecordingRow>, val activeMs: Long) {
+        // What was recorded knows better than what was only noticed at the same time.
+        val metres: Double?
+            get() = parts.sortedBy { it.info().noticed }.firstNotNullOfOrNull { it.metres }
     }
+
+    suspend fun routeless(workout: String): List<Routeless> =
+        stretchesOf(workout).mapNotNull { stretch ->
+            val parts = stretch.mapNotNull { read(it.id) }
+            if (parts.isEmpty() || parts.any { it.track.size > 1 }) return@mapNotNull null
+            val whole = merge(parts)
+            Routeless(stretch, whole.durationMs - whole.pauses().sumOf { it.last - it.first })
+        }
 
     /** Calculates a workout from its files again. What the user said about it stays. */
     private suspend fun calculate(id: String) {
@@ -324,7 +339,9 @@ class Library private constructor(context: Context) {
         val old = store.workout(id)
         val usual =
             if (old == null) gearFor(recording.info.sport, recording.info.startedAt) else null
-        val noticed = noticedMetres(id)
+        val beside = routeless(id)
+        val typed = beside.sumOf { it.metres ?: 0.0 }
+        val unknownMs = beside.filter { it.metres == null }.sumOf { it.activeMs }
         val profile = profile()
         val year = yearOf(recording.info.startedAt)
         val row =
@@ -338,10 +355,8 @@ class Library private constructor(context: Context) {
                     sport = sport.name,
                     durationMs = result.durationMs,
                     movingMs = result.movingMs,
-                    // Without a route the distance is the one the step counter knew.
-                    metres =
-                        if (result.distance > 0) result.distance + noticed
-                        else old?.metres ?: noticed,
+                    metres = result.distance + typed,
+                    measuredMs = (result.movingMs - unknownMs).coerceAtLeast(0),
                     climbed = result.climbed,
                     energy = result.energy,
                     load = result.load,
@@ -367,19 +382,36 @@ class Library private constructor(context: Context) {
         store.workouts().forEach { recalculate(it.id) }
     }
 
-    /** @param metres only counts where no distance was measured. */
+    /** @param metres the whole distance. Only the parts without a route take it. */
     suspend fun rename(id: String, title: String?, sport: Sport, metres: Double? = null) = said {
         val row = store.workout(id) ?: return@said
         store.putWorkout(
             row.copy(
                 title = title?.trim()?.ifEmpty { null },
-                metres = metres ?: row.metres,
                 sport = sport.name,
                 sportEdited = row.sportEdited || row.sport != sport.name,
                 gear = if (stillFits(row.gear, sport)) row.gear else gearFor(sport, row.startedAt),
             )
         )
-        if (row.sport != sport.name) calculate(id)
+        if (metres != null) share(id, metres)
+        if (metres != null || row.sport != sport.name) calculate(id)
+    }
+
+    /** Shares what the routes didn't measure among the parts without one. */
+    private suspend fun share(id: String, metres: Double) {
+        val parts = routeless(id)
+        val measured = (store.workout(id)?.metres ?: 0.0) - parts.sumOf { it.metres ?: 0.0 }
+        val rest = (metres - measured).coerceAtLeast(0.0)
+        val weights =
+            if (parts.all { (it.metres ?: 0.0) > 0 }) parts.map { it.metres!! }
+            else parts.map { it.activeMs.toDouble() }
+        val all = weights.sum()
+        for ((part, weight) in parts.zip(weights)) {
+            val own = if (rest > 0 && all > 0) rest * weight / all else null
+            part.parts.forEachIndexed { i, row ->
+                store.setRecordedMetres(row.id, own.takeIf { i == 0 })
+            }
+        }
     }
 
     // Joining
@@ -404,17 +436,13 @@ class Library private constructor(context: Context) {
     }
 
     private suspend fun joinNow(id: String, other: String) {
-        val both = listOfNotNull(store.workout(id), store.workout(other))
-        if (both.size < 2) return
-        for (row in both) if (row.shape.isEmpty())
-            // The user may have typed the distance in, and it belongs to this part.
-            store
-                .recordingsOf(row.id)
-                .singleOrNull()
-                ?.takeIf { it.info().noticed }
-                ?.let { store.setDetectedMetres(it.startedAt / 60_000, row.metres) }
+        if (id == other) return
+        for (row in listOf(id, other).map { store.workout(it) ?: return }) {
+            // One that was joined already remembers the others.
+            val first = store.recordingsOf(row.id).firstOrNull() ?: continue
+            store.setSaid(first.id, row.title, row.sport.takeIf { row.sportEdited }, row.gear)
+        }
         unite(id, other)
-        store.workout(id)?.let { store.putWorkout(it.copy(metres = both.sumOf { w -> w.metres })) }
         calculate(id)
     }
 
@@ -429,13 +457,35 @@ class Library private constructor(context: Context) {
         if (all.size < 2) return@said
         database.withTransaction {
             for (stretch in all.drop(1)) {
-                val first = stretch.first().id
-                val new = if (store.workout(first) == null) first else UUID.randomUUID().toString()
+                val said = stretch.first()
+                val new =
+                    if (store.workout(said.id) == null) said.id else UUID.randomUUID().toString()
                 stretch.forEach { store.moveRecording(it.id, new) }
+                store.putWorkout(
+                    WorkoutRow(
+                        new,
+                        said.startedAt,
+                        said.saidSport ?: said.sport,
+                        title = said.saidTitle,
+                        sportEdited = said.saidSport != null,
+                        gear = said.saidGear,
+                    )
+                )
                 calculate(new)
-                if (store.workout(new)?.sport == row.sport) store.setGear(new, row.gear)
             }
-            store.putWorkout(row.copy(metres = noticedMetres(id)))
+            // What was said since then stays here, but not what came from the others.
+            val said = all.first().first()
+            val others = all.drop(1).map { it.first() }
+            val chosen = row.sportEdited && others.none { it.saidSport == row.sport }
+            store.putWorkout(
+                row.copy(
+                    title =
+                        if (others.any { it.saidTitle == row.title }) said.saidTitle else row.title,
+                    sport = if (chosen) row.sport else said.saidSport ?: said.sport,
+                    sportEdited = chosen || said.saidSport != null,
+                    gear = if (others.any { it.saidGear == row.gear }) said.saidGear else row.gear,
+                )
+            )
             calculate(id)
         }
     }
@@ -561,6 +611,23 @@ class Library private constructor(context: Context) {
         return given.copy(weightKg = weight, restingHeartRate = resting)
     }
 
+    /**
+     * The maximum heart rate follows the workouts of the last two years. Zones and load depend on
+     * it, so a new one means calculating again.
+     */
+    suspend fun learnMaximum() {
+        val from = System.currentTimeMillis() - 730 * 24 * 3_600_000L
+        val highest = store.highestHeartRate(from)
+        val old = settings.data.value.profile
+        if (highest == old.measuredMaxHeartRate) return
+        settings.change { d ->
+            d.copy(profile = d.profile.copy(measuredMaxHeartRate = highest))
+        }
+        val year = LocalDate.now().year
+        if (settings.data.value.profile.maxHeartRateOr(year) != old.maxHeartRateOr(year))
+            recalculateAll()
+    }
+
     // Days
 
     fun watchDay(date: LocalDate): Flow<DayResult> {
@@ -652,40 +719,71 @@ class Library private constructor(context: Context) {
                         )
                     )
                 )
+        }
+        look(today.minusDays(days).firstMinute())
+    }
 
-            val workouts = store.recordingsBetween((start - 24 * 60) * 60_000, end * 60_000)
-            for (found in detect(rows.filter { it.minute >= start })) {
-                // Not while it still goes on, and not what was recorded anyway.
-                if (found.to > nowMinute() - 5) continue
-                val from = found.from * 60_000
-                val to = found.to * 60_000
-                if (workouts.any { it.startedAt < to && it.startedAt + it.durationMs > from })
-                    continue
-                if (store.detectedBetween(found.from, found.to).isNotEmpty()) continue
-                store.addDetected(
-                    DetectedRow(found.from, found.to, found.sport.name, found.steps, found.metres)
-                )
+    /** Walks and runs nobody recorded, since a minute. One may go on after midnight. */
+    private suspend fun look(since: Long) {
+        val now = nowMinute()
+        val rows = store.minutes(since, now + 1).map { it.toMinute() }
+        val recordings = store.recordingsBetween((since - 24 * 60) * 60_000, now * 60_000)
+        for (found in detect(rows)) {
+            // Not while it still goes on, and not what was recorded anyway.
+            if (found.to > now - 5) continue
+            val from = found.from * 60_000
+            val length = found.to * 60_000 - from
+            if (recordings.any { mostlyAtOnce(it.startedAt, it.durationMs, from, length) }) continue
+            lock.withLock {
+                // The rest of a walk may arrive later, for example from the watch.
+                val known = store.detectedBetween(found.from, found.to)
+                if (known.any { it.answer != OPEN || it.sport == Sport.RIDE.name }) return@withLock
+                if (known.any { it.start <= found.from && it.stop >= found.to }) return@withLock
+                database.withTransaction {
+                    known.forEach { store.removeDetected(it.start) }
+                    store.putDetected(
+                        DetectedRow(
+                            found.from,
+                            found.to,
+                            found.sport.name,
+                            found.steps,
+                            found.metres,
+                        )
+                    )
+                }
             }
         }
     }
 
     /** A ride somebody noticed. A stop of up to ten minutes doesn't end it. */
     suspend fun noticeRide(from: Long, to: Long) = lock.withLock {
+        val length = (to - from) * 60_000
+        val recorded =
+            store.recordingsBetween((from - 24 * 60) * 60_000, to * 60_000).any {
+                mostlyAtOnce(it.startedAt, it.durationMs, from * 60_000, length)
+            }
+        if (recorded) return@withLock
         val before = store.openRide(from - 10)?.takeIf { it.start <= from }
         // Rough ground looks like steps.
-        store.withdrawDetected(from, to, Sport.RIDE.name)
+        withdraw(from * 60_000, length, except = Sport.RIDE)
         if (before != null) store.extendDetected(before.start, maxOf(before.stop, to))
-        else store.addDetected(DetectedRow(from, to, Sport.RIDE.name, 0, 0.0))
+        else if (store.detected(from)?.answer in setOf(null, WITHDRAWN))
+            store.putDetected(DetectedRow(from, to, Sport.RIDE.name, 0, 0.0))
     }
 
     /**
      * Makes workouts of the walks and runs that were noticed, unless the user wants to be asked. It
-     * waits half an hour for a recording, or for the heart rate from the watch.
+     * waits half an hour for a recording, and some hours for a watch that is out of reach.
      */
     suspend fun addNoticed() {
         if (!settings.data.value.addNoticed) return
-        for (row in store.openDetected(nowMinute() - 2 * 24 * 60, nowMinute() - 30)) {
-            val workout = keep(row)?.let { store.workout(it) } ?: continue
+        val now = nowMinute()
+        val watch = store.lastMinute(Source.WATCH.key.toString()) ?: 0
+        for (row in store.openDetected(now - 2 * 24 * 60, now - 30)) {
+            // The watch was worn, and may still know more about it.
+            if (watch in now - 24 * 60 until row.stop && now - row.stop < 6 * 60) continue
+            val kept = keep(row)?.takeIf { it.new } ?: continue
+            val workout = store.workout(kept.workout) ?: continue
             // Somebody forgot to start again after a stop, or stopped too early.
             val near =
                 neighbours(workout).firstOrNull {
@@ -695,42 +793,61 @@ class Library private constructor(context: Context) {
         }
     }
 
+    /** The workout of something noticed, and whether it had to be made. */
+    data class Kept(val workout: String, val new: Boolean)
+
     /**
      * Turns a walk nobody recorded into a workout, from the minutes. It has no route. When a
      * recording of it arrived in the meantime, that one is the workout.
      */
-    suspend fun keep(detected: DetectedRow): String? {
-        val start = detected.start * 60_000
-        val stop = detected.stop * 60_000
-        val recorded =
-            store.recordingsBetween(start - 24 * 3_600_000L, stop).firstOrNull {
-                it.startedAt + it.durationMs > start && store.workout(it.workout)?.deleted == false
-            }
-        if (recorded != null) {
-            store.answer(detected.start, WITHDRAWN)
-            return recorded.workout
+    suspend fun keep(detected: DetectedRow): Kept? {
+        var start = detected.startedAt
+        var stop = start + detected.durationMs
+        val recorded = store.recordingsBetween(start - 24 * 3_600_000L, stop)
+        val same = recorded.filter {
+            mostlyAtOnce(it.startedAt, it.durationMs, start, detected.durationMs)
         }
-        val minutes = store.minutes(detected.start, detected.stop).map { it.toMinute() }
+        if (same.isNotEmpty()) {
+            store.answer(detected.start, WITHDRAWN)
+            // One the user deleted doesn't come back this way.
+            return same
+                .firstOrNull { store.workout(it.workout)?.deleted == false }
+                ?.let { Kept(it.workout, new = false) }
+        }
+        // Someone pressed start late or stopped early: only the rest is new.
+        for (row in recorded) {
+            val end = row.startedAt + row.durationMs
+            if (row.startedAt >= stop || end <= start) continue
+            if (row.startedAt <= start) start = (end + 59_999) / 60_000 * 60_000
+            else stop = row.startedAt / 60_000 * 60_000
+        }
+        if (stop - start < 10 * 60_000) {
+            store.answer(detected.start, WITHDRAWN)
+            return null
+        }
+        val part = (stop - start).toDouble() / detected.durationMs
+        val minutes = store.minutes(start / 60_000, stop / 60_000).map { it.toMinute() }
         val heart = mutableListOf<Sample>()
         val steps = mutableListOf<Sample>()
         var sum = 0
-        for ((time, group) in
-            minutes.groupBy { (it.minute - detected.start) * 60_000 }.toSortedMap()) {
+        for ((time, group) in minutes.groupBy { it.minute * 60_000 - start }.toSortedMap()) {
             group
                 .filter { it.heartRate != null }
                 .minByOrNull { it.source.ordinal }
-                ?.heartRate
                 ?.let {
-                    heart += Sample(time, it.toDouble(), Source.WATCH)
+                    heart += Sample(time, it.heartRate!!.toDouble(), it.source)
                 }
             if (detected.sport == Sport.RIDE.name) continue
-            sum += group.maxOf { it.steps }
-            steps += Sample(time + 60_000, sum.toDouble(), Source.WATCH)
+            val most = group.maxBy { it.steps }
+            sum += most.steps
+            steps += Sample(time + 60_000, sum.toDouble(), most.source)
         }
         val info =
             RecordingInfo(
                 RecordingInfo.NOTICED + detected.start,
-                Source.WATCH,
+                // Whoever counted most of it. Rides are noticed by the phone.
+                steps.groupingBy { it.source }.eachCount().maxByOrNull { it.value }?.key
+                    ?: Source.PHONE,
                 Sport.valueOf(detected.sport),
                 start,
                 ZoneId.systemDefault().id,
@@ -744,13 +861,18 @@ class Library private constructor(context: Context) {
                     listOf(Mark(stop - start, MarkType.END)),
                 )
             ) ?: return null
-        store.answer(detected.start, 1)
-        store.setMetresIfNone(workout, detected.metres)
-        return workout
+        store.answer(detected.start, KEPT)
+        if (detected.metres > 0) {
+            store.setRecordedMetres(info.id, detected.metres * part)
+            recalculate(workout)
+        }
+        return Kept(workout, new = true)
     }
 
     companion object {
         const val FOLDER = "recordings"
+        private const val OPEN = 0
+        private const val KEPT = 1
         private const val WITHDRAWN = 3
         /** Longer than that, and nobody is still running. */
         private const val RESUME_WITHIN_MS = 30 * 60_000L

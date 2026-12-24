@@ -1,6 +1,7 @@
 package at.stefl.kinora.shared
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.vector.ImageVector
 import at.stefl.kinora.core.Sport
 
 @get:StringRes
@@ -13,6 +14,17 @@ val Sport.label: Int
             Sport.RIDE -> R.string.sport_ride
             Sport.STRENGTH -> R.string.sport_strength
             Sport.OTHER -> R.string.sport_other
+        }
+
+val Sport.icon: ImageVector
+    get() =
+        when (this) {
+            Sport.RUN -> Icons.Run
+            Sport.WALK -> Icons.Walk
+            Sport.HIKE -> Icons.Hike
+            Sport.RIDE -> Icons.Ride
+            Sport.STRENGTH -> Icons.Strength
+            Sport.OTHER -> Icons.Other
         }
 
 /** The names of the heart rate zones, from very easy to very hard. */

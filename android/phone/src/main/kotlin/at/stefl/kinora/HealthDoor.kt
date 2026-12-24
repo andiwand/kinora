@@ -32,6 +32,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * Health Connect is a door, not our storage: weight, variability and nights of other apps come in,
@@ -46,10 +47,33 @@ class HealthDoor(private val context: Context) {
 
     suspend fun allowed(): Set<String> = client.permissionController.getGrantedPermissions()
 
+    /**
+     * Whatever Health Connect answers, the app goes on. It may be updating, refuse a permission
+     * taken back a moment ago, or not like a value.
+     */
+    private suspend fun quietly(what: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: RemoteException) {
+            Log.w("Kinora", "Health Connect: $what", e)
+        } catch (e: IOException) {
+            Log.w("Kinora", "Health Connect: $what", e)
+        } catch (e: SecurityException) {
+            Log.w("Kinora", "Health Connect: $what", e)
+        } catch (e: IllegalArgumentException) {
+            Log.w("Kinora", "Health Connect: $what", e)
+        } catch (e: IllegalStateException) {
+            // Being cancelled is one of these too, and has to get through.
+            if (e is CancellationException) throw e
+            // Too many requests in a short time. The next round gets the rest.
+            Log.w("Kinora", "Health Connect: $what", e)
+        }
+    }
+
     /** Reads and writes what the user allowed. Doing it twice changes nothing. */
     suspend fun exchange(days: Long = 30) {
         if (!available) return
-        try {
+        quietly("exchange") {
             val allowed = allowed()
             val since = Instant.now().minus(days, ChronoUnit.DAYS)
             if (READ_WEIGHT in allowed)
@@ -77,13 +101,6 @@ class HealthDoor(private val context: Context) {
             }
             if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since))
             if (WRITE_EXERCISE in allowed) give(since, allowed)
-        } catch (e: RemoteException) {
-            Log.w("Kinora", "Health Connect", e)
-        } catch (e: IOException) {
-            Log.w("Kinora", "Health Connect", e)
-        } catch (e: IllegalStateException) {
-            // Too many requests in a short time. The next round gets the rest.
-            Log.w("Kinora", "Health Connect", e)
         }
     }
 
@@ -95,21 +112,41 @@ class HealthDoor(private val context: Context) {
     private suspend fun give(since: Instant, allowed: Set<String>) {
         val given = context.getSharedPreferences("health", Context.MODE_PRIVATE)
         val workouts = library.store.workouts()
-        for (row in workouts.filter { it.startedAt >= since.toEpochMilli() }) {
+        // What was given once is kept up to date, however old it is.
+        for (row in
+            workouts.filter {
+                it.startedAt >= since.toEpochMilli() || given.contains(it.id)
+            }) {
             // The way of calculating may change without changing a number.
             val content = "${row.copy(method = 0)} ${allowed.sorted()}".hashCode()
             if (given.contains(row.id) && given.getInt(row.id, 0) == content) continue
-            write(row, allowed, System.currentTimeMillis())
-            given.edit { putInt(row.id, content) }
+            quietly("workout") {
+                write(row, allowed, System.currentTimeMillis())
+                given.edit { putInt(row.id, content) }
+            }
         }
         for (id in given.all.keys - workouts.map { it.id }.toSet()) {
-            client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf("$id-session"))
-            if (WRITE_DISTANCE in allowed)
-                client.deleteRecords(DistanceRecord::class, emptyList(), listOf("$id-distance"))
-            if (WRITE_HEART in allowed)
-                client.deleteRecords(HeartRateRecord::class, emptyList(), listOf("$id-heart"))
-            given.edit { remove(id) }
+            quietly("deleting") {
+                client.deleteRecords(
+                    ExerciseSessionRecord::class,
+                    emptyList(),
+                    listOf("$id-session"),
+                )
+                dropDistance(id, allowed)
+                dropHeart(id, allowed)
+                given.edit { remove(id) }
+            }
         }
+    }
+
+    private suspend fun dropDistance(id: String, allowed: Set<String>) {
+        if (WRITE_DISTANCE in allowed)
+            client.deleteRecords(DistanceRecord::class, emptyList(), listOf("$id-distance"))
+    }
+
+    private suspend fun dropHeart(id: String, allowed: Set<String>) {
+        if (WRITE_HEART in allowed)
+            client.deleteRecords(HeartRateRecord::class, emptyList(), listOf("$id-heart"))
     }
 
     private suspend inline fun <reified T : Record> foreign(since: Instant): List<T> {
@@ -170,19 +207,21 @@ class HealthDoor(private val context: Context) {
     }
 
     suspend fun writeWeight(time: Long, kilograms: Double) {
-        if (!available || !library.settings.data.value.healthConnect || WRITE_WEIGHT !in allowed())
-            return
+        if (!available || !library.settings.data.value.healthConnect) return
         val at = Instant.ofEpochMilli(time)
-        client.insertRecords(
-            listOf(
-                WeightRecord(
-                    at,
-                    ZoneId.systemDefault().rules.getOffset(at),
-                    Mass.kilograms(kilograms),
-                    Metadata.manualEntry("weight-$time"),
+        quietly("weight") {
+            if (WRITE_WEIGHT !in allowed()) return@quietly
+            client.insertRecords(
+                listOf(
+                    WeightRecord(
+                        at,
+                        ZoneId.systemDefault().rules.getOffset(at),
+                        Mass.kilograms(kilograms),
+                        Metadata.manualEntry("weight-$time"),
+                    )
                 )
             )
-        )
+        }
     }
 
     private suspend fun write(row: WorkoutRow, allowed: Set<String>, version: Long) {
@@ -231,6 +270,9 @@ class HealthDoor(private val context: Context) {
                         metadata("heart"),
                     )
         }
+        // It may have had a distance or a heart rate before.
+        if (records.none { it is DistanceRecord }) dropDistance(row.id, allowed)
+        if (records.none { it is HeartRateRecord }) dropHeart(row.id, allowed)
         client.insertRecords(records)
     }
 

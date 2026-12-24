@@ -295,4 +295,94 @@ class WorkoutTest {
         assertEquals(6000.0, result.distance, 60.0)
         assertEquals(1_200_000.0, result.movingMs.toDouble(), 30_000.0)
     }
+
+    @Test
+    fun aHeightChangedInABreakIsNotClimbed() {
+        fun up(from: Double) =
+            (0..300).map { i ->
+                TrackPoint(i * 1000L, 48.0 + i * 3 * METRE, 16.0, from + i * 0.1, 3.0)
+            }
+        fun part(id: String, startedAt: Long, height: Double) =
+            Recording(
+                RecordingInfo(id, Source.PHONE, Sport.RIDE, startedAt, "UTC"),
+                up(height),
+                marks = listOf(Mark(300_000, MarkType.END)),
+            )
+        // A lift goes 500 metres up in between.
+        val whole = merge(listOf(part("a", 0, 200.0), part("b", 3_600_000, 730.0)))
+        assertEquals(60.0, analyse(whole, profile, 2026).climbed!!, 10.0)
+    }
+
+    @Test
+    fun aNoticedWalkCountsItsWholeHeartRate() {
+        val recording =
+            Recording(
+                RecordingInfo("${RecordingInfo.NOTICED}1", Source.WATCH, Sport.WALK, 0, "UTC"),
+                streams =
+                    mapOf(
+                        Stream.HEART_RATE to
+                            (0 until 20).map { Sample(it * 60_000L, 110.0, Source.WATCH) }
+                    ),
+                marks = listOf(Mark(20 * 60_000L, MarkType.END)),
+            )
+        val result = analyse(wholeMinutes(recording), profile, 2026)
+        assertEquals(20 * 60_000.0, result.zonesMs.sum().toDouble(), 15_000.0)
+        assertNotNull(result.load)
+    }
+
+    @Test
+    fun twoServicesKnowTheSameWorkout() {
+        val a = RecordingInfo("a", Source.IMPORT, Sport.RUN, 0, "UTC")
+        assertTrue(sameWorkout(a, 1_800_000, a.copy(id = "b", startedAt = 5_000), 1_790_000))
+    }
+
+    @Test
+    fun aBarometerThatStartsLaterFitsTheRoute() {
+        val track =
+            (0..1200).map { i ->
+                TrackPoint(i * 1000L, 48.0 + i * 3 * METRE, 16.0, 200.0 + i * 0.1, 3.0)
+            }
+        fun pressureAt(height: Double) = 1013.25 * Math.pow(1 - height / 44_330, 5.255)
+        val pressure =
+            (600..1200).map {
+                Sample(it * 1000L, pressureAt(200.0 + it * 0.1), Source.WATCH)
+            }
+        val result =
+            analyse(
+                Recording(
+                    RecordingInfo("a", Source.WATCH, Sport.RIDE, 0, "UTC"),
+                    track,
+                    mapOf(Stream.PRESSURE to pressure),
+                    listOf(Mark(1_200_000, MarkType.END)),
+                ),
+                profile,
+                2026,
+            )
+        assertEquals(320.0, result.moments.mapNotNull { it.altitude }.max(), 4.0)
+    }
+
+    @Test
+    fun aSlipOfTheSensorIsNoMaximum() {
+        val heart =
+            (0..600).map { Sample(it * 1000L, if (it == 300) 214.0 else 150.0, Source.WATCH) }
+        val recording =
+            Recording(
+                RecordingInfo("a", Source.WATCH, Sport.RUN, 0, "UTC"),
+                streams = mapOf(Stream.HEART_RATE to heart),
+                marks = listOf(Mark(600_000, MarkType.END)),
+            )
+        assertEquals(150, analyse(recording, profile, 2026).highestHeartRate)
+    }
+
+    @Test
+    fun theMaximumIsTheUsersThenTheHigherOne() {
+        val born = Profile(birthYear = 1990)
+        assertEquals(183, born.maxHeartRateOr(2026))
+        assertEquals(183, born.copy(measuredMaxHeartRate = 170).maxHeartRateOr(2026))
+        assertEquals(191, born.copy(measuredMaxHeartRate = 191).maxHeartRateOr(2026))
+        assertEquals(
+            180,
+            born.copy(measuredMaxHeartRate = 191, maxHeartRate = 180).maxHeartRateOr(2026),
+        )
+    }
 }

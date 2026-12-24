@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -60,6 +62,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -128,17 +132,40 @@ fun Pill(
             .clip(CircleShape)
             .background(if (strong) palette.lake else palette.pale)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp),
+            .padding(horizontal = 22.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text,
             style = Type.button,
             color = if (strong) palette.onLake else palette.text,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
         )
     }
 }
+
+/** What was typed as a number, with a comma or a point. Null when it is none or out of [range]. */
+fun numberOf(text: String, range: ClosedFloatingPointRange<Double>): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in range }
+
+/** A field for a number. It turns red when it can't be one, and empty always is allowed. */
+@Composable
+fun NumberField(
+    label: String,
+    value: String,
+    range: ClosedFloatingPointRange<Double>,
+    modifier: Modifier = Modifier,
+    change: (String) -> Unit,
+) =
+    OutlinedTextField(
+        value,
+        change,
+        modifier,
+        label = { Text(label, maxLines = 1) },
+        singleLine = true,
+        isError = value.isNotBlank() && numberOf(value, range) == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
 
 @Composable
 fun IconButton(icon: ImageVector, label: String, tint: Color = palette.text, onClick: () -> Unit) {
