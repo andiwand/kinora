@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sport_run">Run</string>
+    <string name="sport_walk">Walk</string>
+    <string name="sport_hike">Hike</string>
+    <string name="sport_ride">Ride</string>
+    <string name="sport_strength">Strength</string>
+    <string name="sport_other">Other</string>
+    <string name="live_pace">per km</string>
+    <string name="live_speed">km/h</string>
+    <string name="live_distance">km</string>
+    <string name="live_time">time</string>
+    <string name="live_heart">bpm</string>
+    <string name="live_average_pace">average pace</string>
+    <string name="live_average_speed">average km/h</string>
+    <string name="live_top_speed">top km/h</string>
+    <string name="live_split_pace">this km</string>
+    <string name="live_last_split">last km</string>
+    <string name="live_cadence">steps/min</string>
+    <string name="live_steps">steps</string>
+    <string name="live_climbed">m climbed</string>
+    <string name="live_descended">m down</string>
+    <string name="live_altitude">m height</string>
+    <string name="live_average_heart">average</string>
+    <string name="live_highest_heart">highest</string>
+    <string name="live_energy">kcal</string>
+    <string name="live_lap_time">this lap</string>
+    <string name="live_lap_distance">km this lap</string>
+    <string name="zone_0">Very easy</string>
+    <string name="zone_1">Easy</string>
+    <string name="zone_2">Steady</string>
+    <string name="zone_3">Hard</string>
+    <string name="zone_4">Very hard</string>
+</resources>

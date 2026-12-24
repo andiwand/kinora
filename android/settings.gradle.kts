@@ -19,6 +19,9 @@ rootProject.name = "kinora"
 // Plain Kotlin: the data model and the calculations.
 include(":core")
 
+// What both apps need on Android: storage, sync, Bluetooth and the look.
+include(":shared")
+
 // The apps.
 include(":phone")
 

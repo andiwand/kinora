@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Fills an emulator with made-up data. Only adb holds this permission. See AGENTS.md. -->
+        <receiver
+            android:name=".DemoReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="at.stefl.kinora.DEMO" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

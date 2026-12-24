@@ -1,0 +1,165 @@
+package at.stefl.kinora.shared
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import at.stefl.kinora.core.Profile
+import at.stefl.kinora.core.Sex
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class SettingsData(
+    val profile: Profile = Profile(),
+    val stepGoal: Int = 10_000,
+    val movingGoal: Int = 60,
+    val floorGoal: Int = 10,
+    val weekGoalKm: Int = 20,
+    val sleepGoalMinutes: Int = 8 * 60,
+    val splitBuzz: Boolean = true,
+    val splitVoice: Boolean = false,
+    val onlineMap: Boolean = true,
+    val strapAddress: String? = null,
+    val strapName: String? = null,
+    val scaleAddress: String? = null,
+    val scaleName: String? = null,
+    val healthConnect: Boolean = false,
+    val welcomed: Boolean = false,
+)
+
+/** The settings, in a plain preferences file so that they survive an update of the database. */
+class Settings private constructor(private val preferences: SharedPreferences) {
+    private val state = MutableStateFlow(read())
+    val data: StateFlow<SettingsData> = state
+
+    // Held here because the system only keeps a weak reference.
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        state.value = read()
+    }
+
+    init {
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun change(change: (SettingsData) -> SettingsData) = write(change(state.value))
+
+    private fun read() =
+        SettingsData().let { d ->
+            fun int(key: String) = preferences.getInt(key, 0).takeIf { it > 0 }
+            fun float(key: String) =
+                // By way of the text, or 72.4 comes back as 72.4000015.
+                preferences.getFloat(key, 0f).takeIf { it > 0 }?.toString()?.toDouble()
+            fun flag(key: String, default: Boolean) = preferences.getBoolean(key, default)
+            SettingsData(
+                Profile(
+                    preferences.getString("sex", null)?.let { s ->
+                        Sex.entries.firstOrNull { it.name == s }
+                    },
+                    int("birthYear"),
+                    float("height"),
+                    float("weight"),
+                    int("maxHeartRate"),
+                    int("restingHeartRate"),
+                ),
+                int("stepGoal") ?: d.stepGoal,
+                int("movingGoal") ?: d.movingGoal,
+                int("floorGoal") ?: d.floorGoal,
+                int("weekGoal") ?: d.weekGoalKm,
+                int("sleepGoal") ?: d.sleepGoalMinutes,
+                flag("splitBuzz", d.splitBuzz),
+                flag("splitVoice", d.splitVoice),
+                flag("onlineMap", d.onlineMap),
+                preferences.getString("strapAddress", null),
+                preferences.getString("strapName", null),
+                preferences.getString("scaleAddress", null),
+                preferences.getString("scaleName", null),
+                flag("healthConnect", d.healthConnect),
+                flag("welcomed", d.welcomed),
+            )
+        }
+
+    private fun write(d: SettingsData) {
+        preferences.edit {
+            putString("sex", d.profile.sex?.name)
+            putInt("birthYear", d.profile.birthYear ?: 0)
+            putFloat("height", d.profile.heightCm?.toFloat() ?: 0f)
+            putFloat("weight", d.profile.weightKg?.toFloat() ?: 0f)
+            putInt("maxHeartRate", d.profile.maxHeartRate ?: 0)
+            putInt("restingHeartRate", d.profile.restingHeartRate ?: 0)
+            putInt("stepGoal", d.stepGoal)
+            putInt("movingGoal", d.movingGoal)
+            putInt("floorGoal", d.floorGoal)
+            putInt("weekGoal", d.weekGoalKm)
+            putInt("sleepGoal", d.sleepGoalMinutes)
+            putBoolean("splitBuzz", d.splitBuzz)
+            putBoolean("splitVoice", d.splitVoice)
+            putBoolean("onlineMap", d.onlineMap)
+            putString("strapAddress", d.strapAddress)
+            putString("strapName", d.strapName)
+            putString("scaleAddress", d.scaleAddress)
+            putString("scaleName", d.scaleName)
+            putBoolean("healthConnect", d.healthConnect)
+            putBoolean("welcomed", d.welcomed)
+        }
+        state.value = d
+    }
+
+    /** What the watch needs to know, as text. */
+    fun forWatch(): Map<String, String> =
+        state.value.run {
+            buildMap {
+                profile.sex?.let { put("sex", it.name) }
+                profile.birthYear?.let { put("birthYear", "$it") }
+                profile.heightCm?.let { put("height", "$it") }
+                profile.weightKg?.let { put("weight", "$it") }
+                profile.maxHeartRate?.let { put("maxHeartRate", "$it") }
+                profile.restingHeartRate?.let { put("restingHeartRate", "$it") }
+                put("stepGoal", "$stepGoal")
+                put("movingGoal", "$movingGoal")
+                put("floorGoal", "$floorGoal")
+                put("weekGoal", "$weekGoalKm")
+                put("splitBuzz", "$splitBuzz")
+                strapAddress?.let { put("strapAddress", it) }
+                strapName?.let { put("strapName", it) }
+            }
+        }
+
+    fun fromPhone(values: Map<String, String>) = change { d ->
+        d.copy(
+            profile =
+                Profile(
+                    values["sex"]?.let { s -> Sex.entries.firstOrNull { it.name == s } },
+                    values["birthYear"]?.toIntOrNull(),
+                    values["height"]?.toDoubleOrNull(),
+                    values["weight"]?.toDoubleOrNull(),
+                    values["maxHeartRate"]?.toIntOrNull(),
+                    values["restingHeartRate"]?.toIntOrNull(),
+                ),
+            stepGoal = values["stepGoal"]?.toIntOrNull() ?: d.stepGoal,
+            movingGoal = values["movingGoal"]?.toIntOrNull() ?: d.movingGoal,
+            floorGoal = values["floorGoal"]?.toIntOrNull() ?: d.floorGoal,
+            weekGoalKm = values["weekGoal"]?.toIntOrNull() ?: d.weekGoalKm,
+            splitBuzz = values["splitBuzz"]?.toBoolean() ?: d.splitBuzz,
+            // The watch may know a strap of its own.
+            strapAddress = values["strapAddress"] ?: d.strapAddress,
+            strapName = values["strapName"] ?: d.strapName,
+        )
+    }
+
+    companion object {
+        const val FILE = "settings"
+        @Volatile private var instance: Settings? = null
+
+        fun of(context: Context): Settings =
+            instance
+                ?: synchronized(this) {
+                    instance
+                        ?: Settings(
+                                context.applicationContext.getSharedPreferences(
+                                    FILE,
+                                    Context.MODE_PRIVATE,
+                                )
+                            )
+                            .also { instance = it }
+                }
+    }
+}

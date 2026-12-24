@@ -1,0 +1,185 @@
+package at.stefl.kinora.shared
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import at.stefl.kinora.core.Mark
+import at.stefl.kinora.core.MarkType
+import at.stefl.kinora.core.Minute
+import at.stefl.kinora.core.Profile
+import at.stefl.kinora.core.Recording
+import at.stefl.kinora.core.RecordingInfo
+import at.stefl.kinora.core.Sample
+import at.stefl.kinora.core.Sex
+import at.stefl.kinora.core.Source
+import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.Stream
+import at.stefl.kinora.core.TrackPoint
+import java.time.LocalDate
+import java.util.Random
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Six made-up weeks of an invented person, for looking at the apps on an emulator. */
+class DemoReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        // Never mix invented data into somebody's real data.
+        if (Build.HARDWARE !in setOf("ranchu", "goldfish")) return
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            fill(Library.of(context))
+            Log.i("Kinora", "demo data ready")
+            pending.finish()
+        }
+    }
+
+    private suspend fun fill(library: Library) {
+        val random = Random(7)
+        library.settings.change {
+            it.copy(
+                profile = Profile(Sex.MALE, 1990, 181.0, 72.4, 189),
+                weekGoalKm = 25,
+                floorGoal = 15,
+                movingGoal = 90,
+                welcomed = true,
+            )
+        }
+        val today = LocalDate.now()
+        for (back in 42L downTo 0) {
+            val date = today.minusDays(back)
+            val start = date.firstMinute()
+            // Always there today, whatever the time, so that the pictures show something.
+            val run = back == 0L || date.dayOfWeek.value in setOf(1, 3, 6)
+            val rest = 54 - (42 - back) * 0.05 + random.nextGaussian()
+            val minutes = mutableListOf<Minute>()
+            for (m in 0 until 24 * 60) {
+                val hour = m / 60.0
+                val asleep = hour < 6.4 || hour > 23.2
+                val running = run && hour >= 7.03 && hour < 7.75
+                val busy =
+                    if (asleep) 0.0
+                    else
+                        0.02 +
+                            0.12 * bump(hour, 8.2) +
+                            0.2 * bump(hour, 12.4) +
+                            0.16 * bump(hour, 17.8)
+                val steps =
+                    if (running) 166 + random.nextInt(8)
+                    else if (random.nextDouble() < busy) 60 + random.nextInt(50) else 0
+                val phase = sin(hour * 2 * PI / 1.55)
+                val heart =
+                    when {
+                        running -> 148 + 8 * sin(hour * 20)
+                        asleep ->
+                            rest +
+                                (if (phase > 0.4) 8 * phase + 3 * random.nextGaussian() else 0.0) +
+                                hour.coerceAtMost(6.0) * 0.5
+                        steps > 0 -> rest + 38
+                        else -> rest + 13 + 5 * sin(hour * 3)
+                    }
+                minutes +=
+                    Minute(
+                        start + m,
+                        Source.WATCH,
+                        steps,
+                        if (steps > 0 && random.nextInt(14) == 0) 1.0 else 0.0,
+                        steps * if (running) 1.14 else 0.76,
+                        1.2 + steps * 0.045,
+                        heart.toInt(),
+                    )
+            }
+            val now = nowMinute()
+            library.store.putMinutes(minutes.filter { it.minute <= now }.map { it.toRow() })
+            library.store.putAsleep(
+                listOf(AsleepRow(start - 52 + random.nextInt(30), start + 385 + random.nextInt(25)))
+                    .filter { it.stop <= now }
+            )
+            library.review(0)
+            if (back % 3 == 0L)
+                library.store.putBody(
+                    listOf(
+                        BodyRow(
+                            BodyKind.WEIGHT.name,
+                            (start + 400) * 60_000,
+                            73.6 - (42 - back) * 0.028 + random.nextGaussian() * 0.15,
+                            "demo",
+                        )
+                    )
+                )
+            library.store.putBody(
+                listOf(
+                    BodyRow(BodyKind.RESTING_HEART_RATE.name, start * 60_000, rest, "demo"),
+                    BodyRow(
+                        BodyKind.VARIABILITY.name,
+                        start * 60_000,
+                        54 + (42 - back) * 0.15 + 4 * random.nextGaussian(),
+                        "demo",
+                    ),
+                )
+            )
+            if (run) library.import(workout(back, start, random))
+        }
+        library.recalculateAll()
+    }
+
+    private fun bump(hour: Double, at: Double) = exp(-(hour - at) * (hour - at) / 0.8)
+
+    private fun workout(back: Long, start: Long, random: Random): Recording {
+        val seconds = if (back == 0L) 2590 else 1700 + random.nextInt(1500)
+        val pace = 3.05 + (42 - back) * 0.003 + random.nextDouble() * 0.12
+        val fitness = 152 - (42 - back) * 0.12
+        // An invented loop.
+        val radius = seconds * pace / 7.6
+        val track = mutableListOf<TrackPoint>()
+        val heart = mutableListOf<Sample>()
+        val steps = mutableListOf<Sample>()
+        val pressure = mutableListOf<Sample>()
+        for (s in 0..seconds) {
+            val part = s.toDouble() / seconds + 0.012 * sin(s / 170.0) * sin(PI * s / seconds)
+            val a = part * 2 * PI
+            val r = radius * (1 + 0.22 * sin(3 * a + 1) + 0.12 * sin(5 * a))
+            val height = 260 + 34 * sin(a - 1.2) + 9 * sin(a * 3)
+            track +=
+                TrackPoint(
+                    s * 1000L,
+                    40.7825 + (r * sin(a) + random.nextGaussian()) / 111_195,
+                    -73.9655 + (r * cos(a) + random.nextGaussian()) / 84_200,
+                    height + random.nextGaussian(),
+                    3.5,
+                )
+            if (s % 2 == 0)
+                heart +=
+                    Sample(
+                        s * 1000L,
+                        fitness - 48 * exp(-s / 90.0) +
+                            7.0 * s / seconds +
+                            4 * sin(s / 140.0) +
+                            0.6 * random.nextGaussian(),
+                        Source.STRAP,
+                    )
+            if (s % 5 == 0) steps += Sample(s * 1000L, s * 2.8, Source.WATCH)
+            if (s % 2 == 0)
+                pressure +=
+                    Sample(s * 1000L, 1013.25 * Math.pow(1 - height / 44_330, 5.255), Source.WATCH)
+        }
+        return Recording(
+            RecordingInfo(
+                "demo-$back",
+                Source.WATCH,
+                Sport.RUN,
+                (start + 422) * 60_000,
+                "Europe/Berlin",
+            ),
+            track,
+            mapOf(Stream.HEART_RATE to heart, Stream.STEPS to steps, Stream.PRESSURE to pressure),
+            listOf(Mark(seconds * 1000L, MarkType.END)),
+        )
+    }
+}

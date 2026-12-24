@@ -1,0 +1,144 @@
+package at.stefl.kinora.shared
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.ParcelUuid
+import at.stefl.kinora.core.HeartBeat
+import at.stefl.kinora.core.parseHeartRate
+import java.util.UUID
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+
+fun shortUuid(id: Int): UUID =
+    UUID.fromString(String.format(java.util.Locale.ROOT, "%08x-0000-1000-8000-00805f9b34fb", id))
+
+private val HEART_RATE_SERVICE = shortUuid(0x180D)
+private val HEART_RATE = shortUuid(0x2A37)
+private val BATTERY_SERVICE = shortUuid(0x180F)
+private val BATTERY = shortUuid(0x2A19)
+val NOTIFICATIONS: UUID = shortUuid(0x2902)
+
+fun Context.mayUseBluetooth(): Boolean =
+    listOf(
+            android.Manifest.permission.BLUETOOTH_SCAN,
+            android.Manifest.permission.BLUETOOTH_CONNECT,
+        )
+        .all {
+            checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
+
+fun Context.bluetoothOn(): Boolean =
+    getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+
+data class Nearby(val address: String, val name: String)
+
+sealed interface StrapEvent {
+    data class Connected(val battery: Int?) : StrapEvent
+
+    data object Lost : StrapEvent
+
+    data class Beat(val beat: HeartBeat) : StrapEvent
+}
+
+/**
+ * Heart rate straps and armbands over the standard Bluetooth service, the Polar Verity Sense among
+ * them. Callers check [mayUseBluetooth] first.
+ */
+@SuppressLint("MissingPermission")
+class Straps(private val context: Context) {
+    private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
+
+    /** Straps that are switched on and near. */
+    fun nearby(): Flow<Nearby> = callbackFlow {
+        val scanner = adapter?.bluetoothLeScanner
+        if (scanner == null || !context.mayUseBluetooth()) {
+            close()
+            return@callbackFlow
+        }
+        val callback =
+            object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    val name = result.scanRecord?.deviceName ?: result.device.name ?: return
+                    trySend(Nearby(result.device.address, name))
+                }
+            }
+        scanner.startScan(
+            listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(HEART_RATE_SERVICE)).build()),
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            callback,
+        )
+        awaitClose { if (context.bluetoothOn()) scanner.stopScan(callback) }
+    }
+
+    /** The beats of one strap. Comes back by itself when the connection was lost. */
+    fun beats(address: String): Flow<StrapEvent> = callbackFlow {
+        val device = adapter?.takeIf { context.mayUseBluetooth() }?.getRemoteDevice(address)
+        if (device == null) {
+            close()
+            return@callbackFlow
+        }
+        val callback =
+            object : BluetoothGattCallback() {
+                override fun onConnectionStateChange(
+                    gatt: BluetoothGatt,
+                    status: Int,
+                    newState: Int,
+                ) {
+                    if (newState == BluetoothProfile.STATE_CONNECTED) gatt.discoverServices()
+                    else trySend(StrapEvent.Lost)
+                }
+
+                override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+                    val rate =
+                        gatt.getService(HEART_RATE_SERVICE)?.getCharacteristic(HEART_RATE) ?: return
+                    gatt.setCharacteristicNotification(rate, true)
+                    rate.getDescriptor(NOTIFICATIONS)?.let {
+                        gatt.writeDescriptor(it, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
+                    }
+                }
+
+                // One thing at a time: the battery only after the notifications are on.
+                override fun onDescriptorWrite(
+                    gatt: BluetoothGatt,
+                    d: BluetoothGattDescriptor,
+                    status: Int,
+                ) {
+                    val battery = gatt.getService(BATTERY_SERVICE)?.getCharacteristic(BATTERY)
+                    if (battery == null || !gatt.readCharacteristic(battery))
+                        trySend(StrapEvent.Connected(null))
+                }
+
+                override fun onCharacteristicRead(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                    value: ByteArray,
+                    status: Int,
+                ) {
+                    trySend(StrapEvent.Connected(value.firstOrNull()?.toInt()))
+                }
+
+                override fun onCharacteristicChanged(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                    value: ByteArray,
+                ) {
+                    parseHeartRate(value)?.let { trySend(StrapEvent.Beat(it)) }
+                }
+            }
+        val gatt = device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
+        awaitClose { gatt?.close() }
+    }
+}
