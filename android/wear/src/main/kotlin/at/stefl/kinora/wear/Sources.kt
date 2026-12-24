@@ -188,6 +188,27 @@ class HillsSource : SuspendingComplicationDataSourceService() {
 
     /** Few lit pixels, while the watch rests. */
     private fun Canvas.line(hills: Path) {
+        val line = SIZE / 2f
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        val lake = Sky.NIGHT.today[0]
+        glow.shader =
+            LinearGradient(
+                0f,
+                line - HEIGHT * SIZE,
+                0f,
+                line,
+                (lake and 0xFFFFFF) or (110 shl 24),
+                lake and 0xFFFFFF,
+                Shader.TileMode.CLAMP,
+            )
+        drawPath(
+            Path(hills).apply {
+                lineTo(SIZE.toFloat(), line)
+                lineTo(0f, line)
+                close()
+            },
+            glow,
+        )
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = SIZE / 180f

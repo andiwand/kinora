@@ -13,18 +13,18 @@ done
 while read -r digit name width; do
     "$chrome" --headless --disable-gpu --hide-scrollbars --allow-file-access-from-files \
         --default-background-color=00000000 --virtual-time-budget=2000 \
-        --window-size="$width,126" --screenshot="$PWD/$out/time_$name.png" \
+        --window-size="$width,141" --screenshot="$PWD/$out/time_$name.png" \
         "file://$PWD/digit.html?$digit,$width" 2>/dev/null
 done <<EOF
-0 0 59
-1 1 59
-2 2 59
-3 3 59
-4 4 59
-5 5 59
-6 6 59
-7 7 59
-8 8 59
-9 9 59
-: colon 22
+0 0 66
+1 1 66
+2 2 66
+3 3 66
+4 4 66
+5 5 66
+6 6 66
+7 7 66
+8 8 66
+9 9 66
+: colon 25
 EOF

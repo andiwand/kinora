@@ -6,6 +6,9 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- The watch face has a sky that goes with the hour, weather and date in one line, and larger digits. At rest it shows heart rate, calories, battery and
+  weather too, not only the steps. While a heart rate strap is on, its value is shown in a field with a band. Pick the face
+  once more after this update, or the strap doesn't appear.
 - Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
   model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.
   Any plan can be changed and shared as text.

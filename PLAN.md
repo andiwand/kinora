@@ -94,7 +94,7 @@ What follows from it:
 
 ### 2. Asked for, next
 
-- **A nicer watch face,** above all at rest: more than the steps
+- The new watch face on the real watch: is it readable in the sun, and what does the fuller face at rest cost in battery?
 
 ### 3. Better numbers
 
