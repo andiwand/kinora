@@ -6,4 +6,6 @@
     <string name="slot_strap">Heart rate strap</string>
     <string name="slot_sun">Sun and moon</string>
     <string name="slot_alarm">Below, right</string>
+    <string name="slot_links">Phone and Wi-Fi</string>
+    <string name="slot_night">Below, left</string>
 </resources>

@@ -56,9 +56,11 @@ import at.stefl.kinora.shared.BodyKind
 import at.stefl.kinora.shared.BodyRow
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.shoreAt
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -100,21 +102,13 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     ) {
         Box {
             val shore =
-                shoreAt(
-                    emptyList(),
-                    hour,
-                    palette.dark,
-                    0.553f,
-                    0.153f,
-                    palette.background.toArgb(),
-                    bodyX = 0.84f,
-                )
+                shoreAt(hour, 0.553f, palette.background.toArgb(), PHONE_ZOOM, bodyX = 0.84f)
             ShoreView(
                 shore,
                 Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
             )
-            StatusIcons(shore.sky.dark)
-            val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
+            StatusIcons(true)
+            val ink = SKY_INK
             Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
                 Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
                     Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))

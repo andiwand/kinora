@@ -79,6 +79,9 @@ import at.stefl.kinora.shared.palette
 import java.util.Locale
 
 val EDGE = 20.dp
+
+/** The land is a little larger here than on the watch. */
+const val PHONE_ZOOM = 1.35f
 val GAP = 13.dp
 
 @Composable

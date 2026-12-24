@@ -7,9 +7,10 @@ What changed for people who use Kinora, newest first.
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
 - A new watch face: a lake in the mountains, with a sun that rises and sets when the real one does, and the moon in its real phase at night. The weather
-  stands in the middle and opens the weather app. Battery and next alarm, of the watch or the phone, stand left and right of the button; without an alarm
-  within a day it shows the floors. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
-  band. Pick the face once more after this update, or some of it stays empty.
+  stands in the middle and opens the weather app, with phone and Wi-Fi on its left and the battery on its right. Last night's sleep and the next alarm, of the
+  watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
+  band. If some of it stays empty after this update, pick the face once more.
+- Phone and watch app show the same lake as the watch face, under the real sun and moon. The curve of the night has a line with a name for each depth.
 - Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
   model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.
   Any plan can be changed and shared as text.
@@ -47,7 +48,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a line, calories,
   battery and the next alarm. Rain and snow show in the sky.
 - An icon: the shore of the app.
-- The phone app: the day as a landscape with hills where you moved, training with load and best
+- The phone app: the day over a lake in the mountains, training with load and best
   efforts, sleep with phases, and the trends of the body, VO2max among them.
 - Record a run, walk, hike, ride or strength training with the phone. The screens while you train
   depend on the sport: pace or speed, heart rate zones, the route on a map, kilometres, laps or sets.

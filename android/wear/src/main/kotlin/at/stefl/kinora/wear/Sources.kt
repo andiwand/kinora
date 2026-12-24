@@ -31,6 +31,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.flow.first
 
 /** What a watch face can show from Kinora. */
 object Sources {
@@ -39,8 +40,10 @@ object Sources {
             listOf(
                 CaloriesSource::class.java,
                 FloorsSource::class.java,
+                SleepSource::class.java,
                 AlarmSource::class.java,
                 SunSource::class.java,
+                LinkSource::class.java,
             )) request(context, source)
         TileService.getUpdater(context).requestUpdate(TodayTile::class.java)
     }
@@ -50,6 +53,8 @@ object Sources {
         request(context, AlarmSource::class.java)
         request(context, SunSource::class.java)
     }
+
+    fun refreshLinks(context: Context) = request(context, LinkSource::class.java)
 
     private fun request(context: Context, source: Class<*>) =
         ComplicationDataSourceUpdateRequester.create(context, ComponentName(context, source))
@@ -75,10 +80,15 @@ abstract class TextSource(
 ) : SuspendingComplicationDataSourceService() {
     abstract fun value(day: DayResult): String
 
+    /** What a tap opens. */
+    open fun tap(): PendingIntent = Sources.open(this)
+
+    open suspend fun now(): String = value(Library.of(this).day(LocalDate.now()))
+
     override fun getPreviewData(type: ComplicationType): ComplicationData? = data(type, example)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        data(request.complicationType, value(Library.of(this).day(LocalDate.now())))
+        data(request.complicationType, now())
 
     private fun data(type: ComplicationType, text: String) =
         if (type != ComplicationType.SHORT_TEXT) null
@@ -90,7 +100,7 @@ abstract class TextSource(
                 .setMonochromaticImage(
                     MonochromaticImage.Builder(Icon.createWithResource(this, icon)).build()
                 )
-                .setTapAction(Sources.open(this))
+                .setTapAction(tap())
                 .build()
 }
 
@@ -101,6 +111,28 @@ class CaloriesSource :
 
 class FloorsSource : TextSource(R.drawable.ic_floors, R.string.source_floors, "12") {
     override fun value(day: DayResult) = if (day.measured) "${day.floors}" else Format.NONE
+}
+
+/** How long the last night was. */
+class SleepSource : TextSource(R.drawable.ic_sleep, R.string.source_sleep, "7:24") {
+    override fun value(day: DayResult) = Format.NONE
+
+    override suspend fun now(): String {
+        val today = LocalDate.now().toEpochDay()
+        // An older one is not last night.
+        val night = Library.of(this).store.watchNights(1).first().firstOrNull { it.day == today }
+        val (h, m) = Format.hours(night?.toNight()?.asleep ?: return Format.NONE)
+        return "$h:" + "$m".padStart(2, '0')
+    }
+
+    override fun tap(): PendingIntent =
+        PendingIntent.getActivity(
+            this,
+            5,
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.PAGE, MainActivity.PAGE_NIGHT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 }
 
 /**

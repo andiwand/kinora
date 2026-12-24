@@ -66,4 +66,8 @@
     <string name="step_in">in %1$s</string>
     <string name="step_at">at %1$s</string>
     <string name="say_soon">Five seconds</string>
+    <string name="phase_dream">Dream</string>
+    <string name="phase_light">Light</string>
+    <string name="phase_deep">Deep</string>
+    <string name="phase_awake">Awake</string>
 </resources>

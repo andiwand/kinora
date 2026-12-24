@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         const val SPORT = "sport"
         const val PAGE = "page"
         const val PAGE_START = "start"
+        const val PAGE_NIGHT = "night"
         const val PAGE_WHY = "why"
     }
 }
@@ -101,9 +102,9 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val asked by wish.collectAsState()
-    // The button on the watch face means the sports, whatever was open before.
+    // The watch face means its page, whatever was open before.
     LaunchedEffect(asked) {
-        if (asked == MainActivity.PAGE_START) {
+        if (asked == MainActivity.PAGE_START || asked == MainActivity.PAGE_NIGHT) {
             finished = null
             page = null
         }

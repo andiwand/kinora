@@ -95,4 +95,6 @@
     <string name="source_sun">Sun and moon</string>
     <string name="source_alarm">Next alarm</string>
     <string name="no_weather_app">No weather app found on this watch</string>
+    <string name="source_links">Phone and Wi-Fi</string>
+    <string name="source_sleep">Last night</string>
 </resources>

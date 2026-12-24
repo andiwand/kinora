@@ -55,6 +55,7 @@ class WearApp : Application() {
                     ),
                 )
             )
+        Links.follow(context)
         scope.launch {
             // A workout that was cut off is still on the disk.
             Library.of(context).adopt()

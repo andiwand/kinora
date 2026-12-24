@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -63,10 +62,10 @@ import at.stefl.kinora.core.Sex
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
-import at.stefl.kinora.shared.Shore
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.Sky
 import at.stefl.kinora.shared.Straps
+import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.workoutOf
@@ -494,47 +493,11 @@ fun WelcomeScreen(library: Library) {
     }
     val permission =
         rememberPermission(PERMISSIONS_STEPS + PERMISSIONS_LOCATION + PERMISSIONS_NOTIFY) { done() }
-    val hills =
-        listOf(
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            180,
-            3400,
-            640,
-            210,
-            320,
-            160,
-            1240,
-            380,
-            190,
-            270,
-            240,
-            980,
-            476,
-            200,
-            0,
-            0,
-            0,
-            0,
-        )
-    val shore =
-        Shore(
-            Sky.DUSK,
-            hills,
-            24f,
-            0.86f,
-            0.24f,
-            bodyX = 0.74f,
-            floor = palette.background.toArgb(),
-        )
+    val shore = nightShore(0.86f, 0.74f, palette.background.toArgb(), PHONE_ZOOM)
     Box(Modifier.fillMaxSize().background(palette.background)) {
         ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(300f / 400).clearAndSetSemantics {})
         Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 40.dp).width(300.dp)) {
-            Text(stringResource(R.string.welcome), style = Type.headline, color = Color(0xFF17302F))
+            Text(stringResource(R.string.welcome), style = Type.headline, color = SKY_INK)
         }
         Column(
             Modifier.align(Alignment.BottomCenter)

@@ -93,10 +93,6 @@
     <string name="sleep_deep_early">Deep early, a calm second half.</string>
     <string name="sleep_long">Long and calm.</string>
     <string name="sleep_calm">A calm night.</string>
-    <string name="phase_dream">Dream</string>
-    <string name="phase_light">Light</string>
-    <string name="phase_deep">Deep</string>
-    <string name="phase_awake">Awake</string>
     <string name="last_week">Last 7 nights</string>
     <string name="average_of">%1$s average</string>
     <string name="fell_asleep">Fell asleep</string>

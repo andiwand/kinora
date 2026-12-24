@@ -12,6 +12,8 @@ canvas is 450 × 450; the horizon is at y = 265.
 | Weather and temperature | The system, from its own weather service | The system |
 | Heart rate of a strap | The watch app, as a complication, only while a strap is on | Every few seconds, as the system allows |
 | Calories | The watch app, as a complication | About five minutes, more is not allowed |
+| Last night's sleep | The watch app | Half an hour, and with every bundle of data |
+| Phone and Wi-Fi | The watch app: whether the phone is near, only reachable over the internet, or away, and whether there is a Wi-Fi | When Bluetooth or a Wi-Fi comes; a lost one within five minutes |
 | The next alarm, or the floors | The watch app: the alarm that rings first, of the watch or the phone | When an alarm changes |
 | Sunrise, sunset and the phase of the moon | The watch app, calculated from the date and the place (`Heaven.kt`) | An hour |
 
@@ -26,14 +28,23 @@ The steps can therefore differ a little from the app, which takes the best sourc
 | 3, over the heart rate | `StrapSource` | `SHORT_TEXT` | No |
 | 4, the whole picture | `SunSource` | `RANGED_VALUE` | No |
 | 5, below on the right | `AlarmSource` | `SHORT_TEXT` | No |
+| 6, left of the weather | `LinkSource` | `RANGED_VALUE` | No |
+| 7, below on the left | `SleepSource` | `SHORT_TEXT` | Yes |
+
+**The order of the slots in the file must never change, and a new one goes last.** The watch remembers the source of a slot by its place in the file, not by its
+number. With another order every value would stand in the wrong place after an update.
 
 **The strap:** while one measures, a coloured field with a band lies over the heart and the value of the watch. Without a strap the source has no data and
 the slot draws nothing, so the heart of the watch shows again. A value that isn't renewed vanishes after three minutes. The
 face gets a new value every five seconds at most while the screen is on, else once a minute, and the same one again every two minutes. With the strap
 "only for workouts" that happens during a workout.
 
-**After an update a new slot stays empty** until the user picks the face again. Slots 3 to 5 are new since the first version. A slot the user can change keeps
-its old source over an update, even with another number; that is why slot 5 is fixed.
+**After an update** a new slot gets its source by itself, as tried on an emulator. If one stays empty, picking the face again helps.
+
+**While the watch is locked** it gives the face none of our values, but numbers that mean nothing: a range from 0 to 100, for example. So slots 4 and 6 only draw when
+their range is one of ours. The sky then comes from the weather of the watch, which knows whether it is day now and in an hour, and the moon from the format itself.
+
+**Phone and Wi-Fi** is one number: 0 no phone, 1 only over the internet, 2 near, plus 4 with a Wi-Fi, in a range up to 8.
 
 **The alarm** is shown when it rings within 24 hours, else the floors stand there. The phone sends its next alarm to the watch whenever it changes.
 
@@ -46,16 +57,17 @@ which would keep it to itself.
 
 Without the watch app the slots stay empty, and the face still works.
 
-**Everything stands on the middle axis or the same distance left and right of it:** three values at x = 105, 225 and 345; battery and alarm with their icons outside
-and their text inside.
+**Everything stands on the middle axis or the same distance left and right of it:** three values at x = 105, 225 and 345; sleep and alarm with their icons outside
+and their text inside; phone and Wi-Fi left of the weather, the battery right of it.
 
 ## What the picture means
 
 - **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. Behind clouds, rain and snow it is pale.
 - **The moon** goes the same way from sunset to sunrise, in one of eight phases as seen from the north. When the real moon rises isn't shown.
 - **The sky and the land** fade into each other: morning and evening colours within 1.3 hours of sunrise and sunset, day between them, else night.
-- **The place** is known to a tenth of a degree, from the last position the phone or the watch has. Nothing switches a receiver on for it. Without a place,
-  or without the watch app, the sun shines from 6:00 to 18:00.
+- **The place** is known to a tenth of a degree, from the last position the phone or the watch has. Nothing switches a receiver on for it. Without a place
+  the sun shines from 6:00 to 18:00.
+- **The apps** draw the same lake (`Shore.kt`, `Land.kt`), with the outlines from `land_day.svg`. Change both together.
 - Rain and snow are drawn into the sky when the weather says so.
 - **At rest** the picture is black, with few lit pixels: everything stands where it was, dimmed, without the button and the goal. Of the land only the
   ridge is left. The strap is an outline then.

@@ -46,9 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -87,7 +85,6 @@ import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
@@ -97,6 +94,7 @@ import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
 import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.zoneOf
+import at.stefl.kinora.shared.Dive
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Hanken
 import at.stefl.kinora.shared.Icons
@@ -107,9 +105,7 @@ import at.stefl.kinora.shared.LiveState
 import at.stefl.kinora.shared.LiveValue
 import at.stefl.kinora.shared.Nearby
 import at.stefl.kinora.shared.Recorder
-import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.Sky
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.StrapNow
 import at.stefl.kinora.shared.Straps
@@ -128,10 +124,12 @@ import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.mayUseBluetooth
 import at.stefl.kinora.shared.minuteTicks
 import at.stefl.kinora.shared.nameOf
+import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.nowMinute
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.shoreAt
 import at.stefl.kinora.shared.shortTarget
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.target
@@ -273,6 +271,7 @@ fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String)
     val asked by wish.collectAsState()
     LaunchedEffect(asked) {
         if (asked == MainActivity.PAGE_START) pager.scrollToPage(1)
+        if (asked == MainActivity.PAGE_NIGHT) pager.scrollToPage(3)
         wish.value = null
     }
     HorizontalPagerScaffold(pager) {
@@ -306,6 +305,16 @@ private fun hour(): Float {
     return remember(now) { LocalTime.now().let { it.hour + it.minute / 60f } }
 }
 
+/**
+ * The lake behind buttons and lists, seen from close to the shore and darker, so that they stand
+ * out.
+ */
+@Composable
+private fun Water() {
+    ShoreView(shoreAt(hour(), 0.13f), Modifier.fillMaxSize().clearAndSetSemantics {})
+    Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.45f)))
+}
+
 @Composable
 private fun DayPage(library: Library) {
     val today = LocalDate.now()
@@ -316,19 +325,8 @@ private fun DayPage(library: Library) {
     val steps = day?.steps ?: 0
     ScreenScaffold {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val night = hour < 5 || hour > 21.5f
             ShoreView(
-                Shore(
-                    Sky.NIGHT,
-                    day?.stepsByHour.orEmpty(),
-                    hour,
-                    0.41f,
-                    0.17f,
-                    moon = night,
-                    bodyX = if (night) 0.76f else (hour / 24).coerceIn(0.14f, 0.86f),
-                    bodyY = 0.31f,
-                    glints = 2,
-                ),
+                shoreAt(hour, 0.41f),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(
@@ -336,7 +334,17 @@ private fun DayPage(library: Library) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val known = day?.measured == true
-                Big(if (known) Format.count(steps) else Format.NONE, 46)
+                Row {
+                    Big(
+                        if (known) Format.count(steps) else Format.NONE,
+                        42,
+                        Modifier.alignByBaseline(),
+                    )
+                    Small(
+                        stringResource(R.string.steps),
+                        Modifier.alignByBaseline().padding(start = 5.dp),
+                    )
+                }
                 // How much of the goal that is.
                 Box(
                     Modifier.padding(bottom = 6.dp)
@@ -388,7 +396,8 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
     val strap = strapState(settings.strapAddress, shown)
     val missing = !PERMISSIONS.all(context::may)
     ScreenScaffold {
-        BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            Water()
             val cell = maxWidth * 0.255f
             Column(
                 Modifier.fillMaxSize().padding(top = maxHeight * 0.17f),
@@ -530,8 +539,9 @@ private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
     val rows by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
     val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
     ScreenScaffold(list) {
+        Water()
         ScalingLazyColumn(
-            Modifier.fillMaxSize().background(palette.background),
+            Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(horizontal = 16.dp),
         ) {
@@ -753,17 +763,7 @@ private fun NightPage(library: Library) {
             val high = maxHeight
             val wide = maxWidth
             ShoreView(
-                Shore(
-                    Sky.NIGHT,
-                    emptyList(),
-                    3f,
-                    0.46f,
-                    0.15f,
-                    moon = true,
-                    bodyX = 0.78f,
-                    bodyY = 0.27f,
-                    bodySize = 0.045f,
-                ),
+                nightShore(0.46f, 0.78f),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -781,10 +781,16 @@ private fun NightPage(library: Library) {
                     Big(
                         stringResource(R.string.hours_minutes, h, m),
                         34,
-                        Modifier.padding(end = 34.dp),
                     )
                     Spacer(Modifier.height(high * 0.09f))
-                    Dive(night, Modifier.width(wide * 0.76f).height(high * 0.3f))
+                    Dive(
+                        night,
+                        40.dp,
+                        type(11.sp).copy(color = palette.quiet),
+                        2.6.dp,
+                        7.dp,
+                        Modifier.width(wide * 0.82f).height(high * 0.3f),
+                    )
                     if (night.hasPhases)
                         Small(
                             stringResource(
@@ -797,38 +803,6 @@ private fun NightPage(library: Library) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Dive(night: Night, modifier: Modifier) {
-    Canvas(modifier.clearAndSetSemantics {}) {
-        if (!night.hasPhases) return@Canvas
-        val length = (night.to - night.from).toFloat()
-        val path = Path().apply { moveTo(0f, 0f) }
-        var before = 0f
-        for (span in night.phases) {
-            val y =
-                when (span.phase) {
-                    Phase.AWAKE -> 0.03f
-                    Phase.DREAM -> 0.3f
-                    Phase.LIGHT -> 0.62f
-                    Phase.DEEP -> 0.97f
-                } * size.height
-            val x = (span.from - night.from) / length * size.width
-            val end = (span.to - night.from) / length * size.width
-            val soft = minOf(7.dp.toPx(), (end - x) / 2)
-            path.cubicTo(x + soft * 0.4f, before, x + soft * 0.4f, y, x + soft, y)
-            path.lineTo((end - soft * 0.2f).coerceAtLeast(x + soft), y)
-            before = y
-        }
-        path.lineTo(size.width, before)
-        path.lineTo(size.width, 0f)
-        drawPath(
-            path,
-            Color(0xFFCFE0F2),
-            style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
     }
 }
 

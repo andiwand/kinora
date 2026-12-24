@@ -101,6 +101,7 @@ import at.stefl.kinora.shared.LiveValue
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Recorder
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
@@ -120,6 +121,7 @@ import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.shoreAt
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.target
 import at.stefl.kinora.shared.usual
@@ -212,11 +214,10 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         Modifier.fillMaxSize().background(palette.background).verticalScroll(rememberScrollState())
     ) {
         Box {
-            val shore =
-                shoreAt(emptyList(), hour, palette.dark, 0.633f, 0.2f, palette.background.toArgb())
+            val shore = shoreAt(hour, 0.56f, palette.background.toArgb(), PHONE_ZOOM)
             ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
-            StatusIcons(shore.sky.dark)
-            val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
+            StatusIcons(true)
+            val ink = SKY_INK
             Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
                 Text(
                     stringResource(sport.label),

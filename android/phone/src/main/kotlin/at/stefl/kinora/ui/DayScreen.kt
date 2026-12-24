@@ -32,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,15 +46,15 @@ import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.NightRow
+import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.SettingsData
-import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.Sky
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.minuteTicks
 import at.stefl.kinora.shared.nowMinute
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.shoreAt
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -64,8 +63,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.PI
-import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 fun dateOf(time: Long): LocalDate =
@@ -84,39 +81,6 @@ fun hoursText(minutes: Long): String {
     val (h, m) = Format.hours(minutes)
     return if (h == 0L) stringResource(R.string.minutes_short, m)
     else stringResource(R.string.hours_minutes, h, m)
-}
-
-/** The shore for an hour of the day. The sun climbs until noon, at night the moon takes over. */
-fun shoreAt(
-    steps: List<Int>,
-    hour: Float,
-    dark: Boolean,
-    horizon: Float,
-    height: Float,
-    floor: Int?,
-    /** Where the sun or moon stands, for places where text would meet it. */
-    bodyX: Float? = null,
-): Shore {
-    val night = hour < 5 || hour >= 21.5f
-    val sky =
-        when {
-            dark || night -> Sky.NIGHT
-            hour < 9 -> Sky.DAWN
-            hour < 16 -> Sky.DAY
-            else -> Sky.DUSK
-        }
-    val climb = if (night) 0.75f else sin(((hour - 5) / 16.5f) * PI).toFloat()
-    return Shore(
-        sky,
-        steps,
-        hour,
-        horizon,
-        height,
-        moon = night,
-        bodyX = bodyX ?: if (night) 0.76f else (hour / 24).coerceIn(0.1f, 0.9f),
-        bodyY = horizon - height * (0.36f + 0.46f * climb),
-        floor = floor,
-    )
 }
 
 @Composable
@@ -138,21 +102,13 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         val scroll = rememberScrollState()
         Column(Modifier.verticalScroll(scroll)) {
             Box {
-                val shore =
-                    shoreAt(
-                        day?.stepsByHour.orEmpty(),
-                        hour,
-                        palette.dark,
-                        0.72f,
-                        0.227f,
-                        palette.background.toArgb(),
-                    )
+                val shore = shoreAt(hour, 0.72f, palette.background.toArgb(), PHONE_ZOOM)
                 ShoreView(
                     shore,
                     Modifier.fillMaxWidth().aspectRatio(300f / 330).clearAndSetSemantics {},
                 )
-                StatusIcons(shore.sky.dark)
-                val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
+                StatusIcons(true)
+                val ink = SKY_INK
                 Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 14.dp)) {
                     Row(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f).padding(top = 12.dp)) {
