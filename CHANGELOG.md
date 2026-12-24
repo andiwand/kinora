@@ -51,7 +51,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
   workout right before or after it.
 - Shoes and bikes: add yours, and Kinora adds up the kilometres. For shoes it says when they are near
   the end of their usual life.
-- A website, with a page about privacy.
+- A website, with a page about privacy. The app links to it, under Settings, Privacy.
 - A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a line, calories,
   battery and the next alarm. Rain and snow show in the sky.

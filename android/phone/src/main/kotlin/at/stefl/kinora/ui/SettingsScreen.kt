@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -445,9 +446,12 @@ internal fun Toggle(title: String, text: String, on: Boolean, change: (Boolean) 
     }
 }
 
+private const val POLICY = "https://andiwand.github.io/kinora/privacy/"
+
 /** What is read, what for, and where it goes. Health Connect links here too. */
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
+    val browser = LocalUriHandler.current
     Page(stringResource(R.string.privacy), onBack) {
         for ((title, text) in
             listOf(
@@ -459,6 +463,11 @@ fun PrivacyScreen(onBack: () -> Unit) {
             )) Card(Modifier.fillMaxWidth()) {
             Text(stringResource(title), style = Type.title)
             Quiet(stringResource(text), Modifier.padding(top = 4.dp))
+        }
+        // Without a browser nothing opens, and the address can still be read.
+        Card(Modifier.fillMaxWidth(), { runCatching { browser.openUri(POLICY) } }) {
+            Text(stringResource(R.string.privacy_policy), style = Type.title)
+            Quiet(POLICY.removePrefix("https://"), Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -276,6 +276,7 @@
     <string name="privacy_map_hint">The map behind a route is loaded from the internet, so its server sees the area you look at. You can switch it off in the settings.</string>
     <string name="privacy_weather">Weather and place</string>
     <string name="privacy_weather_hint">Only when you switch it on. When you open a workout with a route, Kinora asks Open-Meteo for the weather, with the date and the place to about ten kilometres, and the service of the phone, which is Google\'s, for the name of the place, to about one kilometre. The answer is kept on the phone.</string>
+    <string name="privacy_policy">Read the full privacy policy</string>
     <string name="welcome_go">Allow and begin</string>
     <string name="welcome_later">Decide later</string>
     <plurals name="widget_line">
