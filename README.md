@@ -14,8 +14,9 @@ Above your day lies a lake in the mountains. The sun rises and sets there when t
 - **All day** steps, floors, moving minutes, calories and heart rate; walks, runs and rides you forgot to start
   become workouts by themselves, and workouts can be joined
 - **At night** when and how long you slept, with an estimate of the phases
+- **In the morning** how ready you are for something hard, and a word of caution when you may be getting ill
 - **Connects** to heart rate straps such as the Polar Verity Sense, RENPHO scales and Health Connect
-- **Yours:** import GPX and TCX, export GPX, back up everything into one file
+- **Yours:** import GPX, TCX and a whole Google Takeout, export GPX, back up everything into one file
 
 The name comes from the Kinora, an early hand-cranked viewer for moving pictures.
 

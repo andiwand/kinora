@@ -5,13 +5,17 @@ import android.os.RemoteException
 import android.util.Log
 import androidx.core.content.edit
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RespiratoryRateRecord
+import androidx.health.connect.client.records.SkinTemperatureRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Metadata
@@ -45,7 +49,22 @@ class HealthDoor(private val context: Context) {
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
     private val library = Library.of(context)
 
+    private val measuresSkin
+        get() =
+            client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_SKIN_TEMPERATURE) ==
+                HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
     suspend fun allowed(): Set<String> = client.permissionController.getGrantedPermissions()
+
+    /** Somebody allowed Health Connect before Kinora could read the values of the night. */
+    suspend fun couldReadMore(): Boolean {
+        var more = false
+        if (available)
+            quietly("permissions") {
+                more = allowed().none { it in setOf(READ_BREATHING, READ_OXYGEN, READ_SKIN) }
+            }
+        return more
+    }
 
     /**
      * Whatever Health Connect answers, the app goes on. It may be updating, refuse a permission
@@ -86,19 +105,42 @@ class HealthDoor(private val context: Context) {
                     BodyKind.BODY_FAT,
                     foreign<BodyFatRecord>(since).map { it.time to it.percentage.value },
                 )
-            if (READ_VARIABILITY in allowed) {
-                val zone = ZoneId.systemDefault()
-                // Other apps write many values a night. One a day is enough.
+            if (READ_VARIABILITY in allowed)
                 body(
                     BodyKind.VARIABILITY,
-                    foreign<HeartRateVariabilityRmssdRecord>(since)
-                        .groupBy { it.time.atZone(zone).toLocalDate() }
-                        .map { (day, all) ->
-                            day.atStartOfDay(zone).toInstant() to
-                                all.map { it.heartRateVariabilityMillis }.average()
-                        },
+                    daily(
+                        foreign<HeartRateVariabilityRmssdRecord>(since).map {
+                            it.time to it.heartRateVariabilityMillis
+                        }
+                    ),
                 )
-            }
+            if (READ_BREATHING in allowed)
+                body(
+                    BodyKind.BREATHING,
+                    daily(foreign<RespiratoryRateRecord>(since).map { it.time to it.rate }),
+                )
+            if (READ_OXYGEN in allowed)
+                body(
+                    BodyKind.OXYGEN,
+                    daily(
+                        foreign<OxygenSaturationRecord>(since).map {
+                            it.time to it.percentage.value
+                        }
+                    ),
+                )
+            if (READ_SKIN in allowed && measuresSkin)
+                body(
+                    BodyKind.SKIN_TEMPERATURE,
+                    daily(
+                        foreign<SkinTemperatureRecord>(since).mapNotNull { record ->
+                            // Without the baseline there are only differences to something unknown.
+                            val base = record.baseline?.inCelsius ?: return@mapNotNull null
+                            val change =
+                                record.deltas.map { it.delta.inCelsius }.ifEmpty { listOf(0.0) }
+                            record.endTime to base + change.average()
+                        }
+                    ),
+                )
             if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since))
             if (WRITE_EXERCISE in allowed) give(since, allowed)
         }
@@ -112,10 +154,12 @@ class HealthDoor(private val context: Context) {
     private suspend fun give(since: Instant, allowed: Set<String>) {
         val given = context.getSharedPreferences("health", Context.MODE_PRIVATE)
         val workouts = library.store.workouts()
-        // What was given once is kept up to date, however old it is.
+        val own = library.store.ownWorkouts().toSet()
+        // What was given once is kept up to date, however old it is. What came from another
+        // service stays there: it would only be there twice.
         for (row in
             workouts.filter {
-                it.startedAt >= since.toEpochMilli() || given.contains(it.id)
+                it.startedAt >= since.toEpochMilli() && it.id in own || given.contains(it.id)
             }) {
             // The way of calculating may change without changing a number.
             val content = "${row.copy(method = 0)} ${allowed.sorted()}".hashCode()
@@ -162,6 +206,16 @@ class HealthDoor(private val context: Context) {
             page = answer.pageToken
         } while (page != null)
         return records
+    }
+
+    /** Other apps write many values a night. One a day is enough. */
+    private fun daily(values: List<Pair<Instant, Double>>): List<Pair<Instant, Double>> {
+        val zone = ZoneId.systemDefault()
+        return values
+            .groupBy { it.first.atZone(zone).toLocalDate() }
+            .map { (day, all) ->
+                day.atStartOfDay(zone).toInstant() to all.map { it.second }.average()
+            }
     }
 
     private suspend fun body(kind: BodyKind, values: List<Pair<Instant, Double>>) =
@@ -292,6 +346,10 @@ class HealthDoor(private val context: Context) {
         private val READ_SLEEP = HealthPermission.getReadPermission(SleepSessionRecord::class)
         private val READ_VARIABILITY =
             HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)
+        private val READ_BREATHING =
+            HealthPermission.getReadPermission(RespiratoryRateRecord::class)
+        private val READ_OXYGEN = HealthPermission.getReadPermission(OxygenSaturationRecord::class)
+        private val READ_SKIN = HealthPermission.getReadPermission(SkinTemperatureRecord::class)
         private val WRITE_WEIGHT = HealthPermission.getWritePermission(WeightRecord::class)
         private val WRITE_EXERCISE =
             HealthPermission.getWritePermission(ExerciseSessionRecord::class)
@@ -303,6 +361,9 @@ class HealthDoor(private val context: Context) {
                 READ_FAT,
                 READ_SLEEP,
                 READ_VARIABILITY,
+                READ_BREATHING,
+                READ_OXYGEN,
+                READ_SKIN,
                 WRITE_WEIGHT,
                 WRITE_EXERCISE,
                 WRITE_DISTANCE,

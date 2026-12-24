@@ -137,6 +137,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(GAP),
                 ) {
                     if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
+                    ReadinessCard(library) { open(Route.Readiness) }
                     TodayPlan(library, workouts) { open(Route.Main(Tab.START)) }
                     RingsCard(day, settings, open)
                     TwoCards(library, day, settings, open)
@@ -333,7 +334,9 @@ fun WorkoutCard(row: WorkoutRow, date: Boolean = false, onClick: () -> Unit) {
                 Quiet(
                     listOfNotNull(
                             if (date)
-                                dateOf(row.startedAt).format(DateTimeFormatter.ofPattern("d MMM"))
+                                dateOf(row.startedAt).let {
+                                    it.format(DateTimeFormatter.ofPattern(patternOf("d MMM", it)))
+                                }
                             else null,
                             if (row.metres > 50)
                                 stringResource(R.string.km_value, Format.kilometres(row.metres))

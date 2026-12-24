@@ -153,7 +153,9 @@ fun MetricScreen(library: Library, id: String, metric: Metric, onBack: () -> Uni
             Quiet(
                 titleOf(workout) +
                     ", " +
-                    dateOf(workout.startedAt).format(DateTimeFormatter.ofPattern("d MMMM"))
+                    dateOf(workout.startedAt).let {
+                        it.format(DateTimeFormatter.ofPattern(patternOf("d MMMM", it)))
+                    }
             )
             if (whole != null) {
                 Row(verticalAlignment = Alignment.Bottom) {

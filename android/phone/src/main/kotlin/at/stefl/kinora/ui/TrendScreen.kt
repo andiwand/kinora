@@ -40,12 +40,18 @@ import kotlinx.coroutines.flow.map
 
 /** Everything Kinora follows from day to day. */
 enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks = Marks.DOTS) {
+    READINESS(R.string.readiness, R.string.of_hundred, R.string.what_readiness),
     RESTING(R.string.resting_heart, R.string.bpm, R.string.what_resting),
     VARIABILITY(R.string.variability, R.string.ms, R.string.what_variability),
     SLEEP(R.string.tab_sleep, R.string.hours, R.string.what_sleep, Marks.BARS),
     HIGHEST(R.string.highest_heart, R.string.bpm, R.string.what_highest),
     WEIGHT(R.string.weight, R.string.kg, R.string.what_weight),
     FAT(R.string.body_fat_title, R.string.percent, R.string.what_fat),
+    BREATHING(R.string.breathing, R.string.per_minute, R.string.what_breathing),
+    OXYGEN(R.string.oxygen, R.string.percent, R.string.what_oxygen),
+    SKIN(R.string.skin, R.string.celsius, R.string.what_skin),
+    RAISED(R.string.raised, R.string.min, R.string.what_raised, Marks.BARS),
+    STRESS(R.string.stress, R.string.min, R.string.what_stress, Marks.BARS),
     STEPS(R.string.steps_title, R.string.steps, R.string.what_steps, Marks.BARS),
     MOVING(R.string.moving_title, R.string.min, R.string.what_moving, Marks.BARS),
     FLOORS(R.string.floors_title, R.string.floors, R.string.what_floors, Marks.BARS),
@@ -56,7 +62,10 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
     fun color(p: Palette): Color =
         when (this) {
             RESTING,
-            HIGHEST -> p.heart
+            HIGHEST,
+            RAISED,
+            STRESS -> p.heart
+            SKIN -> p.sun
             VARIABILITY,
             SLEEP -> p.dusk
             WEIGHT,
@@ -70,6 +79,9 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
         when (this) {
             WEIGHT,
             FAT,
+            BREATHING,
+            OXYGEN,
+            SKIN,
             WEEKS -> Format.decimal(value, 1)
             SLEEP -> Format.hours((value * 60).toLong()).let { (h, m) -> "$h:${"%02d".format(m)}" }
             else -> Format.count(value.roundToInt())
@@ -99,10 +111,27 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
             }
         val all =
             when (this) {
+                READINESS ->
+                    library.watchReadiness(from).map { all ->
+                        all.toSortedMap().mapNotNull { (date, one) ->
+                            one.score?.let { date to it.toDouble() }
+                        }
+                    }
                 RESTING -> body(BodyKind.RESTING_HEART_RATE)
                 VARIABILITY -> body(BodyKind.VARIABILITY)
                 WEIGHT -> body(BodyKind.WEIGHT)
                 FAT -> body(BodyKind.BODY_FAT)
+                BREATHING -> body(BodyKind.BREATHING)
+                OXYGEN -> body(BodyKind.OXYGEN)
+                SKIN -> body(BodyKind.SKIN_TEMPERATURE)
+                RAISED -> body(BodyKind.RAISED_HEART)
+                STRESS ->
+                    store.watchBody(BodyKind.STRESS.name, 20_000).map { rows ->
+                        rows
+                            .groupBy { dateOf(it.time) }
+                            .toSortedMap()
+                            .map { (date, own) -> date to own.sumOf { it.value } }
+                    }
                 SLEEP ->
                     store.watchNights(2000).map { rows ->
                         rows.reversed().map {
@@ -221,7 +250,12 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
     }
 }
 
-private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
+internal val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
+
+/** A pattern for a day, which says the year when it isn't this one. */
+internal fun patternOf(day: String, date: LocalDate): String =
+    if (date.year == LocalDate.now().year) day else "$day yyyy"
+
 private val WEEKDAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 private val DAY_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
@@ -309,6 +343,9 @@ private fun Trend.axisText(value: Double) =
         Trend.SLEEP -> "${plain(value)} h"
         Trend.WEIGHT,
         Trend.FAT,
+        Trend.BREATHING,
+        Trend.OXYGEN,
+        Trend.SKIN,
         Trend.WEEKS -> plain(value)
         else -> text(value)
     }

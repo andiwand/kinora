@@ -219,7 +219,10 @@ private fun together(recordings: List<Recording>): Recording {
                 val source =
                     leading.takeIf { s -> having.any { it.info.source == s } }
                         ?: having.firstOrNull()?.info?.source
-                having.filter { it.info.source == source }
+                val own = having.filter { it.info.source == source }
+                // Two services that know the same workout, and not two parts of one device.
+                if (source != Source.IMPORT) own
+                else listOf(own.maxBy { it.streams.getValue(stream).size })
             }
         if (from.isEmpty()) continue
         var before = 0.0

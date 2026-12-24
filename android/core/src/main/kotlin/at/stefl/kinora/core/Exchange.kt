@@ -72,6 +72,33 @@ fun hasWholeRoute(recording: Recording): Boolean {
 }
 
 /**
+ * Of a workout that two services know, one may be much longer: Google Fit lets some of its files
+ * begin hours before the start. When the distance is about the same, nothing happened in that time.
+ *
+ * @param metres what each file states.
+ */
+fun withoutLongTwins(parts: List<Pair<Recording, Double?>>): List<Recording> =
+    parts
+        .filter { (long, far) ->
+            long.info.source != Source.IMPORT ||
+                far == null ||
+                parts.none { (short, metres) ->
+                    short.info.source == Source.IMPORT &&
+                        metres != null &&
+                        abs(metres - far) < 0.2 * far &&
+                        short.durationMs * 1.25 < long.durationMs &&
+                        (short.track.size > 1 || long.track.isEmpty()) &&
+                        mostlyAtOnce(
+                            long.info.startedAt,
+                            long.durationMs,
+                            short.info.startedAt,
+                            short.durationMs,
+                        )
+                }
+        }
+        .map { it.first }
+
+/**
  * Reads GPX (Strava and most others) and TCX (Google Takeout, Garmin). Returns null when there is
  * nothing with a time in it. The ID comes from the start and the source, so the same file read
  * twice is the same recording.

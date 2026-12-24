@@ -37,6 +37,8 @@ data class SettingsData(
     val usualWorkout: String? = null,
     /** The plan that is followed: "<days since 1970> <workout>" in each line. */
     val agenda: List<String> = emptyList(),
+    /** Asks the internet for the weather and the place of a workout. */
+    val askWeather: Boolean = false,
 )
 
 private fun lines(text: String?) = text?.lines().orEmpty().filter { it.isNotBlank() }
@@ -97,6 +99,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 lines(preferences.getString("workouts", null)),
                 preferences.getString("usualWorkout", null),
                 lines(preferences.getString("agenda", null)),
+                flag("askWeather", d.askWeather),
             )
         }
 
@@ -130,6 +133,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putString("workouts", d.workouts.joinToString("\n"))
             putString("usualWorkout", d.usualWorkout)
             putString("agenda", d.agenda.joinToString("\n"))
+            putBoolean("askWeather", d.askWeather)
         }
         state.value = d
     }

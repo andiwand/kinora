@@ -173,10 +173,41 @@ enum class BodyKind {
     BODY_FAT,
     RESTING_HEART_RATE,
     VARIABILITY,
+    /** Breaths per minute at night. */
+    BREATHING,
+    /** Percent, the average of a night. */
+    OXYGEN,
+    /** Degrees Celsius on the wrist at night. */
+    SKIN_TEMPERATURE,
+    /** Minutes of one body response that Google noticed. Only from an import. */
+    STRESS,
+    /** What is usual for a day while awake and still, in beats per minute. */
+    STILL_HEART,
+    /** Minutes of a day with a heart clearly faster than usual, though nobody moved. */
+    RAISED_HEART,
+    /** The user didn't feel well on that day. The value says nothing. */
+    UNWELL,
 }
 
 @Entity(tableName = "body", primaryKeys = ["kind", "time"])
 data class BodyRow(val kind: String, val time: Long, val value: Double, val origin: String)
+
+/** The weather and the place at a time. What nobody knows is null. */
+@Entity(tableName = "surroundings")
+data class SurroundingsRow(
+    @PrimaryKey val time: Long,
+    val celsius: Double? = null,
+    val feelsLike: Double? = null,
+    /** Percent. */
+    val humidity: Double? = null,
+    /** Metres per second. */
+    val wind: Double? = null,
+    /** See kindOf in core. */
+    val code: Int? = null,
+    /** A town, and nothing more exact. */
+    val place: String? = null,
+    val origin: String,
+)
 
 /** A walk or run that nobody started by hand. */
 @Entity(tableName = "detected")
@@ -397,6 +428,28 @@ interface Store {
     @Query("DELETE FROM body WHERE kind = :kind AND time = :time")
     suspend fun deleteBody(kind: String, time: Long)
 
+    @Query("SELECT * FROM body WHERE kind = :kind AND time >= :from AND time < :to ORDER BY time")
+    suspend fun bodyBetween(kind: String, from: Long, to: Long): List<BodyRow>
+
+    /** What the readiness is made of. */
+    @Query(
+        "SELECT * FROM body WHERE time >= :from AND kind IN ('VARIABILITY', " +
+            "'RESTING_HEART_RATE', 'BREATHING', 'SKIN_TEMPERATURE', 'OXYGEN', 'UNWELL')"
+    )
+    fun watchSigns(from: Long): Flow<List<BodyRow>>
+
+    @Query("SELECT * FROM night WHERE day >= :from")
+    fun watchNightsFrom(from: Long): Flow<List<NightRow>>
+
+    @Upsert suspend fun putSurroundings(rows: List<SurroundingsRow>)
+
+    @Query("SELECT * FROM surroundings WHERE time >= :from AND time <= :to")
+    suspend fun surroundings(from: Long, to: Long): List<SurroundingsRow>
+
+    /** The workouts that a device of the user recorded, and not only another service. */
+    @Query("SELECT DISTINCT workout FROM recording WHERE source != 'i'")
+    suspend fun ownWorkouts(): List<String>
+
     @Upsert suspend fun putDetected(row: DetectedRow)
 
     @Query("DELETE FROM detected WHERE start = :start") suspend fun removeDetected(start: Long)
@@ -446,6 +499,7 @@ interface Store {
             GearRow::class,
             FoodRow::class,
             PlanRow::class,
+            SurroundingsRow::class,
         ],
     version = KinoraDatabase.VERSION,
 )
@@ -454,7 +508,7 @@ abstract class KinoraDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "kinora.db"
-        const val VERSION = 3
+        const val VERSION = 4
 
         /**
          * The distance of a workout without a route was only in its calculated row. It moves to the
@@ -508,9 +562,20 @@ abstract class KinoraDatabase : RoomDatabase() {
                 }
             }
 
+        /** The weather and the place of workouts. */
+        private val FOURTH =
+            object : Migration(3, 4) {
+                override fun migrate(connection: SQLiteConnection) =
+                    connection.execSQL(
+                        "CREATE TABLE IF NOT EXISTS surroundings (time INTEGER NOT NULL, " +
+                            "celsius REAL, feelsLike REAL, humidity REAL, wind REAL, " +
+                            "code INTEGER, place TEXT, origin TEXT NOT NULL, PRIMARY KEY(time))"
+                    )
+            }
+
         fun open(context: Context, name: String = NAME): KinoraDatabase =
             Room.databaseBuilder(context.applicationContext, KinoraDatabase::class.java, name)
-                .addMigrations(SECOND, THIRD)
+                .addMigrations(SECOND, THIRD, FOURTH)
                 .build()
     }
 }

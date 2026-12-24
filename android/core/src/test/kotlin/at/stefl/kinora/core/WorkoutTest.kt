@@ -376,6 +376,18 @@ class WorkoutTest {
     fun twoServicesKnowTheSameWorkout() {
         val a = RecordingInfo("a", Source.IMPORT, Sport.RUN, 0, "UTC")
         assertTrue(sameWorkout(a, 1_800_000, a.copy(id = "b", startedAt = 5_000), 1_790_000))
+
+        fun of(id: String, start: Long, minutes: Long) =
+            Recording(
+                RecordingInfo(id, Source.IMPORT, Sport.RUN, start, "Z"),
+                marks = listOf(Mark(minutes * 60_000, MarkType.END)),
+            )
+        val long = of("long", 0, 240)
+        val run = of("run", 160 * 60_000, 80)
+        assertEquals(listOf(run), withoutLongTwins(listOf(long to 14_400.0, run to 14_000.0)))
+        // A hike with a short run in it is no twin of the run.
+        assertEquals(2, withoutLongTwins(listOf(long to 25_000.0, run to 14_000.0)).size)
+        assertEquals(2, withoutLongTwins(listOf(long to null, run to 14_000.0)).size)
     }
 
     @Test

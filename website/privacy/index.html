@@ -27,25 +27,26 @@
 <p>Kinora is an open-source fitness and health app for Android phones and Wear OS watches. It has no server, no account, no analytics, no advertising and no crash reporting.</p>
 <h2>What stays on your devices</h2>
 <ul><li>Everything Kinora records: position, heart rate, steps, floors, sleep and workouts.</li>
-<li>What you enter: sex, year of birth, height, weight and your goals, and, if you like, what you eat and a training plan. They are used for calculating energy, zones and fitness, and all of them can stay empty. Some scales need sex, age and height to work out body fat; see below.</li>
+<li>What you enter: sex, year of birth, height, weight and your goals, and, if you like, what you eat, a training plan and the days on which you don't feel well. They are used for calculating energy, zones and fitness, and all of them can stay empty. Some scales need sex, age and height to work out body fat; see below.</li>
 <li>Kinora is excluded from Android's cloud backup.</li></ul>
 <h2>What leaves them, and where to</h2>
 <ul><li><b>Between your phone and your watch:</b> workouts, the day, your settings, the time of your next alarm and your place to about ten kilometres (for sunrise and sunset), through Google's Wearable Data Layer. Nearby that is Bluetooth. When the two are apart, Google may pass the data on over its servers, encrypted so that only your devices can read it.</li>
 <li><b>The map behind a route</b> is loaded from OpenFreeMap, or from Google when the app was built for Google Maps. The map is on from the start. Its server sees your internet address and which area you look at. While you record with the map open, the area moves with you, so it can tell roughly where you are. It never gets the recorded track. You can switch the map off in the settings; then only the path is drawn, and nothing is loaded.</li>
-<li><b>Health Connect,</b> only if you switch it on: your workouts and weights go into it, and other apps you allow there can read them. Kinora reads weight, body fat, sleep and heart rate variability from it.</li>
+<li><b>Health Connect,</b> only if you switch it on: your workouts and weights go into it, and other apps you allow there can read them. Kinora reads weight, body fat, sleep, heart rate variability, breathing rate, blood oxygen and skin temperature from it.</li>
+<li><b>The weather and the town of a workout,</b> only if you switch it on: when you open a workout with a route, Kinora asks Open-Meteo for the weather, with the date and the place to about ten kilometres, and the phone's own service, which is Google's, for the name of the town, with the place to about one kilometre. Both see your internet address. The answer is kept on the phone.</li>
 <li><b>Your scale:</b> some RENPHO models ask who is standing on them. Kinora then sends sex, age and height over Bluetooth, if you entered them, and no name.</li>
 <li><b>Steps on the phone</b> are counted by Google Play services on the phone itself, which keep them for some days. They also tell Kinora when you begin and end a bike ride, from the motion of the phone.</li>
 <li><b>Spoken cues</b> while you train, such as kilometres, the next step or your pace, are read out by the speech service of the phone or watch that says them, if you switch them on.</li>
 <li><b>Training plans</b> you share go where you choose. Kinora sends none by itself, also not to a language model: you copy the request, and you bring back the answer.</li>
 <li><b>Files</b> you export or back up go where you choose. A backup is not encrypted, so keep it somewhere safe.</li></ul>
-<p>The weather on the watch face comes from the watch's own weather service. Kinora doesn't ask for it.</p>
+<p>The weather on the watch face comes from the watch's own weather service. Kinora doesn't ask for that one.</p>
 <h2>Permissions</h2>
 <table><tr><th>Location</th><td>The route, distance and pace while you record. On the start page it is already on, to find the satellites. The last place your devices know, to about ten kilometres, for sunrise and sunset.</td></tr>
 <tr><th>Physical activity</th><td>Steps, floors, and noticing bike rides.</td></tr>
 <tr><th>Heart rate</th><td>On the watch, also in the background, for the day and the night.</td></tr>
 <tr><th>Nearby devices</th><td>Heart rate straps and scales over Bluetooth.</td></tr>
 <tr><th>Notifications</th><td>To show a workout under way, and to offer to record a walk.</td></tr>
-<tr><th>Internet</th><td>Only for the map.</td></tr>
+<tr><th>Internet</th><td>For the map, and for the weather of a workout if you switch it on.</td></tr>
 <tr><th>Network state</th><td>On the watch, only to show on the watch face whether there is a Wi-Fi.</td></tr>
 <tr><th>Alarms</th><td>On the watch, only to open the list of alarms. Kinora sets none.</td></tr></table>
 <p>Kinora works without any of them, just with less to show.</p>

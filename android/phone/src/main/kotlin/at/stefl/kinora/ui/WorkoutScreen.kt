@@ -44,10 +44,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
+import at.stefl.kinora.Weather
+import at.stefl.kinora.core.SkyKind
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.kindOf
 import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.shared.Format
@@ -55,6 +58,7 @@ import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.RecordingRow
 import at.stefl.kinora.shared.SettingsData
+import at.stefl.kinora.shared.SurroundingsRow
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.label
@@ -98,6 +102,17 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
     val stretches by produceState(0, row) { value = library.stretchesOf(id).size }
     val routeless by
         produceState(emptyList<Library.Routeless>(), row) { value = library.routeless(id) }
+    val around by
+        produceState<SurroundingsRow?>(null, id, result, settings.askWeather) {
+            val shown = row ?: return@produceState
+            value = library.surroundings(shown)
+            val track = result?.track.orEmpty()
+            if (!settings.askWeather || track.isEmpty()) return@produceState
+            if (value?.celsius != null && value?.place != null) return@produceState
+            val middle = track[track.size / 2]
+            Weather.ask(context, shown, middle.latitude, middle.longitude)
+            value = library.surroundings(shown)
+        }
     val workout = row ?: return Box(Modifier.fillMaxSize().background(palette.background))
     val title = titleOf(workout)
     val withRoute = workout.shape.isNotEmpty()
@@ -124,7 +139,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                         .navigationBarsPadding(),
                     Arrangement.spacedBy(GAP),
                 ) {
-                    Summary(workout, title)
+                    Summary(workout, title, around)
                     result?.let { r ->
                         More(workout, r)
                         if (r.laps.isNotEmpty()) Laps(r, workout.kind, settings)
@@ -132,6 +147,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                         BesideUsual(workout, before) { open(Route.Curve(id, it)) }
                         Curves(workout, r) { open(Route.Curve(id, it)) }
                         if (r.zonesMs.sum() > 0) Zones(r)
+                        around?.takeIf { it.celsius != null }?.let { Sky(it) }
                         WorkoutGear(library, workout)
                         Origin(r, parts, routeless)
                     }
@@ -248,11 +264,26 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
 }
 
 @Composable
-private fun Summary(row: WorkoutRow, title: String) {
+private fun Summary(row: WorkoutRow, title: String, around: SurroundingsRow?) {
     val start = Instant.ofEpochMilli(row.startedAt).atZone(ZoneId.systemDefault())
     Card(Modifier.fillMaxWidth()) {
-        Quiet(start.format(DateTimeFormatter.ofPattern("EEEE d MMMM, H:mm")))
+        Quiet(
+            start.format(
+                DateTimeFormatter.ofPattern(
+                    patternOf("EEEE d MMMM", start.toLocalDate()) + ", H:mm"
+                )
+            )
+        )
         Text(title, style = Type.sentence)
+        around?.let {
+            val line =
+                listOfNotNull(
+                    it.place,
+                    it.celsius?.let { c -> stringResource(R.string.degrees, c.roundToInt()) },
+                    it.code?.let(::kindOf)?.let { kind -> skyName(kind).lowercase() },
+                )
+            if (line.isNotEmpty()) Quiet(line.joinToString(", "), Modifier.padding(top = 2.dp))
+        }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.SpaceBetween) {
             if (row.metres > 0) Value(Format.kilometres(row.metres), stringResource(R.string.km))
             Value(Format.clock(row.movingMs), stringResource(R.string.moving))
@@ -264,6 +295,51 @@ private fun Summary(row: WorkoutRow, title: String) {
         }
     }
 }
+
+/** The weather in the middle of the workout. */
+@Composable
+private fun Sky(row: SurroundingsRow) {
+    Card(Modifier.fillMaxWidth()) {
+        CardTitle(
+            stringResource(R.string.weather),
+            row.code?.let(::kindOf)?.let { skyName(it) }.orEmpty(),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            for ((value, unit, name) in
+                listOf(
+                    Triple(row.celsius, R.string.celsius, R.string.air),
+                    Triple(row.feelsLike, R.string.celsius, R.string.feels_like),
+                    Triple(row.wind?.times(3.6), R.string.kmh, R.string.wind),
+                    Triple(row.humidity, R.string.percent, R.string.humidity),
+                )) if (value != null)
+                Column(Modifier.weight(1f)) {
+                    Quiet(stringResource(name))
+                    Text("${value.roundToInt()} ${stringResource(unit)}", style = Type.title)
+                }
+        }
+        if (row.origin == Weather.ORIGIN)
+            Quiet(stringResource(R.string.weather_from), Modifier.padding(top = 10.dp))
+    }
+}
+
+@Composable
+private fun skyName(kind: SkyKind) =
+    stringResource(
+        when (kind) {
+            SkyKind.CLEAR -> R.string.sky_clear
+            SkyKind.PARTLY -> R.string.sky_partly
+            SkyKind.CLOUDY -> R.string.sky_cloudy
+            SkyKind.FOG -> R.string.sky_fog
+            SkyKind.DRIZZLE -> R.string.sky_drizzle
+            SkyKind.RAIN -> R.string.sky_rain
+            SkyKind.SLEET -> R.string.sky_sleet
+            SkyKind.SNOW -> R.string.sky_snow
+            SkyKind.THUNDER -> R.string.sky_thunder
+        }
+    )
 
 /** The laps, or the steps of the plan with what was wanted. */
 @Composable

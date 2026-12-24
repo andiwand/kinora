@@ -138,6 +138,69 @@ nobody measured.
 
 Before any device has counted something, the day is shown as a dash, not as zero steps.
 
+## Stress signs
+
+Minutes of a day in which the heart beat at least 15 beats faster than usual, for five minutes or more in a row, while its owner was
+awake and still. Still means no step in the last ten minutes, no sleep, and no workout or its first half hour afterwards. Usual is the median of the days'
+medians while still, over the last 14 days; with fewer than five of them nothing is said, nor with less than two hours of such minutes.
+
+**This isn't a measure of stress.** Coffee, heat, an illness or a film do the same, and the app says so. Compared with four months of the
+moments that Google's app noticed with the skin sensor of a Pixel Watch, the two agreed no more often than by chance, so they are never shown as one.
+That sensor isn't open to other apps; its moments come only with an import, as a value of their own.
+
+## The night in numbers
+
+Breathing rate, blood oxygen, skin temperature and heart rate variability come from Health Connect or an import, one value a day: the average when there are several. Skin
+temperature from Health Connect counts only with its baseline, because a difference to something unknown says nothing.
+
+## Readiness
+
+A number from 1 to 100 for the day, from the night before it. Every value is compared with one's own last 30 days (at least 14), as
+its distance from the median in standard deviations, at most 2.5. Values of the watch are only compared with those of the watch.
+
+**The number** begins with 61. A standard deviation of heart rate variability (its logarithm) counts 13.5, one of the resting heart rate 4.5. Without
+variability it is 60 and 10. Beyond the first hour, every hour slept less than the median of 30 days costs 5, at most 20. Below 30 the advice is to take it
+easy, from 65 on it is a day for something hard.
+
+The first two weights come from 734 days of one Pixel Watch wearer: fitted to Google's own readiness on the first half, they gave the second half with a correlation of 0.94 and 5 points
+off on average. How sleep counts is a decision, not a measurement: Google's number hardly moves with it.
+
+**Signs of an illness** are breathing rate or skin temperature two standard deviations above the usual, together with at least one more of the five values (also resting heart
+rate up, variability or oxygen down). Hard training moves only the heart, so the heart alone is no such sign.
+
+- One night like that is **unusual**: the number stays below 30, and the advice is to take it easy. Most often the next night is ordinary again.
+- Three signs at once, or a second night after one with signs from 1.5 on, mean **maybe getting ill**: at most 15, and no sports.
+
+These limits are not tested: nobody had written down when they were ill. That breathing, temperature and resting heart rate rise with an infection is well known, but so does alcohol
+raise them. The app says "may", names the values, and is no diagnosis.
+
+**The user knows best.** "I don't feel well" means rest on that day and easy on the next, whatever was measured. It is kept, so that the limits can be tested one day.
+
+## Weather and place
+
+The temperature, wind, humidity, sky and the name of the town in the middle of a workout, or up to 90 minutes from it. It comes from an import, or from the internet when the
+user switched that on (off by default). Then opening a workout with a route asks once for what is missing: Open-Meteo for the weather, with the place rounded to a tenth of a degree, and the
+geocoder of Android for the name, rounded to a hundredth. The answer is kept beside the raw data.
+
+## Google Takeout
+
+An archive is read where it lies, part by part, because it can unpack to gigabytes. Several archives of one export are read as one. The names of the
+files count, not those of the folders, which are in the language of the account. Of a file that is there twice the larger one counts. Importing twice changes nothing.
+
+**From Google Fit** the activities (TCX), as in "Recordings". **From Google Health:**
+
+| What | How it is taken |
+|---|---|
+| Workouts | One recording each, with the ID that Google gave it, from the samples of its time in the files of the day: position, heart rate, steps, ground contact, up and down. The distance is what the watch stated |
+| "Structured Workout" | A run from 140 steps per minute or 2 m/s on, a walk from 50 steps, else "other" |
+| Steps, metres, floors, energy, heart rate | By the minute, as source `i`. Phone and watch are never added: in each quarter of an hour the one that saw more counts |
+| Sleep | The longest sleep that ended on a day, with Google's phases. Where Google only says "asleep", they are our own estimate. Times the user corrected stay |
+| Weight, body fat, resting heart rate, variability, breathing, oxygen, skin temperature, body responses | As they are. A value from a device or from Health Connect at the same time stays |
+| Weather and town | By the time they were noted. It rained when the chance was 50 % or more: the kind of rain is always stated |
+
+Not taken: places as bare numbers without a name, food (without its energy), scores that Google calculated, and Fit's daily sums. What came from
+Google alone is never written to Health Connect, where it would come back a second time.
+
 ## Sleep
 
 When and how long comes from the watch, which tells asleep from awake; interruptions of up to 45 minutes belong

@@ -47,6 +47,7 @@ import at.stefl.kinora.R
 import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
 import at.stefl.kinora.core.night
+import at.stefl.kinora.shared.BodyKind
 import at.stefl.kinora.shared.Dive
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LocalPalette
@@ -162,6 +163,7 @@ private fun SleepContent(library: Library, bottom: Int) {
                                 Number("$it", stringResource(R.string.bpm), color = palette.text)
                             }
                         }
+                        Measured(library, row.day)
                         Pill(stringResource(R.string.correct_times)) { editing = true }
                     }
                 }
@@ -171,6 +173,36 @@ private fun SleepContent(library: Library, bottom: Int) {
         TopFade(scroll)
     }
     if (editing && row != null) EditNight(library, row) { editing = false }
+}
+
+/** What was measured in this night besides the heart. */
+@Composable
+private fun Measured(library: Library, day: Long) {
+    val known =
+        listOf(
+                BodyKind.BREATHING to Trend.BREATHING,
+                BodyKind.OXYGEN to Trend.OXYGEN,
+                BodyKind.SKIN_TEMPERATURE to Trend.SKIN,
+            )
+            .mapNotNull { (kind, trend) ->
+                val rows by
+                    remember(kind) { library.store.watchBody(kind.name, 60) }
+                        .collectAsState(emptyList())
+                rows.firstOrNull { dateOf(it.time).toEpochDay() == day }?.let { trend to it.value }
+            }
+    if (known.isEmpty()) return
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            for ((trend, value) in known) Column(Modifier.weight(1f)) {
+                Quiet(stringResource(trend.title))
+                Text(
+                    "${trend.text(value)} ${stringResource(trend.unit)}",
+                    style = Type.title,
+                    color = palette.text,
+                )
+            }
+        }
+    }
 }
 
 @Composable

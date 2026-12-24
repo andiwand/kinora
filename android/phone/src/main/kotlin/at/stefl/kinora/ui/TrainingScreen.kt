@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
+import at.stefl.kinora.core.Advice
 import at.stefl.kinora.core.Form
 import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.form
@@ -70,7 +71,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 }
             }
         else {
-            if (rows.any { it.load != null }) item { FormCard(rows) { open(Route.Form) } }
+            if (rows.any { it.load != null }) item { FormCard(library, rows) { open(Route.Form) } }
             item { MonthCard(rows) }
             if (rows.any { it.best1k != null }) item { BestCard(rows) }
             item { GearCard(library) { open(Route.Gear) } }
@@ -138,7 +139,10 @@ private fun formOf(rows: List<WorkoutRow>): List<Form> {
 }
 
 @Composable
-private fun FormCard(rows: List<WorkoutRow>, onClick: () -> Unit) {
+private fun FormCard(library: Library, rows: List<WorkoutRow>, onClick: () -> Unit) {
+    val today = LocalDate.now()
+    val ready by remember(today) { library.watchReadiness(today) }.collectAsState(emptyMap())
+    val rest = ready[today]?.takeIf { it.advice == Advice.EASY || it.advice == Advice.REST }
     val all = remember(rows) { formOf(rows) }
     val shown = all.takeLast(42)
     val p = palette
@@ -171,6 +175,8 @@ private fun FormCard(rows: List<WorkoutRow>, onClick: () -> Unit) {
         val growing = all.size > 14 && now.fitness > all[all.size - 14].fitness * 1.03
         Quiet(
             when {
+                // Rested legs in a body that isn't well are no reason to train hard.
+                rest != null -> adviceOf(rest)
                 all.size < 28 -> stringResource(R.string.form_early)
                 now.fatigue > now.fitness * 1.4 -> stringResource(R.string.form_tired)
                 growing && now.balance < 0 -> stringResource(R.string.form_building)

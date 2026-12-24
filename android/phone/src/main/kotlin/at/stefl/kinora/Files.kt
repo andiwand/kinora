@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
+import at.stefl.kinora.core.Archive
 import at.stefl.kinora.core.readExchange
 import at.stefl.kinora.core.writeGpx
 import at.stefl.kinora.shared.KinoraDatabase
@@ -15,7 +16,9 @@ import at.stefl.kinora.shared.Settings
 import at.stefl.kinora.shared.WorkoutRow
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.File
+import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -60,7 +63,10 @@ object Files {
     val importing: StateFlow<Int?>
         field = MutableStateFlow<Int?>(null)
 
-    /** Reads GPX and TCX files, packed or not, alone or many in a ZIP. */
+    /**
+     * Reads GPX and TCX files, packed or not, alone or many in a ZIP, and what Google Health put
+     * into a Google Takeout.
+     */
     suspend fun import(context: Context, uris: List<Uri>): Imported =
         try {
             importing.value = 0
@@ -76,7 +82,37 @@ object Files {
             suspend fun take(input: InputStream) {
                 if (one(context, input)) importing.value = ++read else failed++
             }
-            for (uri in uris) try {
+            // An archive is read where it lies, if it can be: a Takeout is large.
+            val open = mutableListOf<Closeable>()
+            val rest = mutableListOf<Uri>()
+            val archives = mutableListOf<Archive>()
+            try {
+                for (uri in uris) {
+                    val archive = archive(context, uri, open)
+                    if (archive == null) rest += uri else archives += archive
+                }
+                val health =
+                    HealthExport(Library.of(context), archives) { importing.value = ++read }
+                health.take()
+                failed += health.failed
+                for (archive in archives) for (entry in archive.entries) {
+                    val name = entry.name.lowercase()
+                    if (READABLE.any(name::endsWith))
+                        try {
+                            archive.open(entry).use { take(it) }
+                        } catch (e: IOException) {
+                            Log.w("Kinora", "import", e)
+                            failed++
+                        }
+                    else if (FIT.any(name::endsWith)) failed++
+                }
+            } catch (e: IOException) {
+                Log.w("Kinora", "import", e)
+                failed++
+            } finally {
+                open.forEach(Closeable::close)
+            }
+            for (uri in rest) try {
                 context.contentResolver.openInputStream(uri)?.use { raw ->
                     val input = BufferedInputStream(raw)
                     input.mark(4)
@@ -97,7 +133,20 @@ object Files {
                 Log.w("Kinora", "import", e)
                 failed++
             }
+            Library.of(context).learnMaximum()
             Imported(read, failed)
+        }
+
+    /** Null for what is no ZIP file, or comes from a place that only gives it from the start. */
+    private fun archive(context: Context, uri: Uri, open: MutableList<Closeable>): Archive? =
+        try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.let { descriptor ->
+                open += descriptor
+                Archive.open(FileInputStream(descriptor.fileDescriptor).channel)
+            }
+        } catch (e: IOException) {
+            Log.i("Kinora", "import: not where it lies", e)
+            null
         }
 
     private suspend fun one(context: Context, input: InputStream): Boolean {

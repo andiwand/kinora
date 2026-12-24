@@ -34,6 +34,9 @@ the database need a migration**. No real workout or night has been checked yet.
 - Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
   gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
   the curves are missing
+- **Readiness** with signs of an illness, stress signs, breathing, blood oxygen and skin temperature; weather and town of a workout; import of a whole
+  Google Takeout. Tried with one real Takeout on the emulator: 6,600 workouts in about three minutes. **Open:** whether Google Health writes the values of
+  the night into Health Connect; without that, readiness goes on with the resting heart rate of the watch alone
 - The website in `website/`
 
 ## What the devices give us
@@ -48,7 +51,8 @@ Checked in the documentation on 2026-12-24, **not yet confirmed on the real devi
 | Asleep or awake | Watch: Health Services | Sleep stages would be our own estimate |
 | Heart rate, beat-to-beat intervals, raw optical signal, motion | Verity Sense: Polar SDK | Live, or recorded on the sensor and fetched later. Beat-to-beat intervals and raw modes at high rates exclude each other |
 | Motion, pressure, GPS | Phone and watch: Android | Raw signals for our own detection |
-| Skin temperature, blood oxygen, heart rate variability at night | Watch, through Google | No documented direct way for other apps. Perhaps through Health Connect or the Google Health API |
+| Skin temperature, blood oxygen, breathing, heart rate variability at night | Watch, through Google | Read from Health Connect when Google writes them there, not seen yet on the real phone. Always in a Google Takeout |
+| Stress | Watch, through Google | Its skin sensor is closed to other apps. Own signs from the heart rate; they don't agree with Google's |
 | ECG, skin conductance, raw optical signal of the watch | – | No documented way for other apps |
 
 What follows from it:
@@ -76,8 +80,7 @@ What follows from it:
   either, the path alone.
 - **The file of a recording is text**, one line per sample (see [spec/data.md](spec/data.md)). Raw motion at 50 Hz
   isn't recorded, so size is no problem.
-- **No weather in the apps**, only on the watch face, where the system has it: asking for it would tell somebody
-  where the user is.
+- **Weather and town of a workout only when the user switches it on**, because asking tells somebody roughly where they were.
 
 ## Next
 
@@ -106,7 +109,7 @@ What follows from it:
   the background, and battery; to be measured
 - Heart rate that arrives after a noticed workout was made should still get into it
 - Correct start and end of what was detected
-- Recovery from resting heart rate, variability and sleep against one's own normal
+- Test the limits for "maybe getting ill" against days on which the user said so. Readiness is done; show it on the watch too
 - Heart rate variability from the intervals of a strap, which are recorded already
 - The GPS of the watch searching before the start
 - Pace corrected for slope, drift of heart rate against pace
@@ -129,8 +132,8 @@ What follows from it:
 
 ### 5. Import and server
 
-- **Import:** daily values from Google Takeout (Fit, and Fitbit or Google Health), and FIT files.
-  Imported data keeps its origin, and duplicates are found
+- **Import:** FIT files, and Fit's daily sums from before Google Health. Google Takeout with the activities of Fit and with
+  Google Health is done (see [spec/data.md](spec/data.md))
 - **Server:** one Docker image like the other projects, self-hosted, optional. Sync, backup, a web
   view on a big screen, heavy calculations. The language is open; running `core/` on it speaks for the JVM
 

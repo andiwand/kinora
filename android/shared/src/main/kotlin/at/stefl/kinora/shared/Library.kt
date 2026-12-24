@@ -5,12 +5,15 @@ import android.content.Context
 import android.provider.Settings.Global
 import androidx.core.content.edit
 import androidx.room.withTransaction
+import at.stefl.kinora.core.Away
 import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Expected
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
 import at.stefl.kinora.core.Minute
+import at.stefl.kinora.core.NightSign
 import at.stefl.kinora.core.Profile
+import at.stefl.kinora.core.Readiness
 import at.stefl.kinora.core.Recording
 import at.stefl.kinora.core.RecordingInfo
 import at.stefl.kinora.core.RecordingWriter
@@ -21,22 +24,29 @@ import at.stefl.kinora.core.Stream
 import at.stefl.kinora.core.WorkoutResult
 import at.stefl.kinora.core.analyse
 import at.stefl.kinora.core.awakeWithin
+import at.stefl.kinora.core.away
 import at.stefl.kinora.core.bestEffort
 import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
 import at.stefl.kinora.core.expectedEnergy
 import at.stefl.kinora.core.hasWholeRoute
 import at.stefl.kinora.core.joinSleep
+import at.stefl.kinora.core.median
 import at.stefl.kinora.core.merge
 import at.stefl.kinora.core.mostlyAtOnce
 import at.stefl.kinora.core.night
+import at.stefl.kinora.core.raisedMinutes
 import at.stefl.kinora.core.readPlan
 import at.stefl.kinora.core.readRecording
+import at.stefl.kinora.core.readiness
 import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
+import at.stefl.kinora.core.stillHeart
 import at.stefl.kinora.core.stretches
+import at.stefl.kinora.core.usualStill
 import at.stefl.kinora.core.vo2maxOf
 import at.stefl.kinora.core.wholeMinutes
+import at.stefl.kinora.core.withoutLongTwins
 import at.stefl.kinora.core.writeWorkout
 import java.io.File
 import java.io.FileWriter
@@ -49,6 +59,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -61,7 +72,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 4
+private const val METHOD = 5
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -352,7 +363,12 @@ class Library private constructor(context: Context) {
     }
 
     suspend fun merged(workout: String): Recording? {
-        val all = store.recordingsOf(workout).mapNotNull { trusted(it.id) }
+        val all =
+            withoutLongTwins(
+                store.recordingsOf(workout).mapNotNull { row ->
+                    trusted(row.id)?.let { it to row.metres }
+                }
+            )
         // What was recorded knows better than what was only noticed at the same time.
         val recorded = all.filter { !it.info.noticed }
         val parts = all.filter { part -> !part.info.noticed || recorded.none { it.overlaps(part) } }
@@ -824,7 +840,9 @@ class Library private constructor(context: Context) {
                         .toRow(date.toEpochDay(), "w")
                 )
 
-            val resting = restingHeartRate(rows.filter { it.minute >= start })
+            // An import brings its own value of the day.
+            val resting =
+                restingHeartRate(rows.filter { it.minute >= start && it.source != Source.IMPORT })
             if (resting != null)
                 store.putBody(
                     listOf(
@@ -836,8 +854,123 @@ class Library private constructor(context: Context) {
                         )
                     )
                 )
+            strain(date)
         }
         look(today.minusDays(days).firstMinute())
+    }
+
+    /**
+     * How fast the heart beat on a day while awake and still, and for how long it was clearly
+     * faster than on the days before. The days have to come in their order.
+     */
+    suspend fun strain(date: LocalDate) {
+        val start = date.firstMinute()
+        val end = date.plusDays(1).firstMinute()
+        val day = date.toEpochDay()
+        val slept =
+            listOfNotNull(store.night(day), store.night(day + 1)).map {
+                it.start - WAKING..it.stop + WAKING
+            } + store.asleep(start).filter { it.start < end }.map { it.start..it.stop }
+        val trained =
+            store.recordingsBetween((start - 24 * 60) * 60_000, end * 60_000).map {
+                it.startedAt / 60_000..(it.startedAt + it.durationMs) / 60_000 + RECOVERING
+            } + store.detectedBetween(start, end).map { it.start..it.stop + RECOVERING }
+        val rows = store.minutes(start - 15, end).map { it.toMinute() }
+        val still =
+            withContext(Dispatchers.Default) {
+                stillHeart(rows, slept + trained).filterKeys { it >= start }
+            }
+        val own = usualStill(still) ?: return
+        val time = start * 60_000
+        val before =
+            store
+                .bodyBetween(
+                    BodyKind.STILL_HEART.name,
+                    date.minusDays(14).firstMinute() * 60_000,
+                    time,
+                )
+                .map { it.value }
+        store.putBody(
+            listOfNotNull(
+                BodyRow(BodyKind.STILL_HEART.name, time, own, "own"),
+                if (before.size < 5) null
+                else
+                    BodyRow(
+                        BodyKind.RAISED_HEART.name,
+                        time,
+                        raisedMinutes(still, median(before)).toDouble(),
+                        "own",
+                    ),
+            )
+        )
+    }
+
+    /** How ready the body was on each day since [from], as far as it was measured. */
+    fun watchReadiness(from: LocalDate): Flow<Map<LocalDate, Readiness>> {
+        val since = from.minusDays(31)
+        return store
+            .watchSigns(since.firstMinute() * 60_000)
+            .combine(store.watchNightsFrom(since.toEpochDay())) { rows, nights ->
+                readinessOf(rows, nights, from)
+            }
+            .flowOn(Dispatchers.Default)
+    }
+
+    private fun readinessOf(
+        rows: List<BodyRow>,
+        nights: List<NightRow>,
+        from: LocalDate,
+    ): Map<LocalDate, Readiness> {
+        val asleep = nights.associate { it.day to it.toNight().asleep }
+        val byKind =
+            rows.groupBy { it.kind }.mapValues { (_, all) -> all.associateBy { dayOf(it.time) } }
+        val unwell = byKind[BodyKind.UNWELL.name].orEmpty().keys
+        fun signs(day: Long): List<Away> = SIGNS.mapNotNull { (sign, kind) ->
+            val known = byKind[kind.name].orEmpty()
+            val now = known[day] ?: return@mapNotNull null
+            // Two devices have two opinions of the same heart. Only like is compared with like.
+            away(
+                sign,
+                now.value,
+                (day - 30 until day).mapNotNull { before ->
+                    known[before]
+                        ?.takeIf { (it.origin == "watch") == (now.origin == "watch") }
+                        ?.value
+                },
+            )
+        }
+        val result = mutableMapOf<LocalDate, Readiness>()
+        var before = signs(from.toEpochDay() - 1)
+        for (day in from.toEpochDay()..LocalDate.now().toEpochDay()) {
+            val now = signs(day)
+            val slept = (day - 30 until day).mapNotNull { asleep[it]?.toDouble() }
+            readiness(
+                    now,
+                    before,
+                    asleep[day],
+                    if (slept.size < 14) null else median(slept).toLong(),
+                    day in unwell,
+                    day - 1 in unwell,
+                )
+                ?.let { result[LocalDate.ofEpochDay(day)] = it }
+            before = now
+        }
+        return result
+    }
+
+    /** The user says how they feel, which counts more than anything measured. */
+    suspend fun sayUnwell(date: LocalDate, unwell: Boolean) {
+        val time = date.firstMinute() * 60_000
+        if (unwell) store.putBody(listOf(BodyRow(BodyKind.UNWELL.name, time, 1.0, "hand")))
+        else store.deleteBody(BodyKind.UNWELL.name, time)
+    }
+
+    /** What is known about the weather and the place of a workout. */
+    suspend fun surroundings(row: WorkoutRow): SurroundingsRow? {
+        val middle = row.startedAt + row.durationMs / 2
+        return store.surroundings(middle - NEAR_MS, middle + NEAR_MS).minByOrNull {
+            abs(it.time - middle)
+        }
     }
 
     /** Walks and runs nobody recorded, since a minute. One may go on after midnight. */
@@ -991,6 +1124,19 @@ class Library private constructor(context: Context) {
         private const val OPEN = 0
         private const val KEPT = 1
         private const val WITHDRAWN = 3
+        private val SIGNS =
+            mapOf(
+                NightSign.VARIABILITY to BodyKind.VARIABILITY,
+                NightSign.RESTING to BodyKind.RESTING_HEART_RATE,
+                NightSign.BREATHING to BodyKind.BREATHING,
+                NightSign.TEMPERATURE to BodyKind.SKIN_TEMPERATURE,
+                NightSign.OXYGEN to BodyKind.OXYGEN,
+            )
+        /** Minutes around a sleep that belong to neither. */
+        private const val WAKING = 15
+        /** Minutes until the heart is calm again after a workout. */
+        private const val RECOVERING = 30
+        private const val NEAR_MS = 90 * 60_000L
         /** Longer than that, and nobody is still running. */
         private const val RESUME_WITHIN_MS = 30 * 60_000L
         // It only holds the context of the application, which lives as long.

@@ -10,6 +10,14 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
   stands beside the temperature and opens the weather app. Above it are phone, Wi-Fi and battery. Last night's sleep and the next alarm, of the
   watch or the phone, stand left and right of the button; without an alarm within a day it shows the floors. While the watch is locked the sky still fits the hour. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
   band. If a value is missing after this update, or your alarm doesn't show, pick the face once more.
+- Import a whole Google Takeout, with everything from Google Fit and Google Health at once: workouts with route, heart rate and running form, sleep, steps and heart rate of
+  every minute, weight and the values of your nights. Settings, Import files. It takes some minutes, and doing it again changes nothing.
+- Readiness: a number each morning from your variability, resting heart rate and sleep against your own last month, and what to do with the day. When breathing or skin temperature leave
+  your usual too, you may be getting ill, and Kinora advises against sports. You can also say yourself that you don't feel well.
+- Breathing rate, blood oxygen and skin temperature stand on the body page and beside each night, from Health Connect or an import. If you use Health Connect already, allow them
+  once more in the settings.
+- Stress signs: how long your heart beat clearly faster than usual while you were still. It can't tell stress from coffee or heat, and says so.
+- Workouts show the weather and the town. From an import, or from the internet if you switch it on in the settings; it is off by default.
 - Phone and watch app show the same lake as the watch face, under the real sun and moon. The curve of the night has a line with a name for each depth.
 - Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
   model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.

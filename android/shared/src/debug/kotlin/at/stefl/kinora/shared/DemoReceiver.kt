@@ -134,6 +134,44 @@ class DemoReceiver : BroadcastReceiver() {
                     ),
                 )
             )
+            val midnight = start * 60_000
+            library.store.putBody(
+                listOf(
+                    BodyRow(
+                        BodyKind.BREATHING.name,
+                        midnight,
+                        15.2 + 0.4 * sin(back * 1.7),
+                        "demo",
+                    ),
+                    BodyRow(BodyKind.OXYGEN.name, midnight, 95.6 + 0.7 * sin(back * 2.3), "demo"),
+                    BodyRow(
+                        BodyKind.SKIN_TEMPERATURE.name,
+                        midnight,
+                        33.6 + 0.4 * sin(back * 0.9),
+                        "demo",
+                    ),
+                    BodyRow(
+                        BodyKind.RAISED_HEART.name,
+                        midnight,
+                        (9 + 9 * sin(back * 2.9)).toInt().toDouble(),
+                        "demo",
+                    ),
+                )
+            )
+            library.store.putSurroundings(
+                listOf(
+                    SurroundingsRow(
+                        (start + 440) * 60_000,
+                        6.4 + 3 * sin(back * 0.6),
+                        3.8 + 3 * sin(back * 0.6),
+                        72.0,
+                        3.1,
+                        (back % 4).toInt(),
+                        "New York",
+                        "demo",
+                    )
+                )
+            )
             if (run) library.import(workout(back, start, random))
         }
         val day = LocalDate.now().toEpochDay()

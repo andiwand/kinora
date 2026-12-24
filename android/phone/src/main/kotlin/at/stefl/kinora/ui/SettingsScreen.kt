@@ -33,8 +33,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -85,11 +87,14 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     val read by Files.importing.collectAsState()
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val door = remember { HealthDoor(context) }
+    var asked by remember { mutableIntStateOf(0) }
+    val more by produceState(false, settings.healthConnect, asked) { value = door.couldReadMore() }
 
     val health =
         rememberLauncherForActivityResult(
             PermissionController.createRequestPermissionResultContract()
         ) { granted ->
+            asked++
             library.settings.change { it.copy(healthConnect = granted.isNotEmpty()) }
             if (granted.isNotEmpty()) scope.launch { door.exchange() }
         }
@@ -219,6 +224,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             ) { on ->
                 library.settings.change { it.copy(onlineMap = on) }
             }
+            Toggle(
+                stringResource(R.string.ask_weather),
+                stringResource(R.string.ask_weather_hint),
+                settings.askWeather,
+            ) { on ->
+                library.settings.change { it.copy(askWeather = on) }
+            }
             if (door.available)
                 Toggle(
                     stringResource(R.string.health_connect),
@@ -227,6 +239,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 ) { on ->
                     if (on) health.launch(HealthDoor.PERMISSIONS)
                     else library.settings.change { it.copy(healthConnect = false) }
+                }
+            if (settings.healthConnect && more)
+                Choice(
+                    stringResource(R.string.health_more),
+                    stringResource(R.string.health_more_hint),
+                ) {
+                    health.launch(HealthDoor.PERMISSIONS)
                 }
         }
         Card(Modifier.fillMaxWidth()) {
@@ -435,6 +454,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
                 R.string.privacy_watch to R.string.privacy_watch_hint,
                 R.string.privacy_health to R.string.privacy_health_hint,
                 R.string.privacy_map to R.string.privacy_map_hint,
+                R.string.privacy_weather to R.string.privacy_weather_hint,
             )) Card(Modifier.fillMaxWidth()) {
             Text(stringResource(title), style = Type.title)
             Quiet(stringResource(text), Modifier.padding(top = 4.dp))

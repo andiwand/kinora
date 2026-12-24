@@ -62,6 +62,7 @@ import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.shoreAt
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -94,6 +95,8 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val variability = rows(library, BodyKind.VARIABILITY)
     val weight = rows(library, BodyKind.WEIGHT)
     val fat = rows(library, BodyKind.BODY_FAT)
+    val breathing = rows(library, BodyKind.BREATHING)
+    val skin = rows(library, BodyKind.SKIN_TEMPERATURE)
     val vo2max = remember(workouts) { vo2maxLine(workouts) }
     var weighing by rememberSaveable { mutableStateOf(false) }
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
@@ -114,7 +117,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
                         Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
                         Text(
-                            bodySentence(resting, variability),
+                            bodySentence(resting, variability, breathing, skin),
                             Modifier.width(270.dp),
                             style = Type.headline,
                             color = ink,
@@ -221,6 +224,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                                     Modifier.padding(top = 8.dp),
                                 )
                             }
+                        Measured(library, open)
                         Quiet(
                             stringResource(R.string.not_medical),
                             Modifier.padding(horizontal = 12.dp),
@@ -235,17 +239,71 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     if (weighing) WeighDialog(library, weight.firstOrNull()) { weighing = false }
 }
 
+/** What not everybody's devices measure. Without a value there is no tile. */
+@Composable
+private fun Measured(library: Library, open: (Route) -> Unit) {
+    val today = LocalDate.now()
+    val from = remember(today) { today.minusDays(89) }
+    val known =
+        listOf(
+                Trend.READINESS,
+                Trend.BREATHING,
+                Trend.OXYGEN,
+                Trend.SKIN,
+                Trend.RAISED,
+                Trend.STRESS,
+            )
+            .map { trend ->
+                val values by
+                    remember(trend, from) { trend.values(library, from) }
+                        .collectAsState(emptyList())
+                trend to values
+            }
+    for (pair in known.filter { it.second.isNotEmpty() }.chunked(2)) {
+        @Composable
+        fun Shown(entry: Pair<Trend, List<Pair<LocalDate, Double>>>, modifier: Modifier) {
+            val (trend, values) = entry
+            val (date, value) = values.last()
+            Tile(
+                modifier,
+                stringResource(trend.title),
+                trend.text(value),
+                stringResource(trend.unit),
+                values.map { it.second },
+                trend.color(palette),
+                "",
+                // An import ends some day, and an old value is not the one of today.
+                date.takeIf { it.isBefore(today.minusDays(2)) }?.format(DAY),
+            ) {
+                open(if (trend == Trend.READINESS) Route.Readiness else Route.Follow(trend))
+            }
+        }
+        if (pair.size == 2) Pair2({ Shown(pair[0], it) }, { Shown(pair[1], it) })
+        else Shown(pair[0], Modifier.fillMaxWidth())
+    }
+}
+
 /** It speaks up only when something leaves the normal range of this person. */
 @Composable
-private fun bodySentence(resting: List<BodyRow>, variability: List<BodyRow>): String {
+private fun bodySentence(
+    resting: List<BodyRow>,
+    variability: List<BodyRow>,
+    breathing: List<BodyRow>,
+    skin: List<BodyRow>,
+): String {
+    val recent = System.currentTimeMillis() - 2 * 24 * 3_600_000L
     fun state(rows: List<BodyRow>) =
         if (rows.isEmpty()) Usual.UNKNOWN
         else usual(rows.first().value, rows.drop(1).take(28).map { it.value })
     val heart = state(resting)
     val beats = state(variability)
+    fun raised(rows: List<BodyRow>) =
+        rows.isNotEmpty() && rows.first().time > recent && state(rows) == Usual.ABOVE
     return when {
         heart == Usual.ABOVE -> stringResource(R.string.body_heart_high)
         beats == Usual.BELOW -> stringResource(R.string.body_variability_low)
+        raised(skin) -> stringResource(R.string.body_skin_high)
+        raised(breathing) -> stringResource(R.string.body_breathing_high)
         heart == Usual.UNKNOWN && beats == Usual.UNKNOWN -> stringResource(R.string.body_learning)
         else -> stringResource(R.string.body_usual)
     }
@@ -268,6 +326,7 @@ private fun Tile(
     line: List<Double>,
     color: Color,
     none: String,
+    note: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Card(modifier, onClick) {
@@ -277,6 +336,7 @@ private fun Tile(
             Quiet(none)
         } else {
             Number(value, unit)
+            note?.let { Quiet(it) }
             Spark(soften(line), color, Modifier.padding(top = 14.dp))
         }
     }
