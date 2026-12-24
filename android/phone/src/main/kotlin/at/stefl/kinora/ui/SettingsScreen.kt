@@ -82,6 +82,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     val settings by library.settings.data.collectAsState()
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     var busy by remember { mutableStateOf(false) }
+    val read by Files.importing.collectAsState()
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val door = remember { HealthDoor(context) }
 
@@ -243,8 +244,12 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             ) {
                 if (!busy) loading.launch(arrayOf("application/zip"))
             }
-            Choice(stringResource(R.string.import_files), stringResource(R.string.import_hint)) {
-                if (!busy) importing.launch(arrayOf("*/*"))
+            Choice(
+                stringResource(R.string.import_files),
+                read?.let { stringResource(R.string.importing, it) }
+                    ?: stringResource(R.string.import_hint),
+            ) {
+                if (!busy && read == null) importing.launch(arrayOf("*/*"))
             }
             Choice(stringResource(R.string.privacy), "") { open(Route.Privacy) }
             Choice(stringResource(R.string.bring_back), "") {

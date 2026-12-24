@@ -25,6 +25,7 @@ import at.stefl.kinora.core.bestEffort
 import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
 import at.stefl.kinora.core.expectedEnergy
+import at.stefl.kinora.core.hasWholeRoute
 import at.stefl.kinora.core.joinSleep
 import at.stefl.kinora.core.merge
 import at.stefl.kinora.core.mostlyAtOnce
@@ -60,7 +61,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 3
+private const val METHOD = 4
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -195,6 +196,15 @@ class Library private constructor(context: Context) {
             file(id).takeIf { it.exists() }?.reader()?.use(::readRecording)
         }
 
+    /**
+     * For calculating: an imported route of a few scattered points is none. The file keeps them.
+     */
+    private suspend fun trusted(id: String): Recording? {
+        val recording = read(id) ?: return null
+        val fine = recording.info.source != Source.IMPORT || hasWholeRoute(recording)
+        return if (fine) recording else recording.copy(track = emptyList())
+    }
+
     fun open(id: String): InputStream = file(id).inputStream()
 
     /**
@@ -203,7 +213,7 @@ class Library private constructor(context: Context) {
      */
     suspend fun add(id: String): String? = lock.withLock { takeIn(id) }
 
-    private suspend fun takeIn(id: String): String? {
+    private suspend fun takeIn(id: String, metres: Double? = null): String? {
         store.recording(id)?.let {
             if (store.workout(it.workout) == null) calculate(it.workout)
             return it.workout
@@ -232,6 +242,7 @@ class Library private constructor(context: Context) {
                     duration,
                     info.zone,
                     workout,
+                    metres = metres,
                 )
             )
             // One device had two parts, and this recording shows that they belong together.
@@ -299,9 +310,17 @@ class Library private constructor(context: Context) {
         takeIn(id)
     }
 
-    suspend fun import(recording: Recording): String? = lock.withLock {
-        if (store.recording(recording.info.id) == null) place(recording)
-        takeIn(recording.info.id)
+    /** @param metres the distance the file states. It counts where there is no whole route. */
+    suspend fun import(recording: Recording, metres: Double? = null): String? = lock.withLock {
+        val info = recording.info
+        // The ID is made of the start. Two that differ can begin in the same second.
+        val other =
+            store.recording(info.id)?.let {
+                it.durationMs != recording.durationMs || it.sport != info.sport.name
+            } == true
+        val id = if (other) "${info.id}-${recording.durationMs}" else info.id
+        if (store.recording(id) == null) place(recording.copy(info = info.copy(id = id)))
+        takeIn(id, metres)
     }
 
     /**
@@ -333,7 +352,7 @@ class Library private constructor(context: Context) {
     }
 
     suspend fun merged(workout: String): Recording? {
-        val all = store.recordingsOf(workout).mapNotNull { read(it.id) }
+        val all = store.recordingsOf(workout).mapNotNull { trusted(it.id) }
         // What was recorded knows better than what was only noticed at the same time.
         val recorded = all.filter { !it.info.noticed }
         val parts = all.filter { part -> !part.info.noticed || recorded.none { it.overlaps(part) } }
@@ -363,7 +382,7 @@ class Library private constructor(context: Context) {
 
     suspend fun routeless(workout: String): List<Routeless> =
         stretchesOf(workout).mapNotNull { stretch ->
-            val parts = stretch.mapNotNull { read(it.id) }
+            val parts = stretch.mapNotNull { trusted(it.id) }
             if (parts.isEmpty() || parts.any { it.track.size > 1 }) return@mapNotNull null
             val whole = merge(parts)
             Routeless(stretch, whole.durationMs - whole.pauses().sumOf { it.last - it.first })

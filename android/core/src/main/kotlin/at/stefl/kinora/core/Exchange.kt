@@ -49,12 +49,34 @@ fun writeGpx(title: String, info: RecordingInfo, result: WorkoutResult): String 
     append("</trkseg></trk>\n</gpx>\n")
 }
 
+/** What a file knows about a workout. */
+data class Exchanged(
+    val recording: Recording,
+    /** The distance in metres the file states, whether it has a route or not. */
+    val metres: Double?,
+)
+
+/**
+ * Does the route of a recording tell how far somebody went? Google Fit gives walks it noticed a few
+ * scattered points: between them nobody knows the way, and the line through them is no distance.
+ */
+fun hasWholeRoute(recording: Recording): Boolean {
+    val times = recording.track.map { it.timeMs }
+    if (times.size < 2) return false
+    val unknown =
+        (listOf(0L) + times + recording.durationMs)
+            .zipWithNext { a, b -> b - a }
+            .filter { it > 60_000 }
+            .sum()
+    return unknown <= 0.3 * recording.durationMs
+}
+
 /**
  * Reads GPX (Strava and most others) and TCX (Google Takeout, Garmin). Returns null when there is
  * nothing with a time in it. The ID comes from the start and the source, so the same file read
  * twice is the same recording.
  */
-fun readExchange(input: InputStream): Recording? {
+fun readExchange(input: InputStream): Exchanged? {
     val handler = ExchangeHandler()
     val factory = SAXParserFactory.newInstance()
     try {
@@ -62,7 +84,7 @@ fun readExchange(input: InputStream): Recording? {
     } catch (_: org.xml.sax.SAXException) {
         return null
     }
-    return handler.recording()
+    return handler.recording()?.let { Exchanged(it, handler.metres()) }
 }
 
 private class ExchangeHandler : DefaultHandler() {
@@ -84,6 +106,9 @@ private class ExchangeHandler : DefaultHandler() {
     private var altitude: Double? = null
     private var heartRate: Double? = null
     private var sport = Sport.OTHER
+    private var stated = 0.0
+    /** How long each sport took: one file can have a run with a walk before and after. */
+    private val seconds = mutableMapOf<Sport, Double>()
 
     // Never fetch anything a file points to.
     override fun resolveEntity(publicId: String?, systemId: String?) = InputSource(StringReader(""))
@@ -119,7 +144,13 @@ private class ExchangeHandler : DefaultHandler() {
         text.clear()
         val name = qName.substringAfter(':')
         if (!inPoint) {
-            if (name == "type") sport = sportOf(value)
+            // Outside a point both belong to a lap.
+            when (name) {
+                "type" -> sport = sportOf(value)
+                "TotalTimeSeconds" ->
+                    seconds[sport] = (seconds[sport] ?: 0.0) + (value.toDoubleOrNull() ?: 0.0)
+                "DistanceMeters" -> stated += value.toDoubleOrNull() ?: 0.0
+            }
             return
         }
         when (name) {
@@ -154,10 +185,20 @@ private class ExchangeHandler : DefaultHandler() {
         }
     }
 
+    private fun mainSport() = seconds.maxByOrNull { it.value }?.key ?: sport
+
+    /** Google Fit takes the distance of many rides from the steps. Nobody rides that slowly. */
+    fun metres(): Double? {
+        val time = (points.maxOf { it.time } - points.minOf { it.time }) / 1000.0
+        if (mainSport() == Sport.RIDE && stated < SLOWEST_RIDE * time) return null
+        return stated.takeIf { it > 0 }
+    }
+
     fun recording(): Recording? {
         if (points.isEmpty()) return null
         points.sortBy { it.time }
         val start = points.first().time
+        val sport = mainSport()
         val info = RecordingInfo("import-$start", Source.IMPORT, sport, start, "Z")
         val track = points.mapNotNull { p ->
             if (p.latitude == null || p.longitude == null) null
@@ -174,3 +215,6 @@ private class ExchangeHandler : DefaultHandler() {
         )
     }
 }
+
+/** Metres per second. */
+private const val SLOWEST_RIDE = 1.5

@@ -54,6 +54,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
   depend on the sport: pace or speed, heart rate zones, the route on a map, kilometres, laps or sets.
 - Workouts open with a map, curves for pace, heart rate and height, kilometres and zones. The GPS
   track is corrected, and the original is kept.
+- Importing a Google Takeout takes the distance of workouts without a route, and shows how far it is.
 - Heart rate straps like the Polar Verity Sense, RENPHO scales read directly over Bluetooth, Health
   Connect, import of GPX and TCX files, one by one or many in a ZIP, backups, and a widget. FIT files
   can't be read yet.

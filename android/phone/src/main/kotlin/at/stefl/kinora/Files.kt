@@ -25,6 +25,8 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.system.exitProcess
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
 /** Data that leaves or enters the app as files, only where the user points to. */
@@ -54,13 +56,25 @@ object Files {
     /** What came of an import: workouts read, and files that Kinora can't read. */
     data class Imported(val read: Int, val failed: Int)
 
+    /** How many workouts the import under way has read. Null when there is none. */
+    val importing: StateFlow<Int?>
+        field = MutableStateFlow<Int?>(null)
+
     /** Reads GPX and TCX files, packed or not, alone or many in a ZIP. */
     suspend fun import(context: Context, uris: List<Uri>): Imported =
+        try {
+            importing.value = 0
+            take(context, uris)
+        } finally {
+            importing.value = null
+        }
+
+    private suspend fun take(context: Context, uris: List<Uri>): Imported =
         withContext(Dispatchers.IO) {
             var read = 0
             var failed = 0
             suspend fun take(input: InputStream) {
-                if (one(context, input)) read++ else failed++
+                if (one(context, input)) importing.value = ++read else failed++
             }
             for (uri in uris) try {
                 context.contentResolver.openInputStream(uri)?.use { raw ->
@@ -74,7 +88,7 @@ object Files {
                             while (true) {
                                 val name = archive.nextEntry?.name?.lowercase() ?: break
                                 if (READABLE.any(name::endsWith)) take(Unclosed(archive))
-                                else if (".fit" in name) failed++
+                                else if (FIT.any(name::endsWith)) failed++
                             }
                         }
                 }
@@ -87,7 +101,7 @@ object Files {
         }
 
     private suspend fun one(context: Context, input: InputStream): Boolean {
-        val recording =
+        val exchanged =
             try {
                 val buffered = BufferedInputStream(input)
                 buffered.mark(4)
@@ -102,7 +116,8 @@ object Files {
                 Log.w("Kinora", "import", e)
                 null
             }
-        return recording != null && Library.of(context).import(recording) != null
+        return exchanged != null &&
+            Library.of(context).import(exchanged.recording, exchanged.metres) != null
     }
 
     /** Reads everything, but gives up on what can't be a workout: a film, or a trap. */
@@ -290,6 +305,8 @@ object Files {
     private const val READY = "ready"
     /** A day of recording is about 10 MB. */
     private const val LARGEST = 64 * 1024 * 1024
+    // Google calls many other files something with ".fit" in the middle.
+    private val FIT = listOf(".fit", ".fit.gz")
     private val READABLE = listOf(".gpx", ".tcx", ".gpx.gz", ".tcx.gz")
     private val RECORDING = Regex("${Library.FOLDER}/[A-Za-z0-9_-]+\\.txt")
 }

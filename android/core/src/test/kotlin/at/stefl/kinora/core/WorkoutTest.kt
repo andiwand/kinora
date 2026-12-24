@@ -188,12 +188,11 @@ class WorkoutTest {
     fun gpxGoesOutAndComesBack() {
         val recording = run()
         val gpx = writeGpx("Up & <down>", recording.info, analyse(recording, profile, 2026))
-        val read = readExchange(gpx.byteInputStream())
-        assertNotNull(read)
-        assertEquals(Sport.RUN, read!!.info.sport)
+        val read = readExchange(gpx.byteInputStream())!!.recording
+        assertEquals(Sport.RUN, read.info.sport)
         assertEquals(recording.track.size, read.track.size)
         assertEquals(150.0, read.streams[Stream.HEART_RATE]!!.first().value, 0.0)
-        assertEquals(read.info.id, readExchange(gpx.byteInputStream())!!.info.id)
+        assertEquals(read.info.id, readExchange(gpx.byteInputStream())!!.recording.info.id)
     }
 
     @Test
@@ -204,12 +203,55 @@ class WorkoutTest {
             <LongitudeDegrees>16.2</LongitudeDegrees></Position><AltitudeMeters>210</AltitudeMeters>
             <HeartRateBpm><Value>121</Value></HeartRateBpm></Trackpoint><Trackpoint><Time>2026-05-21T07:02:05.500Z</Time>
             </Trackpoint></Track></Lap></Activity></Activities></TrainingCenterDatabase>"""
-        val read = readExchange(tcx.byteInputStream())!!
+        val read = readExchange(tcx.byteInputStream())!!.recording
         assertEquals(Sport.RUN, read.info.sport)
         assertEquals(TrackPoint(0, 48.1, 16.2, 210.0), read.track.single())
         assertEquals(5500, read.durationMs)
         assertNull(readExchange("not xml".byteInputStream()))
         assertNull(readExchange("<gpx/>".byteInputStream()))
+    }
+
+    private fun lap(sport: String, from: String, to: String, seconds: Int, metres: Int) =
+        """<Activity Sport="$sport"><Lap><TotalTimeSeconds>$seconds</TotalTimeSeconds>
+        <DistanceMeters>$metres</DistanceMeters><Track>
+        <Trackpoint><Time>2026-05-21T$from:00Z</Time><DistanceMeters>0</DistanceMeters></Trackpoint>
+        <Trackpoint><Time>2026-05-21T$to:00Z</Time><DistanceMeters>9</DistanceMeters></Trackpoint>
+        </Track></Lap></Activity>"""
+
+    private fun tcxOf(vararg laps: String) =
+        readExchange(
+            "<TrainingCenterDatabase><Activities>${laps.joinToString("")}</Activities></TrainingCenterDatabase>"
+                .byteInputStream()
+        )!!
+
+    @Test
+    fun aFileWithoutARouteStatesItsDistance() {
+        val run =
+            tcxOf(
+                lap("Walking", "07:00", "07:05", 300, 400),
+                lap("Running", "07:05", "07:35", 1800, 6000),
+                lap("Walking", "07:35", "07:40", 300, 350),
+            )
+        assertEquals(Sport.RUN, run.recording.info.sport)
+        assertEquals(6750.0, run.metres!!, 0.0)
+        assertFalse(hasWholeRoute(run.recording))
+        // A ride of 300 m in half an hour comes from the step counter.
+        assertNull(tcxOf(lap("Biking", "07:00", "07:30", 1800, 300)).metres)
+        assertEquals(9000.0, tcxOf(lap("Biking", "07:00", "07:30", 1800, 9000)).metres!!, 0.0)
+    }
+
+    @Test
+    fun aFewPointsAreNoRoute() {
+        fun walk(vararg minutes: Int) =
+            Recording(
+                RecordingInfo("w", Source.IMPORT, Sport.WALK, 0, "Z"),
+                minutes.map { TrackPoint(it * 60_000L, 48.0 + it / 1000.0, 16.0) },
+                marks = listOf(Mark(30 * 60_000L, MarkType.END)),
+            )
+        assertTrue(hasWholeRoute(walk(*(0..30).toList().toIntArray())))
+        assertTrue(hasWholeRoute(walk(*(5..30).toList().toIntArray())))
+        assertFalse(hasWholeRoute(walk(0, 1, 2, 14, 15, 30)))
+        assertFalse(hasWholeRoute(walk(12)))
     }
 
     private fun part(id: String, source: Source, minute: Int, minutes: Int, hectopascal: Double) =

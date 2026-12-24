@@ -29,6 +29,9 @@ recorded the same run, that is one workout with two recordings.
   sports don't contradict each other (all sports on foot fit together, and "other" fits everything). Two imports can also belong together, because two services
   may know the same run.
 - Importing or syncing the same recording twice changes nothing: the ID decides.
+- An imported file can state a distance. It counts when the file has no whole route: Google Fit gives walks it noticed a few scattered points.
+  When more than 30 % of the time lies in gaps of over a minute, the route isn't used, only kept in the file. A ride stated as slower
+  than 1.5 m/s has no distance, since Fit counted steps there. The sport is the one that took longest.
 - Two parts of one device, because it was started again, also become one workout when a recording of the other
   device joins them.
 - A deleted workout is hidden. Its raw files stay, and nothing new is added to it.
