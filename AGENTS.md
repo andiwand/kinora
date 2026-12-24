@@ -33,9 +33,10 @@ person. The devices it is made for: Pixel 9 Pro, Pixel Watch and Polar Verity Se
 | `android/wear/` | The watch app, Compose for Wear OS. Package `at.stefl.kinora.wear`. |
 | `android/watchface/` | The watch face in the Watch Face Format: only resources, no code. Application ID `at.stefl.kinora.watchface`. |
 | `spec/` | What the data means and how it is combined, one Markdown file per topic. Change the spec and the code together. |
+| `design/` | The design, as HTML pages that need no build. `2026-12-24-still-soft.html` is the chosen look: Still's shore above, Soft's cards below. Follow it. `2026-12-24-directions.html` is how we got there. |
 | `.github/workflows/` | CI, with path filters. |
 
-Planned: `server/`, `design/`, `assets/` and `website/` (see PLAN.md). An Android library for code
+Planned: `server/`, `assets/` and `website/` (see PLAN.md). An Android library for code
 that both apps share (Polar, storage, sync) comes when the second app needs it, not before.
 
 - The phone and the watch app have the same application ID, `at.stefl.kinora`, and must be signed

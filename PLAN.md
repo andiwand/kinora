@@ -59,13 +59,23 @@ A hidden page in both apps that lists every sensor and data type and records the
   rate cost in battery?
 - The Polar SDK on the watch: Polar says it should work but doesn't promise it. Phone and watch in
   turn, recording on the sensor, and connecting while the watch app is in the background.
-- What does Google Health write to Health Connect, and how late?
+- What does Google Health write to Health Connect, and how late? Above all sleep phases and night values
+- One night of sleep: how often do heart rate and motion arrive on the watch, what does it cost in
+  battery, and is the Verity Sense comfortable and charged long enough for a whole night?
 - Then: choose the file format, and correct the table above.
 
 ### 2. The design
 
-HTML pages in `design/` as in the other projects: two or three directions, then every screen of phone,
-watch and face. Logo, colours, type, charts, motion.
+HTML pages in `design/` as in the other projects. Chosen from five directions: the look
+of Still with the data of Soft (`design/2026-12-24-still-soft.html`), with the main screens of phone, watch,
+face and website. Open: the logo, motion, first start and permissions, settings, editing a workout, empty and
+error states, tiles and widgets.
+
+**The watch face** shows the time, weekday, day and month, heart rate, calories, steps with the goal as a ring,
+temperature and weather, floors, battery, and the hills of the day. The format has all of it but
+calories, floors and the hills. Those come from the watch app as complications, the hills as a picture, and
+refresh at most every five minutes. Weather needs version 2 of the format. To try on the watch: the hills as
+a picture complication, sharpness and battery.
 
 ### 3. Record a workout
 
@@ -95,7 +105,13 @@ watch and face. Logo, colours, type, charts, motion.
 - **Detect workouts:** walking, running, cycling first. From cadence, speed, motion and heart rate, with
   start and end corrected afterwards. The user confirms or it is saved by itself, as they like.
   A detected workout has no GPS before the moment it was noticed; the app says so
-- Sleep: when and how long, later stages
+- **Sleep**, in three stages of its own:
+  1. When and how long, from the watch's asleep and awake, corrected with motion and heart rate. The
+     user can change the times. Naps count too
+  2. The night: heart rate, its lowest point, restlessness, regular bedtimes, sleep debt against one's own need
+  3. Phases (light, deep, dream) as our own estimate from motion and heart rate, shown as one. A night with
+     the Verity Sense adds beat-to-beat intervals, so variability and probably better phases. If
+     Google's phases can be read, show them beside ours to see how far apart they are
 - Tiles and complications, then the full watch face
 - Widgets on the phone
 
