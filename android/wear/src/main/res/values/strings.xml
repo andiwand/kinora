@@ -82,4 +82,15 @@
     <string name="set_number">Set %1$d</string>
     <string name="next_set">Next set</string>
     <string name="set_done">Set done</string>
+    <string name="next_step">Next step</string>
+    <string name="steps_done">All steps done</string>
+    <string name="faster_to">Faster, %1$s</string>
+    <string name="slower_to">Slower, %1$s</string>
+    <string name="then_step">Then %1$s</string>
+    <string name="just_go">Just go</string>
+    <string name="cues">Cues</string>
+    <string name="cues_both">vibration and voice</string>
+    <string name="cues_buzz">vibration</string>
+    <string name="cues_voice">voice</string>
+    <string name="cues_none">none</string>
 </resources>

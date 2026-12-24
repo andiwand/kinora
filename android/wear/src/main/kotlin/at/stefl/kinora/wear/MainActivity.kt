@@ -107,6 +107,11 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
         done != null -> SummaryScreen(library, done) { finished = null }
         asked == MainActivity.PAGE_WHY -> WhyScreen { wish.value = null }
         !settings.welcomed -> WelcomeScreen(library)
+        page?.startsWith(CHOOSE) == true ->
+            ChooseScreen(library, Sport.valueOf(page!!.removePrefix(CHOOSE))) {
+                wish.value = MainActivity.PAGE_START
+                page = null
+            }
         page == STRAP -> StrapScreen(library) { page = SETTINGS }
         page == SETTINGS ->
             SettingsScreen(library, { page = it }) {
@@ -114,6 +119,9 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
                 wish.value = MainActivity.PAGE_START
                 page = null
             }
-        else -> HomeScreen(library, wish) { if (it == SETTINGS) page = it else finished = it }
+        else ->
+            HomeScreen(library, wish) {
+                if (it == SETTINGS || it.startsWith(CHOOSE)) page = it else finished = it
+            }
     }
 }

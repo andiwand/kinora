@@ -405,6 +405,35 @@ class WorkoutTest {
     }
 
     @Test
+    fun lapsKnowTheirStep() {
+        val plan = "Test | 5 min warm-up, 2 x (300 m @ 5:20-5:40, 60 s rest)"
+        val marks = listOf(300, 400, 460, 560, 620).map { Mark(it * 1000L, MarkType.LAP) }
+        val recording =
+            Recording(
+                RecordingInfo("r", Source.WATCH, Sport.RUN, 0, "Z"),
+                line(700, 3.0),
+                mapOf(
+                    Stream.HEART_RATE to (0..700).map { Sample(it * 1000L, 150.0, Source.WATCH) }
+                ),
+                marks,
+                plan,
+            )
+        val out = java.io.StringWriter()
+        val writer = RecordingWriter(out, recording.info)
+        writer.planned(plan)
+        assertEquals(plan, readRecording(java.io.StringReader(out.toString()))!!.planned)
+        val laps = analyse(recording, profile, 2026).laps
+        assertEquals(6, laps.size)
+        assertEquals(900.0, laps[0].distance, 15.0)
+        assertEquals(StepKind.WARM_UP, laps[0].planned!!.step.kind)
+        assertEquals(2, laps[3].planned!!.round)
+        assertEquals(300.0, laps[3].distance, 10.0)
+        assertEquals(3.0, laps[3].speed!!, 0.1)
+        assertEquals(150, laps[3].heartRate)
+        assertNull(laps[5].planned)
+    }
+
+    @Test
     fun usualNeedsThreeValues() {
         assertNull(personal(listOf(1.0, 2.0)))
         val usual = personal((0..10).map { it.toDouble() })!!

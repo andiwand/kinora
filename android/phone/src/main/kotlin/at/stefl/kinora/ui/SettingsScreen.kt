@@ -68,6 +68,8 @@ import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.Sky
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.workoutOf
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +158,26 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 hoursText(settings.sleepGoalMinutes.toLong()),
             ) { v ->
                 library.settings.change { it.copy(sleepGoalMinutes = v) }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.cues), style = Type.title)
+            Quiet(stringResource(R.string.cues_usual), Modifier.padding(top = 4.dp))
+            Toggle(stringResource(R.string.cue_buzz), "", settings.splitBuzz) { on ->
+                library.settings.change { it.copy(splitBuzz = on) }
+            }
+            Toggle(stringResource(R.string.cue_voice), "", settings.splitVoice) { on ->
+                library.settings.change { it.copy(splitVoice = on) }
+            }
+            for (line in settings.workouts) workoutOf(line)?.let { workout ->
+                Choice(
+                    if (line == settings.usualWorkout)
+                        stringResource(R.string.workout_usual, workout.title)
+                    else workout.title,
+                    resources.summary(workout),
+                ) {
+                    open(Route.Make(workout.sport, line))
+                }
             }
         }
         Card(Modifier.fillMaxWidth()) {

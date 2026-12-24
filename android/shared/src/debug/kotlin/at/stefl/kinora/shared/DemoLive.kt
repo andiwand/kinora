@@ -48,6 +48,16 @@ object DemoLive {
         )
     }
 
+    /** In the third interval of a plan, a bit too slow. */
+    fun guided(line: String, lap: Int): LiveState =
+        usual()
+            .copy(
+                plan = workoutOf(line),
+                lap = lap,
+                lapStartMs = USUAL - 97_000,
+                lapStartMetres = 5310.0 - 310,
+            )
+
     fun state(sport: Sport): LiveState {
         val metres = if (sport == Sport.RIDE) 128_400.0 else 42_195.0
         val route =

@@ -34,27 +34,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.stretches
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.RecordingRow
+import at.stefl.kinora.shared.SettingsData
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.ZONE_NAMES
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.target
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -119,6 +127,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                     Summary(workout, title)
                     result?.let { r ->
                         More(workout, r)
+                        if (r.laps.isNotEmpty()) Laps(r, workout.kind, settings)
                         if (r.splits.size > 1) Splits(r, workout.kind)
                         BesideUsual(workout, before) { open(Route.Curve(id, it)) }
                         Curves(workout, r) { open(Route.Curve(id, it)) }
@@ -252,6 +261,75 @@ private fun Summary(row: WorkoutRow, title: String) {
                 if (row.kind.onFoot) Value(Format.pace(speed), stringResource(R.string.per_km))
                 else Value(Format.speed(speed), stringResource(R.string.kmh))
             } else row.heartRate?.let { Value("$it", stringResource(R.string.bpm)) }
+        }
+    }
+}
+
+/** The laps, or the steps of the plan with what was wanted. */
+@Composable
+private fun Laps(result: WorkoutResult, sport: Sport, settings: SettingsData) {
+    val resources = LocalResources.current
+    val max = settings.profile.maxHeartRateOr(LocalDate.now().year)
+    Card(Modifier.fillMaxWidth()) {
+        val planned = result.laps.any { it.planned != null }
+        CardTitle(
+            stringResource(if (planned) R.string.steps_of_plan else R.string.laps),
+            stringResource(if (sport.onFoot) R.string.per_km else R.string.kmh),
+        )
+        result.laps.forEachIndexed { i, lap ->
+            val placed = lap.planned
+            val target = placed?.step?.target
+            val bySpeed = target is Target.Speed
+            val side = target?.let { sideOf(it, lap.speed, lap.heartRate, max) }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        when {
+                            placed != null -> resources.nameOf(placed)
+                            planned -> stringResource(R.string.after_steps)
+                            else -> stringResource(R.string.lap_number, i + 1)
+                        }
+                    )
+                    Quiet(
+                        listOfNotNull(
+                                if (lap.distance > 20)
+                                    stringResource(
+                                        R.string.km_value,
+                                        Format.kilometres(lap.distance),
+                                    )
+                                else null,
+                                Format.clock(lap.timeMs),
+                                lap.heartRate?.let { "$it " + stringResource(R.string.bpm) },
+                            )
+                            .joinToString(", ")
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        if (sport.onFoot) Format.pace(lap.speed) else Format.speed(lap.speed),
+                        style = Type.numberSmall,
+                    )
+                    if (target != null)
+                        Quiet(
+                            stringResource(
+                                when (side) {
+                                    null -> R.string.wanted
+                                    0 -> R.string.wanted_met
+                                    -1 ->
+                                        if (bySpeed) R.string.wanted_slower
+                                        else R.string.wanted_below
+                                    else ->
+                                        if (bySpeed) R.string.wanted_faster
+                                        else R.string.wanted_above
+                                },
+                                resources.target(target),
+                            )
+                        )
+                }
+            }
         }
     }
 }

@@ -6,6 +6,9 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- Workouts with steps: intervals, a warm-up, a target pace or heart zone. Phone and watch count down each step and say by
+  vibration, by voice or both when the next one begins and when you are too fast or too slow. Choose it before each start, or once for all.
+  Afterwards each step stands beside what you wanted.
 - Kinora says what you will probably burn by midnight, from your last four weeks, and shows the day adding up.
 - Write down what you eat, with protein, carbohydrate and fat if you like, beside a goal that follows what you burn. What you
   ate before is one tap away. You can switch it off.

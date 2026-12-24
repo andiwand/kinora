@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,6 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -63,6 +67,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,8 +83,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.R
 import at.stefl.kinora.RecordService
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.StepKind
+import at.stefl.kinora.core.Target
+import at.stefl.kinora.core.placeOf
+import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -93,15 +103,22 @@ import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.ZONE_NAMES
+import at.stefl.kinora.shared.amount
+import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.leftOf
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
+import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.target
+import at.stefl.kinora.shared.usual
 import at.stefl.kinora.shared.zoneParts
 import java.time.LocalDate
 import java.time.LocalTime
@@ -157,9 +174,15 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val strap by StrapLink.now.collectAsState()
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
+    // What is planned today is chosen by itself. A tap changes it for this time only.
+    val choices = settings.choices(sport)
+    var chosen by remember(sport, choices) { mutableStateOf(settings.usual(sport)) }
+    var buzz by remember(settings.splitBuzz) { mutableStateOf(settings.splitBuzz) }
+    var voice by remember(settings.splitVoice) { mutableStateOf(settings.splitVoice) }
+
     fun start() {
         memory.edit { putString("sport", sport.name) }
-        RecordService.start(context, sport)
+        RecordService.start(context, sport, chosen, buzz, voice)
     }
 
     Column(
@@ -231,27 +254,32 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                             if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
                         }
                     }
-                    Card(
-                        Modifier.fillMaxWidth(),
-                        {
-                            library.settings.change {
-                                when {
-                                    it.splitBuzz && it.splitVoice -> it.copy(splitVoice = false)
-                                    it.splitBuzz -> it.copy(splitBuzz = false)
-                                    else -> it.copy(splitBuzz = true, splitVoice = true)
-                                }
+                    if (sport != Sport.STRENGTH)
+                        Card(Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.what_today), style = Type.title)
+                            Pick(
+                                stringResource(R.string.just_go),
+                                stringResource(R.string.just_go_hint),
+                                chosen == null,
+                            ) {
+                                chosen = null
                             }
-                        },
-                    ) {
-                        CardTitle(
-                            stringResource(R.string.every_km),
-                            when {
-                                settings.splitBuzz && settings.splitVoice ->
-                                    stringResource(R.string.split_both)
-                                settings.splitBuzz -> stringResource(R.string.split_buzz)
-                                else -> stringResource(R.string.split_none)
-                            },
-                        )
+                            for (workout in choices) Pick(
+                                workout.title,
+                                LocalResources.current.summary(workout),
+                                chosen == workout,
+                            ) {
+                                chosen = workout
+                            }
+                            TextButton({ open(Route.Make(sport, null)) }) {
+                                Text(stringResource(R.string.make_workout))
+                            }
+                        }
+                    Card(Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cues), style = Type.title)
+                        Quiet(stringResource(R.string.cues_hint))
+                        Toggle(stringResource(R.string.cue_buzz), "", buzz) { buzz = it }
+                        Toggle(stringResource(R.string.cue_voice), "", voice) { voice = it }
                     }
                     Box(
                         Modifier.padding(top = 6.dp)
@@ -278,6 +306,21 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         }
     }
 }
+
+@Composable
+private fun Pick(title: String, text: String, on: Boolean, choose: () -> Unit) =
+    Row(
+        Modifier.fillMaxWidth()
+            .selectable(on, role = Role.RadioButton, onClick = choose)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(on, null)
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(title)
+            Quiet(text)
+        }
+    }
 
 @Composable private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(palette.pale))
 
@@ -415,7 +458,8 @@ internal fun LiveBody(
 ) {
     val density = LocalDensity.current
     val sport = live.info.sport
-    val pages = remember(sport) { livePages(sport) }
+    val guided = live.plan != null
+    val pages = remember(sport, guided) { livePages(sport, guided) }
     val pager = rememberPagerState(page) { pages.size }
     val rate = live.heartRate
     val first = pager.currentPage == 0
@@ -468,6 +512,7 @@ internal fun LiveBody(
                             LivePage.Heart -> HeartPage(live)
                             LivePage.Splits -> SplitsPage(live, active)
                             LivePage.Sets -> SetsPage(live, active)
+                            LivePage.Guide -> GuidePage(live, active, max)
                         }
                     }
                 }
@@ -525,7 +570,10 @@ internal fun LiveBody(
                         }
                     } else {
                         LiveButton(
-                            stringResource(R.string.lap),
+                            stringResource(
+                                if (live.progress(active) == null) R.string.lap
+                                else R.string.next_step
+                            ),
                             Modifier.weight(1f),
                             dim,
                             Color.White,
@@ -548,6 +596,132 @@ internal fun LiveBody(
 }
 
 private val SOFT = Color(0xFFC4D6D4)
+
+/** The step under way: what is left of it, and whether one is on target. */
+@Composable
+private fun ColumnScope.GuidePage(live: LiveState, active: Long, max: Int) {
+    val resources = LocalResources.current
+    val progress = live.progress(active)
+    if (progress == null) {
+        Quiet(stringResource(R.string.steps_done), color = SOFT)
+        Text(LiveValue.TIME.text(live, active), style = Type.huge, maxLines = 1)
+        Row(Modifier.fillMaxWidth()) {
+            for (value in listOf(LiveValue.DISTANCE, LiveValue.PACE)) LiveNumber(
+                value.text(live, active),
+                stringResource(value.label),
+                Modifier.weight(1f),
+            )
+        }
+        return
+    }
+    val step = progress.placed.step
+    Text(
+        if (live.paused) stringResource(R.string.paused) else resources.nameOf(progress.placed),
+        style = Type.sentence,
+        color = if (live.paused) palette.sun else Color.White,
+        textAlign = TextAlign.Center,
+    )
+    val left = leftOf(progress)
+    Text(
+        left,
+        style = Type.huge.copy(fontSize = if (left.length > 5) 96.sp else 128.sp),
+        maxLines = 1,
+    )
+    Quiet(
+        when {
+            progress.leftMetres != null ->
+                stringResource(
+                    if (progress.leftMetres!! < 995) R.string.metres_left else R.string.km_left
+                )
+            progress.leftMs != null -> stringResource(R.string.time_left)
+            else -> resources.amount(step)
+        },
+        color = SOFT,
+    )
+    progress.part?.let {
+        Progress(
+            it.toFloat(),
+            Color.White,
+            Color.White.copy(alpha = 0.2f),
+            Modifier.padding(top = 14.dp),
+        )
+    }
+    Spacer(Modifier.weight(1f))
+    val target = step.target
+    val byHeart = target is Target.Heart || target is Target.Zone
+    val main =
+        if (byHeart) LiveValue.HEART
+        else if (live.info.sport.onFoot) LiveValue.PACE else LiveValue.SPEED
+    val side = target?.let { sideOf(it, live.speed, live.heartRate, max) }
+    Row(Modifier.fillMaxWidth()) {
+        LiveNumber(main.text(live, active), stringResource(main.label), Modifier.weight(1f))
+        val other = if (byHeart) LiveValue.PACE else LiveValue.HEART
+        LiveNumber(other.text(live, active), stringResource(other.label), Modifier.weight(1f))
+    }
+    if (target != null) {
+        TargetBar(target, live, max, Modifier.padding(top = 18.dp))
+        Text(
+            when (side) {
+                null -> resources.target(target)
+                0 -> stringResource(R.string.on_target, resources.target(target))
+                -1 -> stringResource(R.string.faster_to, resources.target(target))
+                else -> stringResource(R.string.slower_to, resources.target(target))
+            },
+            Modifier.padding(top = 10.dp),
+            style = Type.title,
+            color = if (side == null || side == 0) Color.White else palette.sun,
+            textAlign = TextAlign.Center,
+        )
+    }
+    progress.next?.let {
+        Quiet(
+            stringResource(
+                R.string.then_step,
+                listOf(
+                        resources.amount(it),
+                        if (it.kind == StepKind.WORK) ""
+                        else resources.nameOf(PlannedWorkout.Placed(it, 1, 1)).lowercase(),
+                    )
+                    .filter(String::isNotEmpty)
+                    .joinToString(" "),
+            ),
+            Modifier.padding(top = 14.dp),
+            SOFT,
+        )
+    }
+    Spacer(Modifier.weight(0.4f))
+}
+
+/** The target in the middle, and a dot for the moment. Right is always faster or harder. */
+@Composable
+private fun TargetBar(target: Target, live: LiveState, max: Int, modifier: Modifier) {
+    val p = palette
+    val place = placeOf(target, live.speed, live.heartRate, max)
+    Canvas(modifier.fillMaxWidth(0.9f).height(22.dp).clearAndSetSemantics {}) {
+        val round = CornerRadius(5.dp.toPx())
+        val high = 10.dp.toPx()
+        val top = center.y - high / 2
+        drawRoundRect(
+            Color.White.copy(alpha = 0.2f),
+            Offset(0f, top),
+            Size(size.width, high),
+            round,
+        )
+        val from = size.width / 3
+        drawRoundRect(p.moss, Offset(from, top), Size(size.width / 3, high), round)
+        val (value, range) = place ?: return@Canvas
+        // The range is one third of the bar, and the ends are two ranges away from the middle.
+        val width = (range.endInclusive - range.start).coerceIn(0.05 * value, 60.0)
+        val part = (1 + (value - range.start) / width) / 3
+        val x = (part.toFloat() * size.width).coerceIn(high, size.width - high)
+        drawCircle(p.background, 11.dp.toPx(), Offset(x, center.y))
+        drawCircle(
+            if (value in range) Color.White else p.sun,
+            8.dp.toPx(),
+            Offset(x, center.y),
+        )
+    }
+}
 
 @Composable
 private fun ColumnScope.MainPage(page: LivePage.Main, live: LiveState, active: Long, max: Int) {

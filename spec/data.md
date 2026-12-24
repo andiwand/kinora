@@ -92,6 +92,7 @@ p <ms> <air pressure in hPa> <source>
 c <ms> <time the foot is on the ground in one step, in ms> <source>
 o <ms> <up and down of the body in one step, in m> <source>
 m <ms> PAUSE | RESUME | LAP | END
+w 0 <the planned workout, see plan.md>
 ```
 
 `<ms>` counts from the start. Sources are `s` strap, `w` watch, `p` phone, `i` imported. Samples are not

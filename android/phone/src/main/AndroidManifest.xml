@@ -13,7 +13,6 @@
         android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS"
         tools:ignore="HighSamplingRate" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Only for the map behind a route. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -33,9 +32,6 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
     </queries>
 
     <application

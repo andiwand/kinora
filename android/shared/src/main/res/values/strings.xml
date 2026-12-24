@@ -31,4 +31,36 @@
     <string name="zone_2">Steady</string>
     <string name="zone_3">Hard</string>
     <string name="zone_4">Very hard</string>
+    <string name="amount_m">%1$d m</string>
+    <string name="amount_km">%1$s km</string>
+    <string name="amount_s">%1$d s</string>
+    <string name="amount_min">%1$s min</string>
+    <string name="amount_open">until you press lap</string>
+    <string name="target_pace">%1$s–%2$s per km</string>
+    <string name="target_speed">%1$s–%2$s km/h</string>
+    <string name="target_heart">%1$d–%2$d bpm</string>
+    <string name="target_zone">zone %1$d</string>
+    <string name="target_zones">zone %1$d–%2$d</string>
+    <string name="step_warm_up">Warm-up</string>
+    <string name="step_cool_down">Cool-down</string>
+    <string name="step_rest">Rest</string>
+    <string name="step_work">Go</string>
+    <string name="step_interval">Interval %1$d of %2$d</string>
+    <string name="say_split">Kilometre %1$d. %2$s.</string>
+    <string name="say_step">%1$s. %2$s.</string>
+    <string name="say_metres">%1$s metres</string>
+    <string name="say_kilometres">%1$s kilometres</string>
+    <string name="say_seconds">%1$s seconds</string>
+    <string name="say_open">until you press lap</string>
+    <string name="say_pace">%1$s to %2$s per kilometre</string>
+    <string name="say_kmh">%1$s kilometres per hour</string>
+    <string name="say_heart">heart rate %1$d</string>
+    <string name="say_faster">A bit faster. %1$s.</string>
+    <string name="say_slower">A bit slower. %1$s.</string>
+    <string name="say_back">Good, stay like this.</string>
+    <string name="say_done">All steps done.</string>
+    <plurals name="say_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
 </resources>

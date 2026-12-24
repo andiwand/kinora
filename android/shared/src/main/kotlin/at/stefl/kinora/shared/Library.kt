@@ -256,6 +256,7 @@ class Library private constructor(context: Context) {
                 recording.streams.forEach { (stream, samples) ->
                     samples.forEach { out.sample(stream, it) }
                 }
+                recording.planned?.let(out::planned)
                 recording.marks.forEach(out::mark)
             }
         }

@@ -3,10 +3,14 @@ package at.stefl.kinora.shared
 import android.location.Location
 import android.os.SystemClock
 import android.util.Log
+import at.stefl.kinora.core.Coach
+import at.stefl.kinora.core.Cue
 import at.stefl.kinora.core.LiveStats
 import at.stefl.kinora.core.LiveTrack
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
+import at.stefl.kinora.core.PlannedWorkout
+import at.stefl.kinora.core.Progress
 import at.stefl.kinora.core.Recording
 import at.stefl.kinora.core.RecordingInfo
 import at.stefl.kinora.core.RecordingWriter
@@ -16,6 +20,8 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Stats
 import at.stefl.kinora.core.Stream
 import at.stefl.kinora.core.TrackPoint
+import at.stefl.kinora.core.progress
+import at.stefl.kinora.core.writeWorkout
 import java.io.IOException
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +58,8 @@ data class LiveState(
     /** Where the kilometre under way began. */
     val splitStartMs: Long = 0,
     val stats: Stats = Stats(),
+    /** The workout to follow. Each lap is one of its steps. */
+    val plan: PlannedWorkout? = null,
     /** The storage is full: not everything is written. */
     val failing: Boolean = false,
     private val startedAt: Long = SystemClock.elapsedRealtime(),
@@ -59,6 +67,11 @@ data class LiveState(
     /** The time without pauses. */
     fun activeMs(now: Long = SystemClock.elapsedRealtime()): Long =
         (pausedAt ?: (now - startedAt)) - pausedMs
+
+    /** The step under way, or null without a plan and after its end. */
+    fun progress(active: Long): Progress? = plan?.let {
+        progress(it, lap, active - lapStartMs, distance - lapStartMetres)
+    }
 }
 
 /**
@@ -73,11 +86,15 @@ private constructor(
     private val started: Long,
     private val out: RecordingWriter,
     before: Recording?,
+    planned: PlannedWorkout?,
 ) {
     private val source = info.source
     private val track = LiveTrack(info.sport)
     private val stats = LiveStats(library.settings.data.value.profile, LocalDate.now().year)
-    private val state = MutableStateFlow(LiveState(info, startedAt = started))
+    private val plan = planned ?: before?.planned?.let(::workoutOf)
+    private val coach =
+        Coach(library.settings.data.value.profile.maxHeartRateOr(LocalDate.now().year))
+    private val state = MutableStateFlow(LiveState(info, plan = plan, startedAt = started))
     val live: StateFlow<LiveState> = state
 
     private var lastFlush = 0L
@@ -281,17 +298,37 @@ private constructor(
 
     fun lap() = lap(now())
 
-    private fun lap(at: Long) = record {
+    /**
+     * Called every second with a plan: goes on to the next step when one is done, and returns what
+     * is worth saying. A step begins where the one before had to end, so nothing adds up.
+     */
+    fun tick(): List<Cue> =
+        synchronized(this) {
+            if (plan == null || finished || state.value.paused) return emptyList()
+            while (true) {
+                val now = now()
+                val live = state.value
+                val active = live.activeMs(started + now)
+                val progress = live.progress(active)
+                if (progress == null || !progress.over)
+                    return coach.look(progress, active, live.speed, live.heartRate)
+                // The leftovers are negative by as much as it went too far.
+                lap(now + (progress.leftMs ?: 0), live.distance + (progress.leftMetres ?: 0.0))
+            }
+            @Suppress("UNREACHABLE_CODE") emptyList()
+        }
+
+    private fun lap(at: Long, metres: Double = state.value.distance) = record {
         if (!replaying) out.mark(Mark(at, MarkType.LAP))
         val live = state.value
         val active = live.activeMs(started + at)
-        val lap = LiveLap(live.lap, active - live.lapStartMs, live.distance - live.lapStartMetres)
+        val lap = LiveLap(live.lap, active - live.lapStartMs, metres - live.lapStartMetres)
         state.value =
             live.copy(
                 lap = live.lap + 1,
                 laps = live.laps + lap,
                 lapStartMs = active,
-                lapStartMetres = live.distance,
+                lapStartMetres = metres,
             )
     }
 
@@ -342,10 +379,18 @@ private constructor(
     }
 
     companion object {
-        fun start(library: Library, sport: Sport, source: Source): Recorder {
+        fun start(
+            library: Library,
+            sport: Sport,
+            source: Source,
+            planned: PlannedWorkout? = null,
+        ): Recorder {
             val info = library.newRecording(sport, source)
             val started = SystemClock.elapsedRealtime()
-            val recorder = Recorder(library, info, started, library.writer(info), null)
+            val out = library.writer(info)
+            val plan = planned?.takeIf { it.steps.isNotEmpty() }
+            plan?.let { out.planned(writeWorkout(it)) }
+            val recorder = Recorder(library, info, started, out, null, plan)
             library.began(info.id, started)
             return recorder
         }
@@ -366,6 +411,7 @@ private constructor(
                     cut.started,
                     library.reopen(before.info),
                     before,
+                    null,
                 )
             }
         }

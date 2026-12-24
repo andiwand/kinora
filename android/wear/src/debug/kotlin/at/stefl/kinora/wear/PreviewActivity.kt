@@ -15,10 +15,13 @@ class PreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sport = Sport.valueOf(intent.getStringExtra("sport") ?: "RUN")
-        val page = livePages(sport)[intent.getIntExtra("page", 0)]
+        val plan = intent.getStringExtra("plan")
+        val page = livePages(sport, plan != null)[intent.getIntExtra("page", 0)]
         val usual = intent.getBooleanExtra("usual", false)
-        val live = if (usual) DemoLive.usual() else DemoLive.state(sport)
-        val active = if (usual) DemoLive.USUAL else DemoLive.ACTIVE
+        val live =
+            if (plan != null) DemoLive.guided(plan, intent.getIntExtra("lap", 1))
+            else if (usual) DemoLive.usual() else DemoLive.state(sport)
+        val active = if (usual || plan != null) DemoLive.USUAL else DemoLive.ACTIVE
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalPalette provides Palette.Dark) {

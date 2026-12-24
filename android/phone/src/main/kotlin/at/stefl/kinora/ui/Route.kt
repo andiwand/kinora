@@ -1,5 +1,7 @@
 package at.stefl.kinora.ui
 
+import at.stefl.kinora.core.Sport
+
 sealed interface Route {
     data class Main(val tab: Tab) : Route
 
@@ -19,6 +21,9 @@ sealed interface Route {
     data class Eat(val day: Long, val id: String?) : Route
 
     data object Form : Route
+
+    /** Puts a workout together, or changes one that is given as its line. */
+    data class Make(val sport: Sport, val line: String?) : Route
 
     data object Settings : Route
 

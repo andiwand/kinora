@@ -1,6 +1,7 @@
 package at.stefl.kinora
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import at.stefl.kinora.core.Sport
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
@@ -43,6 +45,7 @@ import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
+import at.stefl.kinora.ui.MakeScreen
 import at.stefl.kinora.ui.Metric
 import at.stefl.kinora.ui.MetricScreen
 import at.stefl.kinora.ui.PrivacyScreen
@@ -128,6 +131,8 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             Route.Food -> navigation.navigate("food")
             is Route.Eat -> navigation.navigate("eat/${route.day}?id=${route.id.orEmpty()}")
             Route.Form -> navigation.navigate("form")
+            is Route.Make ->
+                navigation.navigate("make/${route.sport}?line=${Uri.encode(route.line.orEmpty())}")
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
@@ -220,6 +225,14 @@ private fun Pages(
                 library,
                 entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay(),
                 entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
+                back,
+            )
+        }
+        composable("make/{sport}?line={line}") { entry ->
+            MakeScreen(
+                library,
+                Sport.valueOf(entry.arguments?.getString("sport") ?: Sport.RUN.name),
+                entry.arguments?.getString("line")?.takeIf { it.isNotEmpty() },
                 back,
             )
         }

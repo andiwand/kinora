@@ -2,10 +2,6 @@
 <resources>
     <string name="app_name" translatable="false">Kinora</string>
     <string name="channel_recording">Recording a workout</string>
-    <plurals name="spoken_split">
-        <item quantity="one">Kilometre %1$d. %2$d minute %3$d.</item>
-        <item quantity="other">Kilometre %1$d. %2$d minutes %3$d.</item>
-    </plurals>
     <string name="recording">Recording</string>
     <string name="cut_off">Recording interrupted</string>
     <string name="cut_off_hint">Tap to go on with your workout</string>
@@ -147,10 +143,6 @@
     <string name="strap_ready">Heart rate, ready</string>
     <string name="strap_none">Tap to connect one, for example a Verity Sense</string>
     <string name="strap_searching">Looking for it. Is it switched on?</string>
-    <string name="every_km">Every kilometre</string>
-    <string name="split_both">Buzz and voice</string>
-    <string name="split_buzz">Buzz</string>
-    <string name="split_none">Nothing</string>
     <string name="start">Start</string>
     <string name="watch_too">The watch can record at the same time. The two become one workout afterwards.</string>
     <string name="paused">Paused</string>
@@ -450,4 +442,54 @@
     <string name="track_food">Food</string>
     <string name="track_food_hint">A card on the first page to write down what you eat.</string>
     <string name="remove">Remove</string>
+    <string name="next_step">Next step</string>
+    <string name="steps_done">All steps done</string>
+    <string name="metres_left">metres left</string>
+    <string name="km_left">km left</string>
+    <string name="time_left">left</string>
+    <string name="on_target">On target, %1$s</string>
+    <string name="faster_to">Faster, to %1$s</string>
+    <string name="slower_to">Slower, to %1$s</string>
+    <string name="then_step">Then %1$s</string>
+    <string name="what_today">What today?</string>
+    <string name="just_go">Just go</string>
+    <string name="just_go_hint">No steps, no target</string>
+    <string name="make_workout">Make a workout</string>
+    <string name="cues">Cues</string>
+    <string name="cues_hint">At each kilometre, at each step, and when you leave the target. Only for this time.</string>
+    <string name="cues_usual">At each kilometre, at each step, and when you leave the target. What is on here is on before each start.</string>
+    <string name="cue_buzz">Vibrate</string>
+    <string name="cue_voice">Speak</string>
+    <string name="steady_name">Steady</string>
+    <string name="intervals_name">Intervals</string>
+    <string name="workout_name">Name</string>
+    <string name="way_steady">One pace</string>
+    <string name="way_intervals">Intervals</string>
+    <string name="way_text">As text</string>
+    <string name="warm_up_min">Warm-up, minutes</string>
+    <string name="repeats">Repeats</string>
+    <string name="by_metres">Metres</string>
+    <string name="by_minutes">Minutes</string>
+    <string name="each_metres">Each, metres</string>
+    <string name="each_minutes">Each, minutes</string>
+    <string name="rest_between">Rest between</string>
+    <string name="cool_down_min">Cool-down, minutes</string>
+    <string name="steps_text">Steps</string>
+    <string name="steps_text_hint">For example: 2 km warm-up, 5 x (800 m @ 4:40–4:50, 2 min rest), 1 km cool-down. After the @ stands a pace, "zone 2", "140–150 bpm" or "25–28 km/h".</string>
+    <string name="aim">Target</string>
+    <string name="aim_zone">Heart zone</string>
+    <string name="aim_none">None</string>
+    <string name="aim_pace">Per km, give or take 5 s</string>
+    <string name="save_usual">Save, and choose it by default</string>
+    <string name="workout_usual">%1$s, chosen by default</string>
+    <string name="steps_of_plan">Your steps</string>
+    <string name="laps">Laps</string>
+    <string name="lap_number">Lap %1$d</string>
+    <string name="wanted">wanted %1$s</string>
+    <string name="wanted_met">on target, %1$s</string>
+    <string name="wanted_below">below %1$s</string>
+    <string name="wanted_above">above %1$s</string>
+    <string name="after_steps">After the steps</string>
+    <string name="wanted_slower">slower than %1$s</string>
+    <string name="wanted_faster">faster than %1$s</string>
 </resources>

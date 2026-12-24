@@ -31,7 +31,15 @@ data class SettingsData(
     /** Kilocalories to eat more (or less) than one uses. */
     val foodDifference: Int = 0,
     val trackFood: Boolean = true,
+    /** Workouts to follow that the user made, one line each as in spec/plan.md. */
+    val workouts: List<String> = emptyList(),
+    /** The one of them that is chosen when nothing else is planned. */
+    val usualWorkout: String? = null,
+    /** The plan that is followed: "<days since 1970> <workout>" in each line. */
+    val agenda: List<String> = emptyList(),
 )
+
+private fun lines(text: String?) = text?.lines().orEmpty().filter { it.isNotBlank() }
 
 /** The settings, in a plain preferences file so that they survive an update of the database. */
 class Settings private constructor(private val preferences: SharedPreferences) {
@@ -86,6 +94,9 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 flag("welcomed", d.welcomed),
                 preferences.getInt("foodDifference", 0),
                 flag("trackFood", d.trackFood),
+                lines(preferences.getString("workouts", null)),
+                preferences.getString("usualWorkout", null),
+                lines(preferences.getString("agenda", null)),
             )
         }
 
@@ -116,6 +127,9 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putBoolean("welcomed", d.welcomed)
             putInt("foodDifference", d.foodDifference)
             putBoolean("trackFood", d.trackFood)
+            putString("workouts", d.workouts.joinToString("\n"))
+            putString("usualWorkout", d.usualWorkout)
+            putString("agenda", d.agenda.joinToString("\n"))
         }
         state.value = d
     }
@@ -136,6 +150,10 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 put("floorGoal", "$floorGoal")
                 put("weekGoal", "$weekGoalKm")
                 put("splitBuzz", "$splitBuzz")
+                put("splitVoice", "$splitVoice")
+                put("workouts", workouts.joinToString("\n"))
+                put("usualWorkout", usualWorkout.orEmpty())
+                put("agenda", agenda.joinToString("\n"))
                 strapAddress?.let { put("strapAddress", it) }
                 strapName?.let { put("strapName", it) }
             }
@@ -180,6 +198,12 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             floorGoal = values["floorGoal"]?.toIntOrNull() ?: d.floorGoal,
             weekGoalKm = values["weekGoal"]?.toIntOrNull() ?: d.weekGoalKm,
             splitBuzz = values["splitBuzz"]?.toBoolean() ?: d.splitBuzz,
+            splitVoice = values["splitVoice"]?.toBoolean() ?: d.splitVoice,
+            workouts = values["workouts"]?.let(::lines) ?: d.workouts,
+            usualWorkout =
+                if ("usualWorkout" in values) values["usualWorkout"]?.takeIf { it.isNotEmpty() }
+                else d.usualWorkout,
+            agenda = values["agenda"]?.let(::lines) ?: d.agenda,
         )
     }
 

@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -88,9 +89,13 @@ import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
 import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
+import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.StepKind
+import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Hanken
@@ -109,19 +114,27 @@ import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.StrapNow
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.ZONE_NAMES
+import at.stefl.kinora.shared.amount
+import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
+import at.stefl.kinora.shared.leftOf
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.mayUseBluetooth
 import at.stefl.kinora.shared.minuteTicks
+import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.nowMinute
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
+import at.stefl.kinora.shared.shortTarget
+import at.stefl.kinora.shared.summary
+import at.stefl.kinora.shared.target
+import at.stefl.kinora.shared.usual
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -382,7 +395,9 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
             ) {
                 for (line in SPORTS.chunked(3)) Row(Modifier.padding(bottom = 3.dp)) {
                     for (sport in line) SportButton(sport, cell) {
-                        ExerciseService.start(context, sport)
+                        // Only asks when there is something to choose from.
+                        if (settings.choices(sport).isNotEmpty()) open(CHOOSE + sport.name)
+                        else ExerciseService.start(context, sport)
                     }
                 }
                 Row(
@@ -547,6 +562,68 @@ private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
     }
 }
 
+/** What to do today: the plan, one's own workouts, or just going. One tap starts. */
+@Composable
+fun ChooseScreen(library: Library, sport: Sport, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val settings by library.settings.data.collectAsState()
+    var buzz by remember { mutableStateOf(settings.splitBuzz) }
+    var voice by remember { mutableStateOf(settings.splitVoice) }
+    fun start(workout: PlannedWorkout?) {
+        ExerciseService.start(context, sport, workout, buzz, voice)
+        onDone()
+    }
+    BackHandler { onDone() }
+    val usual = settings.usual(sport)
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Small(stringResource(sport.label)) }
+            val all = settings.choices(sport)
+            for (workout in listOfNotNull(usual) + all.filter { it != usual }) item {
+                val first = workout == usual
+                Wide(
+                    workout.title,
+                    back = if (first) Color(0xFF1C626B) else palette.pale,
+                    below = resources.summary(workout),
+                ) {
+                    start(workout)
+                }
+            }
+            item { Wide(stringResource(R.string.just_go)) { start(null) } }
+            item {
+                Wide(
+                    stringResource(R.string.cues),
+                    below =
+                        stringResource(
+                            when {
+                                buzz && voice -> R.string.cues_both
+                                buzz -> R.string.cues_buzz
+                                voice -> R.string.cues_voice
+                                else -> R.string.cues_none
+                            }
+                        ),
+                ) {
+                    // Four states, one after the other.
+                    when {
+                        buzz && !voice -> voice = true
+                        buzz -> buzz = false
+                        voice -> voice = false
+                        else -> buzz = true
+                    }
+                }
+            }
+        }
+    }
+}
+
+const val CHOOSE = "choose-"
 const val STRAP = "strap"
 const val SETTINGS = "settings"
 
@@ -762,7 +839,10 @@ private fun Dive(night: Night, modifier: Modifier) {
 fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) -> Unit) {
     val live by recorder.live.collectAsState()
     val settings by library.settings.data.collectAsState()
-    val pages = remember(recorder) { livePages(recorder.info.sport) }
+    val pages =
+        remember(recorder) {
+            livePages(recorder.info.sport, recorder.live.value.plan != null)
+        }
     val pager = rememberPagerState(1) { pages.size + 1 }
     val scope = rememberCoroutineScope()
     var split by remember { mutableStateOf<LiveSplit?>(null) }
@@ -845,6 +925,11 @@ internal fun RestingPage(live: LiveState, active: Long) =
                 color = dim,
                 style = type(26.sp),
             )
+        live.progress(active)?.let { progress ->
+            val resources = LocalResources.current
+            Small(resources.nameOf(progress.placed), color = dim)
+            progress.placed.step.target?.let { Small(resources.target(it), color = dim) }
+        }
         live.heartRate?.let { Fact(Icons.Body, dim, "$it") }
     }
 
@@ -863,7 +948,113 @@ internal fun LiveContent(
         LivePage.Heart -> HeartPage(live, max)
         LivePage.Splits -> SplitsPage(live, active)
         LivePage.Sets -> SetsPage(live, active, lap)
+        LivePage.Guide -> GuidePage(live, active, max)
     }
+
+/** One step of a plan: the ring fills while it goes by, and the middle says what is left. */
+@Composable
+private fun GuidePage(live: LiveState, active: Long, max: Int) {
+    val p = palette
+    val resources = LocalResources.current
+    val progress = live.progress(active)
+    val step = progress?.placed?.step
+    val target = step?.target
+    val side = target?.let { sideOf(it, live.speed, live.heartRate, max) }
+    val beside = side != null && side != 0
+    Box(Modifier.fillMaxSize().background(p.background)) {
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            val width = 8.dp.toPx()
+            val edge = width / 2 + 4.dp.toPx()
+            val arc = Size(size.width - 2 * edge, size.height - 2 * edge)
+            fun ring(color: Color, part: Float) =
+                drawArc(
+                    color,
+                    -90f,
+                    360f * part,
+                    false,
+                    Offset(edge, edge),
+                    arc,
+                    style = Stroke(width, cap = StrokeCap.Round),
+                )
+            ring(p.pale, 1f)
+            progress?.part?.let {
+                val color =
+                    if (step?.kind == StepKind.REST) p.moss else if (beside) p.sun else p.lake
+                ring(color, it.toFloat().coerceAtLeast(0.005f))
+            }
+        }
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = 30.dp),
+            Arrangement.Center,
+            Alignment.CenterHorizontally,
+        ) {
+            if (progress == null) {
+                Small(stringResource(R.string.steps_done), color = SOFT)
+                Big(LiveValue.TIME.text(live, active), 46, color = Color.White)
+                Labelled(
+                    LiveValue.DISTANCE.text(live, active),
+                    stringResource(LiveValue.DISTANCE.label),
+                    26,
+                )
+                return@Column
+            }
+            Small(
+                if (live.paused) stringResource(R.string.paused)
+                else resources.nameOf(progress.placed),
+                color = if (live.paused) p.sun else Color.White,
+            )
+            val left = leftOf(progress)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Big(left, if (left.length > 5) 44 else 56, color = Color.White)
+                progress.leftMetres?.let {
+                    Small(
+                        if (it < 995) "m" else "km",
+                        Modifier.padding(start = 3.dp, bottom = 9.dp),
+                        SOFT,
+                    )
+                }
+            }
+            val byHeart = target is Target.Heart || target is Target.Zone
+            val foot = live.info.sport.onFoot
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Heart, null, Modifier.size(17.dp), p.heart)
+                Text(
+                    LiveValue.HEART.text(live, active),
+                    Modifier.padding(start = 4.dp, end = 14.dp),
+                    color = if (byHeart && beside) p.sun else Color.White,
+                    style = type(if (byHeart) 30.sp else 22.sp),
+                )
+                Text(
+                    (if (foot) LiveValue.PACE else LiveValue.SPEED).text(live, active),
+                    color = if (!byHeart && beside) p.sun else Color.White,
+                    style = type(if (byHeart) 22.sp else 30.sp),
+                )
+            }
+            Small(
+                when {
+                    target == null -> stringResource(if (foot) R.string.per_km else R.string.kmh)
+                    side == -1 -> stringResource(R.string.faster_to, resources.shortTarget(target))
+                    side == 1 -> stringResource(R.string.slower_to, resources.shortTarget(target))
+                    else -> resources.target(target)
+                },
+                color = if (beside) p.sun else SOFT,
+            )
+            progress.next?.let {
+                Small(
+                    stringResource(
+                        R.string.then_step,
+                        if (it.kind == StepKind.WORK) resources.amount(it)
+                        else
+                            resources.amount(it) +
+                                " " +
+                                resources.nameOf(PlannedWorkout.Placed(it, 1, 1)).lowercase(),
+                    ),
+                    Modifier.padding(top = 5.dp),
+                )
+            }
+        }
+    }
+}
 
 private val SOFT = Color(0xFFC4D6D4)
 
@@ -1172,7 +1363,11 @@ private fun Controls(
             Wide(stringResource(R.string.pause), back = Color.White, ink = Color(0xFF0D3B45)) {
                 recorder.pause()
             }
-            Wide(stringResource(R.string.lap)) {
+            Wide(
+                stringResource(
+                    if (live.progress(live.activeMs()) == null) R.string.lap else R.string.next_step
+                )
+            ) {
                 recorder.lap()
                 back()
             }
