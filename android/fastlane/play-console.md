@@ -15,7 +15,14 @@ Two apps, both free, in the private developer account: **Kinora** (`at.stefl.kin
 | Privacy policy | `https://andiwand.github.io/kinora/privacy/` |
 | Ads, account, in-app purchases | None. All functions are open without a sign-in |
 | Target audience | 18 and over. No content for children |
-| Form factors | Add Wear OS, and accept its review (Setup, Advanced settings, Form factors) |
+| Form factors | Add Wear OS (Test and release, Advanced settings, Form factors) before the first upload, or the track `wear:internal` does not exist. Its review policy is accepted later, for a public release |
+| Store page | By hand until the app is public: Google refuses the lane `listing` for a draft app unless the service account may also "Edit and delete draft apps", which we do not give it |
+
+Do not save anything in the Play Console while `android-release` uploads: Google then throws the upload away. A version
+code is used up once its upload is saved, so the next try needs a new version.
+
+The forms for location and foreground services were not there yet with drafts on the internal track. Look again before a
+closed test or production.
 
 ## Kinora: health apps declaration
 
