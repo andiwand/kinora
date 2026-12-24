@@ -26,7 +26,9 @@ The steps can therefore differ a little from the app, which takes the best sourc
 | 3, over the heart rate | `StrapSource` | `SHORT_TEXT` | No |
 
 **The strap:** while one measures, a coloured field with a band lies over the heart and the value of the watch. Without a strap the source has no data and
-the slot draws nothing, so the heart of the watch shows again. A value that isn't renewed vanishes after three minutes.
+the slot draws nothing, so the heart of the watch shows again. A value that isn't renewed vanishes after three minutes. The
+face gets a new value every five seconds at most while the screen is on, else once a minute, and the same one again every two minutes. With the strap
+"only for workouts" that happens during a workout.
 
 **After an update a new slot stays empty** until the user picks the face again. Slot 3 is new since the first version.
 
@@ -45,8 +47,8 @@ the digits of the time. The picture for the resting watch is only the outline.
 ## What the picture means
 
 - **The sky** goes with the hour: dawn from 5:00 to 8:00, day, dusk from 18:30, night from 21:30. When the weather service says that the sun is
-  down, it is dusk until 18:30 or night already, so winter evenings are right too. Without weather only the hour counts.
-- The sun stands where the time of the day is, from 5:00 to 21:30. Then the moon takes over.
+  down, it is dawn until 10:00, dusk from 15:30 to 18:30 and night after that, so winter evenings are right too. Without weather only the hour counts.
+- The sun stands where the time of the day is. In the night sky the moon takes its place.
 - Rain and snow are drawn into the sky when the weather says so.
 - **At rest** the picture is black, with few lit pixels: the time, the date and weather, the outline of the hills with a faint glow,
   the sun or moon where it stands, heart rate, steps and calories, and the battery in percent instead of the button. All dimmed. The

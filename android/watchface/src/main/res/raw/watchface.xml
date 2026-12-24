@@ -25,8 +25,8 @@
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Condition>
                 <Expressions>
-                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 9 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
-                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && [HOUR_0_23_MINUTE] < 8]]></Expression>
+                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
+                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && ([HOUR_0_23_MINUTE] < 8 || ([HOUR_0_23_MINUTE] <= 10 && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY]))]]></Expression>
                     <Expression name="dusk"><![CDATA[[HOUR_0_23_MINUTE] > 18.5 || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY])]]></Expression>
                 </Expressions>
                 <Compare expression="night"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage></Compare>
@@ -39,20 +39,20 @@
             <Variant mode="AMBIENT" target="alpha" value="120" />
             <Condition>
                 <Expressions>
-                    <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && [HOUR_0_23_MINUTE] <= 21.5]]></Expression>
+                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
                 </Expressions>
-                <Compare expression="day">
+                <Compare expression="night"><PartImage x="312" y="199" width="60" height="120"><Image resource="moon" /></PartImage></Compare>
+                <Default>
                     <PartImage x="0" y="199" width="60" height="120"><Transform target="x" value="clamp([HOUR_0_23_MINUTE] / 24, 0.14, 0.86) * 450 - 30" /><Image resource="sun" /></PartImage>
-                </Compare>
-                <Default><PartImage x="312" y="199" width="60" height="120"><Image resource="moon" /></PartImage></Default>
+                </Default>
             </Condition>
         </Group>
         <Group x="0" y="0" width="450" height="450" name="shore">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Condition>
                 <Expressions>
-                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 9 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
-                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && [HOUR_0_23_MINUTE] < 8]]></Expression>
+                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
+                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && ([HOUR_0_23_MINUTE] < 8 || ([HOUR_0_23_MINUTE] <= 10 && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY]))]]></Expression>
                     <Expression name="dusk"><![CDATA[[HOUR_0_23_MINUTE] > 18.5 || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY])]]></Expression>
                 </Expressions>
                 <Compare expression="night"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage></Compare>
@@ -96,7 +96,7 @@
                     <Group x="0" y="0" width="450" height="450" name="weather_now">
                         <Condition>
                             <Expressions>
-                                <Expression name="clear_day">([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8) &amp;&amp; [HOUR_0_23] &gt; 5 &amp;&amp; [HOUR_0_23] &lt; 21</Expression>
+                                <Expression name="clear_day">([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8) &amp;&amp; [WEATHER.IS_DAY]</Expression>
                                 <Expression name="clear_night">[WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8</Expression>
                                 <Expression name="cloudy">[WEATHER.CONDITION] == 2</Expression>
                                 <Expression name="partly">[WEATHER.CONDITION] == 14</Expression>
@@ -202,9 +202,9 @@
         </PartDraw>
 
         <!-- Every value can be tapped, and leads to where it comes from. -->
-        <PartDraw x="206" y="48" width="150" height="46" name="tap_date">
+        <PartDraw x="142" y="48" width="214" height="46" name="tap_date">
             <Launch target="CALENDAR" />
-            <Rectangle x="0" y="0" width="150" height="46"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="214" height="46"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
         <PartDraw x="70" y="104" width="310" height="100" name="tap_time">
             <Launch target="ALARM" />
