@@ -35,6 +35,9 @@ import at.stefl.kinora.shared.palette
 import at.stefl.kinora.ui.BodyScreen
 import at.stefl.kinora.ui.DayScreen
 import at.stefl.kinora.ui.Dock
+import at.stefl.kinora.ui.EatScreen
+import at.stefl.kinora.ui.EnergyScreen
+import at.stefl.kinora.ui.FoodScreen
 import at.stefl.kinora.ui.FormScreen
 import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.HeartScreen
@@ -55,6 +58,7 @@ import at.stefl.kinora.ui.TrendScreen
 import at.stefl.kinora.ui.Vo2maxScreen
 import at.stefl.kinora.ui.WelcomeScreen
 import at.stefl.kinora.ui.WorkoutScreen
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -120,6 +124,9 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             is Route.Curve -> navigation.navigate("curve/${route.workout}/${route.metric}")
             is Route.Follow -> navigation.navigate("trend/${route.trend}")
             Route.Heart -> navigation.navigate("heart")
+            Route.Energy -> navigation.navigate("energy")
+            Route.Food -> navigation.navigate("food")
+            is Route.Eat -> navigation.navigate("eat/${route.day}?id=${route.id.orEmpty()}")
             Route.Form -> navigation.navigate("form")
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
@@ -203,6 +210,16 @@ private fun Pages(
             TrendScreen(
                 library,
                 Trend.valueOf(entry.arguments?.getString("trend") ?: Trend.STEPS.name),
+                back,
+            )
+        }
+        composable("energy") { EnergyScreen(library, open, back) }
+        composable("food") { FoodScreen(library, open, back) }
+        composable("eat/{day}?id={id}") { entry ->
+            EatScreen(
+                library,
+                entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay(),
+                entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
                 back,
             )
         }

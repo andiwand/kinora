@@ -11,6 +11,13 @@ sealed interface Route {
 
     data object Heart : Route
 
+    data object Energy : Route
+
+    data object Food : Route
+
+    /** Writes something down for a day, or changes an entry. */
+    data class Eat(val day: Long, val id: String?) : Route
+
     data object Form : Route
 
     data object Settings : Route

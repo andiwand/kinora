@@ -55,6 +55,17 @@ class DemoReceiver : BroadcastReceiver() {
         for (back in 42L downTo 0) {
             val date = today.minusDays(back)
             val start = date.firstMinute()
+            for ((i, meal) in MEALS.withIndex()) if (back > 0 || i < 2) {
+                val size = 0.85 + 0.3 * random.nextDouble()
+                library.store.putFood(
+                    meal.copy(
+                        id = "demo-$back-$i",
+                        day = date.toEpochDay(),
+                        time = (start + 480 + i * 240) * 60_000,
+                        kcal = (meal.kcal * size).toInt().toDouble(),
+                    )
+                )
+            }
             // Always there today, whatever the time, so that the pictures show something.
             val run = back == 0L || date.dayOfWeek.value in setOf(1, 3, 6)
             val rest = 54 - (42 - back) * 0.05 + random.nextGaussian()
@@ -216,3 +227,11 @@ class DemoReceiver : BroadcastReceiver() {
         )
     }
 }
+
+private val MEALS =
+    listOf(
+        FoodRow("", 0, 0, "Oats with berries", 460.0, 16.0, 68.0, 13.0),
+        FoodRow("", 0, 0, "Lentil soup and bread", 640.0, 31.0, 92.0, 15.0),
+        FoodRow("", 0, 0, "Pasta with vegetables", 780.0, 27.0, 112.0, 24.0),
+        FoodRow("", 0, 0, "Yoghurt and nuts", 310.0, 17.0, 18.0, 19.0),
+    )

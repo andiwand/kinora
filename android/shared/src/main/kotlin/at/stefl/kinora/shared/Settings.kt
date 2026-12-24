@@ -28,6 +28,9 @@ data class SettingsData(
     val scaleName: String? = null,
     val healthConnect: Boolean = false,
     val welcomed: Boolean = false,
+    /** Kilocalories to eat more (or less) than one uses. */
+    val foodDifference: Int = 0,
+    val trackFood: Boolean = true,
 )
 
 /** The settings, in a plain preferences file so that they survive an update of the database. */
@@ -81,6 +84,8 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 preferences.getString("scaleName", null),
                 flag("healthConnect", d.healthConnect),
                 flag("welcomed", d.welcomed),
+                preferences.getInt("foodDifference", 0),
+                flag("trackFood", d.trackFood),
             )
         }
 
@@ -109,6 +114,8 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putString("scaleName", d.scaleName)
             putBoolean("healthConnect", d.healthConnect)
             putBoolean("welcomed", d.welcomed)
+            putInt("foodDifference", d.foodDifference)
+            putBoolean("trackFood", d.trackFood)
         }
         state.value = d
     }

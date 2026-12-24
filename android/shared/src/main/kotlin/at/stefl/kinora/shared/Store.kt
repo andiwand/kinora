@@ -271,6 +271,8 @@ interface Store {
 
     @Upsert suspend fun putFood(row: FoodRow)
 
+    @Query("SELECT * FROM food WHERE id = :id") suspend fun food(id: String): FoodRow?
+
     @Query("DELETE FROM food WHERE id = :id") suspend fun removeFood(id: String)
 
     @Query("SELECT * FROM food WHERE day >= :from AND day <= :to ORDER BY time")

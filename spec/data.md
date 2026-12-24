@@ -141,6 +141,18 @@ fast or restless one after the first part, light otherwise. Heart rate in fewer 
 steps gives no phases at all. Studies reach about 60 to 70 % agreement with a sleep laboratory this
 way.
 
+## Energy and food
+
+- **What a day will probably use:** used so far, the resting energy until midnight, and the active energy that usually still comes
+  after this time: the average of the last 28 days, where the same day of the week counts twice. Days without steps are left out, and
+  with fewer than three nothing is said. The range leaves out a fifth of the days at both ends. It says how much one's days
+  differ, not how well a watch measures energy.
+- **The goal for food** is that number plus the difference the user chose, −500 to +500 kcal, and never less than the resting
+  energy. Protein is 1.6 g per kilogram of weight, fat 30 % of the energy, carbohydrate the rest. Of a day that is over it is what
+  the day used.
+- **Food is what the user wrote down.** Energy that wasn't given is 4 kcal per gram of protein and carbohydrate and 9 per
+  gram of fat. Missing nutrients are missing, not zero, and the page says how many entries lack them. No foods are looked up online.
+
 ## Running form
 
 Only for sports on foot.

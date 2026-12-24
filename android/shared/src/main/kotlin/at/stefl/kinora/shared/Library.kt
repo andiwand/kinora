@@ -6,6 +6,7 @@ import android.provider.Settings.Global
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import at.stefl.kinora.core.DayResult
+import at.stefl.kinora.core.Expected
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
 import at.stefl.kinora.core.Minute
@@ -23,6 +24,7 @@ import at.stefl.kinora.core.awakeWithin
 import at.stefl.kinora.core.bestEffort
 import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
+import at.stefl.kinora.core.expectedEnergy
 import at.stefl.kinora.core.joinSleep
 import at.stefl.kinora.core.merge
 import at.stefl.kinora.core.mostlyAtOnce
@@ -40,6 +42,7 @@ import java.io.InputStream
 import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -643,12 +646,29 @@ class Library private constructor(context: Context) {
     private val past = ConcurrentHashMap<LocalDate, DayResult>()
     private var pastProfile: Profile? = null
 
-    /** Every day from [from] to today, in pieces: a year takes a moment. */
-    fun history(from: LocalDate): Flow<List<Pair<LocalDate, DayResult>>> = flow {
-        val today = LocalDate.now()
+    private suspend fun kept(date: LocalDate, today: LocalDate): DayResult {
         val profile = profile()
         if (profile != pastProfile) past.clear()
         pastProfile = profile
+        // The watch may still send the last days again.
+        val old = date.isBefore(today.minusDays(3))
+        return past[date]?.takeIf { old } ?: day(date).also { if (old) past[date] = it }
+    }
+
+    /** What [day], which is today, will probably have used at midnight. */
+    suspend fun expected(day: DayResult): Expected? =
+        withContext(Dispatchers.Default) {
+            val now = LocalDateTime.now()
+            val today = now.toLocalDate()
+            val resting = profile().restingEnergy(today.year) ?: return@withContext null
+            val before =
+                (1L..28).map { today.minusDays(it) }.map { it.dayOfWeek to kept(it, today) }
+            expectedEnergy(day, today.dayOfWeek, before, now.hour * 60 + now.minute, resting)
+        }
+
+    /** Every day from [from] to today, in pieces: a year takes a moment. */
+    fun history(from: LocalDate): Flow<List<Pair<LocalDate, DayResult>>> = flow {
+        val today = LocalDate.now()
         val first =
             store.firstMinute()?.let {
                 Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -656,10 +676,7 @@ class Library private constructor(context: Context) {
         val all = ArrayDeque<Pair<LocalDate, DayResult>>()
         var date = today
         while (!date.isBefore(maxOf(from, first))) {
-            // The watch may still send the last days again.
-            val old = date.isBefore(today.minusDays(3))
-            val day = past[date]?.takeIf { old } ?: day(date)
-            if (old) past[date] = day
+            val day = kept(date, today)
             if (day.measured) all.addFirst(date to day)
             date = date.minusDays(1)
             if (all.size % 30 == 0) emit(all.toList())

@@ -27,6 +27,7 @@ the database need a migration**. No real workout or night has been checked yet.
 - Shoes and bikes with their distance, and the usual life of shoes
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
 - A strap that is on is used all day. Tried with a made-up strap between two emulators; what it costs in battery is open
+- What the day will probably burn, a goal for food, and a food diary with protein, carbohydrate and fat, typed in by hand
 - Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
   gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
   the curves are missing
@@ -95,8 +96,6 @@ What follows from it:
   vibration or both, on phone and watch; a default, and a choice for each run
 - **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
   exported, in a documented text format. They contain the workouts above
-- **Calories:** first what one will probably burn today, from the resting energy, the day so far and one's usual days, shown
-  as an estimate. Then a goal, and simple tracking of food with calories and macronutrients
 - **A nicer watch face,** above all at rest: more than the steps
 
 ### 3. Better numbers
@@ -122,6 +121,8 @@ What follows from it:
   decides; when the connection breaks it just goes on. To be measured: what it costs in battery
 - Auto-pause, spoken splits on the watch, choosing the pages while training
 - Streaks
+- Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
+- Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
 - The licences of the libraries and the font, on a page in the apps
 - Encrypted backups, and one by itself now and then

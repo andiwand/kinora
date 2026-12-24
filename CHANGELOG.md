@@ -6,6 +6,9 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- Kinora says what you will probably burn by midnight, from your last four weeks, and shows the day adding up.
+- Write down what you eat, with protein, carbohydrate and fat if you like, beside a goal that follows what you burn. What you
+  ate before is one tap away. You can switch it off.
 - Every card opens to a large chart that can be touched: month, three months or year for everything the app follows, and the
   heart rate of any day.
 - Runs show cadence, step length, ground contact time and how much you go up and down, beside pace, heart rate and elevation. Each value stands beside your own

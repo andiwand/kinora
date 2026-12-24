@@ -181,6 +181,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
                     RingsCard(day, settings, open)
                     TwoCards(library, day, settings, open)
+                    if (settings.trackFood) FoodCard(library, day, settings) { open(Route.Food) }
                     own.forEach { WorkoutCard(it) { open(Route.Workout(it.id)) } }
                     DetectedCards(library, open)
                     if (day?.measured == true)
@@ -331,7 +332,7 @@ private fun TwoCards(
         val needsProfile = day != null && day.energy == null
         Card(
             Modifier.weight(1f).fillMaxHeight(),
-            { open(if (needsProfile) Route.Settings else Route.Follow(Trend.ENERGY)) },
+            { open(if (needsProfile) Route.Settings else Route.Energy) },
         ) {
             Quiet(stringResource(R.string.burned))
             if (needsProfile)
@@ -344,9 +345,16 @@ private fun TwoCards(
                     palette.pale,
                     Modifier.padding(top = 16.dp),
                 )
-                day?.activeEnergy?.let {
+                val expected = rememberExpected(library, day)
+                if (expected != null || day?.activeEnergy != null) {
                     Quiet(
-                        stringResource(R.string.active_energy, Format.count(it.toInt())),
+                        if (expected != null)
+                            stringResource(R.string.by_tonight, about(expected.likely))
+                        else
+                            stringResource(
+                                R.string.active_energy,
+                                Format.orNone(day?.activeEnergy),
+                            ),
                         Modifier.padding(top = 6.dp),
                     )
                 }

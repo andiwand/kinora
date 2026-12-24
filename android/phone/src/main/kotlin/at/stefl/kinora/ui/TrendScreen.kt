@@ -28,7 +28,6 @@ import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.personal
 import at.stefl.kinora.shared.BodyKind
 import at.stefl.kinora.shared.Format
-import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.SettingsData
@@ -51,6 +50,7 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
     MOVING(R.string.moving_title, R.string.min, R.string.what_moving, Marks.BARS),
     FLOORS(R.string.floors_title, R.string.floors, R.string.what_floors, Marks.BARS),
     ENERGY(R.string.burned, R.string.kcal, R.string.what_energy, Marks.BARS),
+    EATEN(R.string.eaten_title, R.string.kcal, R.string.what_eaten, Marks.BARS),
     WEEKS(R.string.week_distance, R.string.km, R.string.what_weeks, Marks.BARS);
 
     fun color(p: Palette): Color =
@@ -60,7 +60,8 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
             VARIABILITY,
             SLEEP -> p.dusk
             WEIGHT,
-            FAT -> p.moss
+            FAT,
+            EATEN -> p.moss
             ENERGY -> p.sun
             else -> p.lake
         }
@@ -117,6 +118,15 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
                                 date to own.maxOf { it.highestHeartRate!! }.toDouble()
                             }
                             .sortedBy { it.first }
+                    }
+                EATEN ->
+                    store.watchFood(from.toEpochDay(), Long.MAX_VALUE).map { rows ->
+                        rows
+                            .groupBy { it.day }
+                            .toSortedMap()
+                            .map { (day, own) ->
+                                LocalDate.ofEpochDay(day) to own.sumOf { it.kcal }
+                            }
                     }
                 WEEKS ->
                     store.watchWorkouts().map { rows ->
@@ -312,25 +322,7 @@ fun HeartScreen(library: Library, onBack: () -> Unit) {
     val day by produceState<DayResult?>(null, date) { value = library.day(date) }
     var marker by remember(date) { mutableStateOf<Int?>(null) }
     Page(stringResource(R.string.heart_title), onBack) {
-        Row(
-            Modifier.fillMaxWidth(),
-            Arrangement.SpaceBetween,
-            Alignment.CenterVertically,
-        ) {
-            IconButton(Icons.Back, stringResource(R.string.day_before)) { back++ }
-            Text(
-                if (back == 0L) stringResource(R.string.today)
-                else date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
-                style = Type.title,
-            )
-            IconButton(
-                Icons.Next,
-                stringResource(R.string.day_after),
-                if (back > 0) palette.text else palette.quiet.copy(alpha = 0.3f),
-            ) {
-                if (back > 0) back--
-            }
-        }
+        DaySwitch(today, back) { back = it }
         val line = day?.heartRate.orEmpty()
         val values = line.filterNotNull().map { it.toDouble() }
         if (day == null) return@Page

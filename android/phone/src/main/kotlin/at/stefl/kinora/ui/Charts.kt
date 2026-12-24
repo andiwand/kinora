@@ -74,6 +74,8 @@ fun Chart(
     trend: List<Pair<Double, Double>> = emptyList(),
     chosen: Int? = null,
     marker: Int? = null,
+    /** A soft area below the first line. */
+    area: Boolean = series.size == 1,
     onMark: (Int) -> Unit = {},
 ) {
     val p = palette
@@ -174,10 +176,10 @@ fun Chart(
         }
         when (marks) {
             Marks.LINE ->
-                for (one in series) line(
+                for ((i, one) in series.withIndex()) line(
                     one.points.map { (at, v) -> v?.let { Offset(x(at), y(it)) } },
                     one.color,
-                    if (series.size == 1) floor else null,
+                    if (area && i == 0) floor else null,
                 )
             Marks.BARS -> {
                 val slot = wide / maxOf(1.0, length / smallestStep(main)).toFloat()

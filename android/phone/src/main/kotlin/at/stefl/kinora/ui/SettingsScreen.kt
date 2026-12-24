@@ -183,6 +183,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 library.settings.change { it.copy(addNoticed = on) }
             }
             Toggle(
+                stringResource(R.string.track_food),
+                stringResource(R.string.track_food_hint),
+                settings.trackFood,
+            ) { on ->
+                library.settings.change { it.copy(trackFood = on) }
+            }
+            Toggle(
                 stringResource(R.string.online_map),
                 if (BuildConfig.GOOGLE_MAPS) stringResource(R.string.map_google)
                 else stringResource(R.string.map_open),
@@ -343,7 +350,7 @@ private val WEIGHTS = 20.0..350.0
 private val RATES = 100.0..230.0
 
 @Composable
-private fun Stepper(
+internal fun Stepper(
     label: String,
     value: Int,
     step: Int,

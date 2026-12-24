@@ -21,6 +21,8 @@ data class DayResult(
     val energy: Double?,
     val activeEnergy: Double?,
     val stepsByHour: List<Int>,
+    /** [activeEnergy] by the hour it was used in. */
+    val activeByHour: List<Double>,
     /** The average heart rate of every five minutes, null where nothing was measured. */
     val heartRate: List<Int?>,
     val lowestHeartRate: Int?,
@@ -114,6 +116,16 @@ fun day(
             // Without a watch: half a kilocalorie per kilogram and kilometre on foot.
             else -> counted.sumOf { it.metres } / 1000 * 0.5 * (profile.weightKg ?: 0.0)
         }
+    val activeByHour = DoubleArray(24)
+    if (restPerMinute != null)
+        if (measured > 0)
+            for (m in burning) {
+                if (m.energy > 0)
+                    activeByHour[minuteOfDay(m.minute) / 60] += m.energy - restPerMinute
+            }
+        else
+            for (m in counted) activeByHour[minuteOfDay(m.minute) / 60] +=
+                m.metres / 1000 * 0.5 * (profile.weightKg ?: 0.0)
     return DayResult(
         steps = counted.sumOf { it.steps },
         floors = climbing.sumOf { it.floors }.toInt(),
@@ -123,6 +135,7 @@ fun day(
             restPerMinute?.let { it * elapsed + (active ?: 0.0) } ?: measured.takeIf { it > 0 },
         activeEnergy = active,
         stepsByHour = byHour.toList(),
+        activeByHour = activeByHour.toList(),
         heartRate = line,
         lowestHeartRate = line.filterNotNull().minOrNull(),
         highestHeartRate = line.filterNotNull().maxOrNull(),
