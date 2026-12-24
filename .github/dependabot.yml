@@ -1,7 +1,14 @@
-# Keeps the pinned actions current.
+# Keeps the pinned actions and the libraries current.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: monthly
+    groups:
+      libraries:
+        patterns: ["*"]
