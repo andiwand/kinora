@@ -678,6 +678,17 @@ class Library private constructor(context: Context) {
     private val past = ConcurrentHashMap<LocalDate, DayResult>()
     private var pastProfile: Profile? = null
 
+    /** Minutes from another device, which may have been away for days. */
+    suspend fun putMinutes(rows: List<MinuteRow>) {
+        store.putMinutes(rows)
+        rows
+            .map {
+                Instant.ofEpochSecond(it.minute * 60).atZone(ZoneId.systemDefault()).toLocalDate()
+            }
+            .toSet()
+            .forEach(past::remove)
+    }
+
     private suspend fun kept(date: LocalDate, today: LocalDate): DayResult {
         val profile = profile()
         if (profile != pastProfile) past.clear()

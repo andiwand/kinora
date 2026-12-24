@@ -32,7 +32,6 @@ import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Shore
 import at.stefl.kinora.shared.Sky
-import at.stefl.kinora.shared.StrapLink
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDate
@@ -109,8 +108,7 @@ class StrapSource : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? = data(type, 64)
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData =
-        StrapLink.now.value.rate?.let { data(request.complicationType, it) }
-            ?: NoDataComplicationData()
+        StrapFace.rate?.let { data(request.complicationType, it) } ?: NoDataComplicationData()
 
     private fun data(type: ComplicationType, rate: Int): ComplicationData? {
         if (type != ComplicationType.SHORT_TEXT) return null
@@ -124,7 +122,7 @@ class StrapSource : SuspendingComplicationDataSourceService() {
             )
             .setTapAction(Sources.open(this))
             // If the app dies, an old heart rate must not stay.
-            .setValidTimeRange(TimeRange.before(Instant.now().plusSeconds(180)))
+            .setValidTimeRange(TimeRange.before(Instant.now().plusMillis(StrapFace.VALID_MS)))
             .build()
     }
 }

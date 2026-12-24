@@ -41,7 +41,8 @@ data class StrapNow(
 @OptIn(ExperimentalCoroutinesApi::class)
 object StrapLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val state = MutableStateFlow(StrapNow())
+    /** With the time of the last word, because the same rate again is news too. */
+    private val state = MutableStateFlow(StrapNow() to 0L)
     private val lentUntil = MutableStateFlow(0L)
     private val holders = MutableStateFlow(0)
     @Volatile private var shared: SharedFlow<StrapEvent>? = null
@@ -49,12 +50,12 @@ object StrapLink {
     /** Only true while somebody collects [events]. */
     val now: StateFlow<StrapNow> =
         state
-            .transformLatest {
-                emit(it)
+            .transformLatest { (now, _) ->
+                emit(now)
                 // What it said last isn't true for ever.
-                if (it.rate != null) {
+                if (now.rate != null) {
                     delay(SILENT_MS)
-                    emit(it.copy(rate = null))
+                    emit(now.copy(rate = null))
                 }
             }
             .stateIn(scope, SharingStarted.Eagerly, StrapNow())
@@ -109,20 +110,20 @@ object StrapLink {
                     }
             }
             .onEach { event ->
-                state.update {
+                state.update { (now, _) ->
                     when (event) {
                         is StrapEvent.Connected ->
-                            it.copy(connected = true, battery = event.battery)
+                            now.copy(connected = true, battery = event.battery)
                         is StrapEvent.Beat ->
-                            it.copy(
+                            now.copy(
                                 connected = true,
                                 rate = event.beat.heartRate.takeIf { event.beat.contact },
                             )
                         StrapEvent.Lost -> StrapNow()
-                    }
+                    } to SystemClock.elapsedRealtime()
                 }
             }
-            .onCompletion { state.value = StrapNow() }
+            .onCompletion { state.value = StrapNow() to 0L }
             // Turning the screen or going from page to page doesn't cut the connection.
             .shareIn(scope, SharingStarted.WhileSubscribed(3000))
     }

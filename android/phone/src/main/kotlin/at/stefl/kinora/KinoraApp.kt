@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 const val CHANNEL_RECORDING = "recording"
@@ -61,10 +61,15 @@ class KinoraApp : Application() {
             refresh(context)
         }
         scope.launch {
-            // The watch follows the goals and the profile of the phone.
-            Library.of(context).settings.data.drop(1).collect {
-                Sync(context).sendSettings()
-            }
+            // The watch follows the goals and the profile of the phone. Also at the start, because
+            // a backup may just have been restored; the same settings again change nothing.
+            Library.of(context)
+                .settings
+                .data
+                .filter { it.welcomed }
+                .collect {
+                    Sync(context).sendSettings()
+                }
         }
     }
 }

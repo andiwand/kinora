@@ -53,6 +53,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +91,7 @@ import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.placeOf
 import at.stefl.kinora.core.sideOf
+import at.stefl.kinora.core.writeWorkout
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -107,9 +109,11 @@ import at.stefl.kinora.shared.amount
 import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.leftOf
+import at.stefl.kinora.shared.leftOver
 import at.stefl.kinora.shared.livePages
 import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.nameOf
@@ -154,11 +158,16 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val memory = remember { context.getSharedPreferences("choices", Context.MODE_PRIVATE) }
-    var sport by remember {
-        mutableStateOf(
-            Sport.entries.firstOrNull { it.name == memory.getString("sport", null) } ?: Sport.RUN
-        )
-    }
+    val today = LocalDate.now()
+    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val made = madeIn(mondayOf(today), workouts)
+    // The one of the plan of today, else the one of the last time, until somebody chooses.
+    var ownSport by rememberSaveable { mutableStateOf<Sport?>(null) }
+    val sport =
+        ownSport
+            ?: settings.leftOver(today, made).firstOrNull { it.first == today }?.second?.sport
+            ?: Sport.entries.firstOrNull { it.name == memory.getString("sport", null) }
+            ?: Sport.RUN
     val location = rememberPermission(PERMISSIONS_LOCATION + PERMISSIONS_STEPS + PERMISSIONS_NOTIFY)
     val mayLocate = rememberPermission(PERMISSIONS_LOCATION)
     val bluetooth = rememberPermission(PERMISSIONS_BLUETOOTH) { if (it) open(Route.Strap) }
@@ -176,13 +185,27 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
 
     // What is planned today is chosen by itself. A tap changes it for this time only.
     val choices = settings.choices(sport)
-    var chosen by remember(sport, choices) { mutableStateOf(settings.usual(sport)) }
-    var buzz by remember(settings.splitBuzz) { mutableStateOf(settings.splitBuzz) }
-    var voice by remember(settings.splitVoice) { mutableStateOf(settings.splitVoice) }
+    val usual = settings.usual(sport, today, made)
+    // The line of a workout, empty for none, and null as long as nobody has chosen.
+    var picked by rememberSaveable(sport) { mutableStateOf<String?>(null) }
+    val chosen =
+        when (picked) {
+            null -> usual
+            "" -> null
+            else -> choices.firstOrNull { writeWorkout(it) == picked } ?: usual
+        }
+    var ownBuzz by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var ownVoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val buzz = ownBuzz ?: settings.splitBuzz
+    val voice = ownVoice ?: settings.splitVoice
 
     fun start() {
         memory.edit { putString("sport", sport.name) }
         RecordService.start(context, sport, chosen, buzz, voice)
+        picked = null
+        ownSport = null
+        ownBuzz = null
+        ownVoice = null
     }
 
     Column(
@@ -211,7 +234,9 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                                         .height(68.dp)
                                         .clip(RoundedCornerShape(24.dp))
                                         .background(if (on) palette.lake else Color.Transparent)
-                                        .selectable(on, role = Role.RadioButton) { sport = choice },
+                                        .selectable(on, role = Role.RadioButton) {
+                                            ownSport = choice
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     val ink = if (on) palette.onLake else palette.quiet
@@ -254,7 +279,7 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                             if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
                         }
                     }
-                    if (sport != Sport.STRENGTH)
+                    if (sport != Sport.STRENGTH || choices.isNotEmpty())
                         Card(Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.what_today), style = Type.title)
                             Pick(
@@ -262,14 +287,14 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                                 stringResource(R.string.just_go_hint),
                                 chosen == null,
                             ) {
-                                chosen = null
+                                picked = ""
                             }
                             for (workout in choices) Pick(
                                 workout.title,
                                 LocalResources.current.summary(workout),
                                 chosen == workout,
                             ) {
-                                chosen = workout
+                                picked = writeWorkout(workout)
                             }
                             TextButton({ open(Route.Make(sport, null)) }) {
                                 Text(stringResource(R.string.make_workout))
@@ -278,8 +303,8 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     Card(Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.cues), style = Type.title)
                         Quiet(stringResource(R.string.cues_hint))
-                        Toggle(stringResource(R.string.cue_buzz), "", buzz) { buzz = it }
-                        Toggle(stringResource(R.string.cue_voice), "", voice) { voice = it }
+                        Toggle(stringResource(R.string.cue_buzz), "", buzz) { ownBuzz = it }
+                        Toggle(stringResource(R.string.cue_voice), "", voice) { ownVoice = it }
                     }
                     Box(
                         Modifier.padding(top = 6.dp)
@@ -603,10 +628,12 @@ private fun ColumnScope.GuidePage(live: LiveState, active: Long, max: Int) {
     val resources = LocalResources.current
     val progress = live.progress(active)
     if (progress == null) {
+        val sport = live.info.sport
+        val first = if (sport == Sport.STRENGTH) LiveValue.HEART else LiveValue.DISTANCE
         Quiet(stringResource(R.string.steps_done), color = SOFT)
         Text(LiveValue.TIME.text(live, active), style = Type.huge, maxLines = 1)
         Row(Modifier.fillMaxWidth()) {
-            for (value in listOf(LiveValue.DISTANCE, LiveValue.PACE)) LiveNumber(
+            for (value in listOf(first, sport.fast)) LiveNumber(
                 value.text(live, active),
                 stringResource(value.label),
                 Modifier.weight(1f),
@@ -649,13 +676,12 @@ private fun ColumnScope.GuidePage(live: LiveState, active: Long, max: Int) {
     Spacer(Modifier.weight(1f))
     val target = step.target
     val byHeart = target is Target.Heart || target is Target.Zone
-    val main =
-        if (byHeart) LiveValue.HEART
-        else if (live.info.sport.onFoot) LiveValue.PACE else LiveValue.SPEED
+    val fast = live.info.sport.fast
+    val main = if (byHeart) LiveValue.HEART else fast
     val side = target?.let { sideOf(it, live.speed, live.heartRate, max) }
     Row(Modifier.fillMaxWidth()) {
         LiveNumber(main.text(live, active), stringResource(main.label), Modifier.weight(1f))
-        val other = if (byHeart) LiveValue.PACE else LiveValue.HEART
+        val other = if (byHeart) fast else LiveValue.HEART
         LiveNumber(other.text(live, active), stringResource(other.label), Modifier.weight(1f))
     }
     if (target != null) {
@@ -712,7 +738,9 @@ private fun TargetBar(target: Target, live: LiveState, max: Int, modifier: Modif
         val (value, range) = place ?: return@Canvas
         // The range is one third of the bar, and the ends are two ranges away from the middle.
         val width = (range.endInclusive - range.start).coerceIn(0.05 * value, 60.0)
-        val part = (1 + (value - range.start) / width) / 3
+        val free = (1 + (value - range.start) / width) / 3
+        // A very wide target is drawn too narrow, but on target is on the green part.
+        val part = if (value in range) free.coerceIn(0.36, 0.64) else free
         val x = (part.toFloat() * size.width).coerceIn(high, size.width - high)
         drawCircle(p.background, 11.dp.toPx(), Offset(x, center.y))
         drawCircle(

@@ -9,11 +9,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.util.Log
 import at.stefl.kinora.core.Cue
 import at.stefl.kinora.core.Step
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -37,8 +37,10 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
             .setAudioAttributes(attributes)
             .build()
     @Volatile private var ready = false
-    private val speech: TextToSpeech? =
-        if (voice) TextToSpeech(context) { ready = it == TextToSpeech.SUCCESS } else null
+    /** What was to be said before the voice was there: the first step, as a rule. */
+    private var waiting: String? = null
+    private val speaking = AtomicInteger()
+    private val speech: TextToSpeech? = if (voice) TextToSpeech(context, ::prepared) else null
 
     init {
         speech?.setOnUtteranceProgressListener(
@@ -55,8 +57,15 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
         )
     }
 
+    // On the main thread, like everything here but the listener.
+    private fun prepared(status: Int) {
+        ready = status == TextToSpeech.SUCCESS
+        waiting?.let(::say)
+        waiting = null
+    }
+
     private fun quiet() {
-        if (speech?.isSpeaking != true) audio.abandonAudioFocusRequest(focus)
+        if (speaking.decrementAndGet() <= 0) audio.abandonAudioFocusRequest(focus)
     }
 
     /** Runs as long as the recording. */
@@ -87,7 +96,6 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
     }
 
     private fun announce(cue: Cue) {
-        Log.d("Kinora", "cue ${cue::class.simpleName}")
         when (cue) {
             is Cue.Begins -> {
                 if (cue.placed.step.kind == StepKind.REST) vibrate(0, 200, 150, 200)
@@ -100,7 +108,10 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
                     )
                 )
             }
-            Cue.Soon -> vibrate(0, 70, 120, 70, 120, 70)
+            Cue.Soon -> {
+                vibrate(0, 70, 120, 70, 120, 70)
+                say(resources.getString(R.string.say_soon))
+            }
             is Cue.Beside -> {
                 // Quick beats push, one long one holds back.
                 if (cue.low) vibrate(0, 120, 90, 120, 90, 120, 90, 120) else vibrate(0, 1000)
@@ -176,10 +187,15 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
     }
 
     private fun say(text: String) {
-        if (!ready || speech == null) return
+        if (speech == null) return
+        if (!ready) {
+            waiting = text
+            return
+        }
         speech.setAudioAttributes(attributes)
         audio.requestAudioFocus(focus)
-        speech.speak(text, TextToSpeech.QUEUE_ADD, null, text)
+        speaking.incrementAndGet()
+        if (speech.speak(text, TextToSpeech.QUEUE_ADD, null, text) != TextToSpeech.SUCCESS) quiet()
     }
 
     fun close() {

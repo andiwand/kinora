@@ -266,11 +266,22 @@ private constructor(
         if (at >= started) out.sample(stream, Sample(at - started, value, source))
     }
 
+    /** On a full storage the mark is lost, but the buttons and the steps still work. */
+    private fun mark(at: Long, type: MarkType) {
+        if (replaying) return
+        try {
+            out.mark(Mark(at, type))
+        } catch (e: IOException) {
+            Log.w("Kinora", "writing", e)
+            state.value = state.value.copy(failing = true)
+        }
+    }
+
     fun pause() = pause(now())
 
     private fun pause(at: Long) = record {
         if (state.value.paused) return@record
-        if (!replaying) out.mark(Mark(at, MarkType.PAUSE))
+        mark(at, MarkType.PAUSE)
         track.pause()
         stats.pause()
         state.value =
@@ -286,7 +297,7 @@ private constructor(
 
     private fun resume(at: Long) = record {
         val since = state.value.pausedAt ?: return@record
-        if (!replaying) out.mark(Mark(at, MarkType.RESUME))
+        mark(at, MarkType.RESUME)
         track.pause()
         state.value =
             state.value.copy(
@@ -319,7 +330,7 @@ private constructor(
         }
 
     private fun lap(at: Long, metres: Double = state.value.distance) = record {
-        if (!replaying) out.mark(Mark(at, MarkType.LAP))
+        mark(at, MarkType.LAP)
         val live = state.value
         val active = live.activeMs(started + at)
         val lap = LiveLap(live.lap, active - live.lapStartMs, metres - live.lapStartMetres)

@@ -78,7 +78,7 @@ object PhoneSteps {
                                 metres = metres,
                             )
                     }
-                Library.of(context).store.putMinutes(minutes.map { it.toRow() })
+                Library.of(context).putMinutes(minutes.map { it.toRow() })
             }
         } catch (e: ApiException) {
             Log.w("Kinora", "steps of the phone: ${e.statusCode}")

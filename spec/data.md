@@ -54,7 +54,8 @@ recorded the same run, that is one workout with two recordings.
   other one lay on a table.
 - **Height** comes from the barometer of one device, never of two mixed. Its level comes from the GPS of the same time.
   What changes during a pause isn't climbed.
-- **Pauses and laps** come from the watch when both recorded.
+- **Pauses** come from the watch when both recorded. **Laps and steps** come from the device that followed a plan, else from the watch. Each recording's laps
+  count from its own start to its own end, also when several become one workout.
 - **A gap is a gap.** Heart rate is never invented.
 
 ## Distance
@@ -116,7 +117,8 @@ nobody measured.
   Without a watch: half a kilocalorie per kilogram and kilometre on foot.
 - **A strap that is switched on is used all day,** not only in a workout. The watch looks for it with little power, connects by
   itself and keeps one value for each minute, the average of its beats. Where the strap says something, its value counts
-  and not the one of the watch, also for sleep and resting heart rate. The strap page of the watch can limit it to workouts.
+  and not the one of the watch, also for sleep and resting heart rate. A connected strap that says nothing for a minute is
+  connected anew, and after three minutes without one the watch goes back to looking. The strap page of the watch can limit it to workouts.
 - **Most straps talk to one device at a time.** When the phone wants the strap and can't reach it, it asks the watch, which lets go of
   it for three minutes, and longer when asked again. A workout on the watch itself comes first.
 - **Resting heart rate** is the calmest half hour without steps, of that day only.

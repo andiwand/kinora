@@ -65,4 +65,5 @@
     </plurals>
     <string name="step_in">in %1$s</string>
     <string name="step_at">at %1$s</string>
+    <string name="say_soon">Five seconds</string>
 </resources>

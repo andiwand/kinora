@@ -33,6 +33,7 @@ import at.stefl.kinora.R
 import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Expected
 import at.stefl.kinora.core.FoodGoal
+import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.energyOf
 import at.stefl.kinora.core.foodGoal
@@ -59,9 +60,20 @@ fun rememberExpected(library: Library, day: DayResult?): Expected? {
     return expected
 }
 
+/** The profile with the last weight from a scale or Health Connect, when none was typed in. */
+@Composable
+fun rememberProfile(library: Library, settings: SettingsData): Profile {
+    val profile by produceState(settings.profile, settings.profile) { value = library.profile() }
+    return profile
+}
+
 /** What to eat today, or null while height, weight and age aren't known. */
-fun goalOf(settings: SettingsData, day: DayResult?, expected: Expected?): FoodGoal? {
-    val profile = settings.profile
+fun goalOf(
+    settings: SettingsData,
+    profile: Profile,
+    day: DayResult?,
+    expected: Expected?,
+): FoodGoal? {
     val rest = profile.restingEnergy(LocalDate.now().year) ?: return null
     // Without enough days before, only what is certain.
     val burned = expected?.likely ?: ((day?.activeEnergy ?: 0.0) + rest)
@@ -178,7 +190,8 @@ fun FoodCard(library: Library, day: DayResult?, settings: SettingsData, onClick:
     val today = LocalDate.now().toEpochDay()
     val rows by
         remember(today) { library.store.watchFood(today, today) }.collectAsState(emptyList())
-    val goal = goalOf(settings, day, rememberExpected(library, day))
+    val goal =
+        goalOf(settings, rememberProfile(library, settings), day, rememberExpected(library, day))
     Card(Modifier.fillMaxWidth(), onClick) {
         val eaten = rows.sumOf { it.kcal }
         CardTitle(
@@ -234,16 +247,17 @@ fun FoodScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
         remember(number) { library.store.watchFood(number, number) }.collectAsState(emptyList())
     val day by remember(date) { library.watchDay(date) }.collectAsState(null)
     val expected = if (back == 0L) rememberExpected(library, day) else null
+    val profile = rememberProfile(library, settings)
     // Of a day that is over we know what it used.
     val goal =
-        if (back == 0L) goalOf(settings, day, expected)
+        if (back == 0L) goalOf(settings, profile, day, expected)
         else
-            settings.profile.restingEnergy(date.year)?.let { rest ->
+            profile.restingEnergy(date.year)?.let { rest ->
                 foodGoal(
                     day?.energy ?: rest,
                     settings.foodDifference,
                     rest,
-                    settings.profile.weightKg ?: return@let null,
+                    profile.weightKg ?: return@let null,
                 )
             }
     Page(stringResource(R.string.food), onBack) {

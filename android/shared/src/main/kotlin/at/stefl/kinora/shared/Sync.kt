@@ -22,9 +22,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val RECORDING = "/recording/"
 private const val DONE = "/done/"
@@ -139,8 +141,10 @@ class Sync(private val context: Context) {
      */
     suspend fun borrowStrap(patienceMs: Long) {
         if (library.settings.data.value.strapAddress == null) return
-        delay(patienceMs)
-        if (StrapLink.now.value.connected) return
+        // It may also get lost later on, and then the watch is quicker to find it.
+        while (
+            withTimeoutOrNull(patienceMs) { StrapLink.now.first { it.connected } } != null
+        ) StrapLink.now.first { !it.connected }
         while (true) {
             quietly("strap") {
                 val messages = Wearable.getMessageClient(context)
@@ -216,7 +220,7 @@ class Sync(private val context: Context) {
                 val metres = column("metres")
                 val energy = column("energy")
                 val heart = column("heart")
-                library.store.putMinutes(
+                library.putMinutes(
                     minutes.indices.map { i ->
                         MinuteRow(
                             minutes[i],
@@ -236,7 +240,7 @@ class Sync(private val context: Context) {
             path.startsWith(STRAP_DAY) -> {
                 val minutes = map.getLongArray("minute") ?: return
                 val heart = map.getFloatArray("heart") ?: return
-                library.store.putMinutes(
+                library.putMinutes(
                     minutes.indices.map { i ->
                         MinuteRow(minutes[i], "s", 0, 0.0, 0.0, 0.0, heart[i].toInt())
                     }

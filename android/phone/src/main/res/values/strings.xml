@@ -504,7 +504,7 @@
     <string name="week_number">Week %1$d of %2$d</string>
     <string name="range">%1$s – %2$s</string>
     <string name="about_km">about %1$s km</string>
-    <string name="done_of">%1$d of %2$d done</string>
+    <string name="done_of">done: %1$d of %2$d</string>
     <string name="to_start">To the start</string>
     <string name="change">Change</string>
     <string name="share">Share</string>
@@ -540,13 +540,13 @@
     <string name="open_file">Open a file</string>
     <string name="plan_text">The plan as text</string>
     <string name="file_unread">This file can’t be read.</string>
-    <string name="plan_read">%1$s: %2$d weeks, %3$d workouts</string>
-    <string name="wrong_day">Line %1$d has no day: %2$s</string>
-    <string name="wrong_week">Line %1$d should begin with “Week”: %2$s</string>
-    <string name="wrong_step">Line %1$d has a step that can’t be read: %2$s</string>
-    <string name="wrong_amount">Line %1$d has an amount that can’t be read: %2$s</string>
-    <string name="wrong_target">Line %1$d has a target that can’t be read: %2$s</string>
-    <string name="wrong_repeat">Line %1$d has repeats that can’t be read: %2$s</string>
+    <string name="plan_read">%1$s. Weeks: %2$d, workouts: %3$d</string>
+    <string name="wrong_day">Line %1$d: no day in “%2$s”</string>
+    <string name="wrong_week">Line %1$d: “%2$s” should begin with “Week”</string>
+    <string name="wrong_step">Line %1$d: “%2$s” is no step, or more than one</string>
+    <string name="wrong_amount">Line %1$d: no distance or time in “%2$s”</string>
+    <string name="wrong_target">Line %1$d: “%2$s” is no pace, speed, heart rate or zone</string>
+    <string name="wrong_repeat">Line %1$d: can’t read the repeats in “%2$s”</string>
     <string name="wrong_empty">There is no workout in this text.</string>
     <string name="prompt">Write me a running plan for [10 km in under 50 minutes] in [8] weeks, [three] runs a week. I run [20] km a week now.\n\nAnswer only with the plan, in exactly this format: the title after “# ”, one line of advice, then for each week a line like “## Week 1” and below it one line for each workout, like these:\n\nTue: Intervals | 2 km warm-up, 5 x (800 m @ 4:40–4:50, 2 min jog), 1 km cool-down\nThu: Easy run | 6 km @ zone 2\nSun: Long run | 12 km @ zone 2\n\nA step is an amount (m, km, s, min, h), a word like warm-up, rest or cool-down, and after an @ a pace per kilometre, a heart rate zone from “zone 1” to “zone 5”, or a range like “140–150 bpm”. Other sports stand in brackets after the title: (ride), (walk), (hike), (strength). No repeats inside repeats, no tables, nothing else.</string>
 </resources>

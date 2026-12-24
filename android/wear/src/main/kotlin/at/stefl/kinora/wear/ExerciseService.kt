@@ -386,13 +386,15 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             sensors.registerListener(this, pressure, 1_000_000, seconds * 1_000_000)
         }
         val settings = Library.of(this).settings.data.value
-        if (settings.strapAddress != null)
+        if (settings.strapAddress != null) {
             lifecycleScope.launch {
                 StrapLink.forWorkout(context).collect {
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }
             }
+            lifecycleScope.launch { StrapFace.follow(applicationContext) }
+        }
         // After a crash the choice for this workout is lost, and the usual one counts.
         val announcer = Announcer(this, buzz ?: settings.splitBuzz, voice ?: settings.splitVoice)
         this.announcer = announcer

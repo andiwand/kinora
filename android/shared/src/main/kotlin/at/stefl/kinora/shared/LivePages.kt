@@ -16,6 +16,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Everything a live screen can say in one number. */
+/** How fast one is, in the way of the sport. Strength has no way to go. */
+val Sport.fast: LiveValue
+    get() =
+        when {
+            onFoot -> LiveValue.PACE
+            this == Sport.STRENGTH -> LiveValue.ENERGY
+            else -> LiveValue.SPEED
+        }
+
 enum class LiveValue(@param:StringRes val label: Int) {
     PACE(R.string.live_pace),
     SPEED(R.string.live_speed),

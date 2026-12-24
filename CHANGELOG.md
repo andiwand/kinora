@@ -30,6 +30,9 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - Your highest heart rate is learned from your workouts. What you type in the settings always counts first.
 - Throwing a workout away and removing shoes or a bike ask first.
 - A distance you typed in, titles and shoes survive joining workouts and taking them apart.
+- A strap that is connected but says nothing for a minute is connected anew, and a lost one is tried again and again.
+- Steps made while a workout is paused no longer raise its cadence.
+- After a backup is restored, the watch gets your goals and settings too.
 - A page in the settings says where your data is kept and where it goes.
 
 - Walks, runs and rides of ten minutes and more become workouts even when you didn't press start,

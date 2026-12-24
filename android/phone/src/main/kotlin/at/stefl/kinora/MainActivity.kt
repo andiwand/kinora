@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
             START_WORKOUT -> wish.value = Route.Main(Tab.START)
             // Only fills in a text field. The user decides what happens with it.
             Intent.ACTION_SEND ->
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let {
                     wish.value = Route.PlanText(null, it.take(60_000))
                 }
             Intent.ACTION_VIEW_PERMISSION_USAGE,

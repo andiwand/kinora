@@ -119,6 +119,7 @@ import at.stefl.kinora.shared.choices
 import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
+import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.leftOf
@@ -991,11 +992,9 @@ private fun GuidePage(live: LiveState, active: Long, max: Int) {
             if (progress == null) {
                 Small(stringResource(R.string.steps_done), color = SOFT)
                 Big(LiveValue.TIME.text(live, active), 46, color = Color.White)
-                Labelled(
-                    LiveValue.DISTANCE.text(live, active),
-                    stringResource(LiveValue.DISTANCE.label),
-                    26,
-                )
+                val sport = live.info.sport
+                val value = if (sport == Sport.STRENGTH) sport.fast else LiveValue.DISTANCE
+                Labelled(value.text(live, active), stringResource(value.label), 26)
                 return@Column
             }
             Small(
@@ -1015,7 +1014,7 @@ private fun GuidePage(live: LiveState, active: Long, max: Int) {
                 }
             }
             val byHeart = target is Target.Heart || target is Target.Zone
-            val foot = live.info.sport.onFoot
+            val fast = live.info.sport.fast
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Heart, null, Modifier.size(17.dp), p.heart)
                 Text(
@@ -1025,14 +1024,14 @@ private fun GuidePage(live: LiveState, active: Long, max: Int) {
                     style = type(if (byHeart) 30.sp else 22.sp),
                 )
                 Text(
-                    (if (foot) LiveValue.PACE else LiveValue.SPEED).text(live, active),
+                    fast.text(live, active),
                     color = if (!byHeart && beside) p.sun else Color.White,
                     style = type(if (byHeart) 22.sp else 30.sp),
                 )
             }
             Small(
                 when {
-                    target == null -> stringResource(if (foot) R.string.per_km else R.string.kmh)
+                    target == null -> stringResource(fast.label)
                     side == -1 -> stringResource(R.string.faster_to, resources.shortTarget(target))
                     side == 1 -> stringResource(R.string.slower_to, resources.shortTarget(target))
                     else -> resources.target(target)
@@ -1049,7 +1048,8 @@ private fun GuidePage(live: LiveState, active: Long, max: Int) {
                                 " " +
                                 resources.nameOf(PlannedWorkout.Placed(it, 1, 1)).lowercase(),
                     ),
-                    Modifier.padding(top = 5.dp),
+                    // The ring is close here.
+                    Modifier.padding(top = 5.dp, start = 16.dp, end = 16.dp),
                 )
             }
         }

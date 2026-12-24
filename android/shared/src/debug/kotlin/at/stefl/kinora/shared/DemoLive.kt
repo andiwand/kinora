@@ -52,6 +52,7 @@ object DemoLive {
     fun guided(line: String, lap: Int): LiveState =
         usual()
             .copy(
+                info = usual().info.copy(sport = workoutOf(line)?.sport ?: Sport.RUN),
                 plan = workoutOf(line),
                 lap = lap,
                 lapStartMs = USUAL - 97_000,

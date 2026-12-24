@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +101,13 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
     var finished by rememberSaveable { mutableStateOf<String?>(null) }
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     val asked by wish.collectAsState()
+    // The button on the watch face means the sports, whatever was open before.
+    LaunchedEffect(asked) {
+        if (asked == MainActivity.PAGE_START) {
+            finished = null
+            page = null
+        }
+    }
     val running = recorder
     val done = finished
     when {

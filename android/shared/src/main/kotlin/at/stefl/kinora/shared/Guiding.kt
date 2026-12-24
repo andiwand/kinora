@@ -8,6 +8,7 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Step
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
+import at.stefl.kinora.core.doneOf
 import at.stefl.kinora.core.paceText
 import at.stefl.kinora.core.readWorkout
 import java.time.DayOfWeek
@@ -39,9 +40,25 @@ fun SettingsData.choices(sport: Sport, today: LocalDate = LocalDate.now()): List
         .distinct()
 }
 
+/** What of the plan of this week still waits, given what was done in it. */
+fun SettingsData.leftOver(
+    today: LocalDate,
+    done: List<Pair<DayOfWeek, Sport>>,
+): List<Pair<LocalDate, PlannedWorkout>> {
+    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val week = planned().filter { it.first >= monday && it.first < monday.plusDays(7) }
+    val found = doneOf(week.map { it.first.dayOfWeek to it.second.sport }, done)
+    return week.filterIndexed { i, _ -> i !in found }
+}
+
 /** What is chosen without asking: the plan of today, or what the user does usually. */
-fun SettingsData.usual(sport: Sport, today: LocalDate = LocalDate.now()): PlannedWorkout? =
-    planned()
+fun SettingsData.usual(
+    sport: Sport,
+    today: LocalDate = LocalDate.now(),
+    /** The week as days and sports of the workouts that were made. */
+    done: List<Pair<DayOfWeek, Sport>> = emptyList(),
+): PlannedWorkout? =
+    leftOver(today, done)
         .firstOrNull { (day, w) -> day == today && w.sport == sport && w.steps.isNotEmpty() }
         ?.second ?: usualWorkout?.let(::workoutOf)?.takeIf { it.sport == sport }
 

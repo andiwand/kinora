@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,8 +62,8 @@ import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.PlanRow
 import at.stefl.kinora.shared.WorkoutRow
+import at.stefl.kinora.shared.leftOver
 import at.stefl.kinora.shared.palette
-import at.stefl.kinora.shared.planned
 import at.stefl.kinora.shared.summary
 import java.io.IOException
 import java.time.DayOfWeek
@@ -84,14 +85,15 @@ private fun kilometres(plan: Plan, week: Int) =
         .filter { it.workout.sport == Sport.RUN }
         .sumOf { it.workout.metres(EASY) } / 1000
 
+/** The workouts of a week as days and sports, as [doneOf] wants them. */
+fun madeIn(monday: LocalDate, workouts: List<WorkoutRow>): List<Pair<DayOfWeek, Sport>> =
+    workouts
+        .map { dateOf(it.startedAt) to Sport.valueOf(it.sport) }
+        .filter { it.first >= monday && it.first < monday.plusDays(7) }
+        .map { it.first.dayOfWeek to it.second }
+
 private fun doneIn(plan: Plan, week: Int, monday: LocalDate, workouts: List<WorkoutRow>) =
-    doneOf(
-        plan.weeks[week].days.map { it.day to it.workout.sport },
-        workouts
-            .map { dateOf(it.startedAt) to Sport.valueOf(it.sport) }
-            .filter { it.first >= monday && it.first < monday.plusDays(7) }
-            .map { it.first.dayOfWeek to it.second },
-    )
+    doneOf(plan.weeks[week].days.map { it.day to it.workout.sport }, madeIn(monday, workouts))
 
 /** The plan that is followed, week by week, and the ways to get one. */
 @Composable
@@ -103,7 +105,9 @@ fun PlanScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
     val row = all.firstOrNull { it.active }
     val plan = remember(row) { row?.let { readPlan(it.text).plan } }
     Page(stringResource(R.string.plan), onBack) {
-        if (row != null && plan != null) Followed(library, row, plan, workouts, open)
+        if (row != null && plan != null)
+            // Another plan begins at its own week.
+            key(row.id, row.start) { Followed(library, row, plan, workouts, open) }
         else
             Card(Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.no_plan), style = Type.title)
@@ -153,10 +157,9 @@ private fun Followed(
     val today = LocalDate.now()
     val first = LocalDate.ofEpochDay(row.start)
     val current = Math.floorDiv(today.toEpochDay() - row.start, 7L).toInt()
-    var week by
-        rememberSaveable(row.id, row.start) {
-            mutableIntStateOf(current.coerceIn(plan.weeks.indices))
-        }
+    var picked by rememberSaveable { mutableIntStateOf(current) }
+    // The plan may have become shorter since.
+    val week = picked.coerceIn(plan.weeks.indices)
     var stopping by rememberSaveable { mutableStateOf(false) }
     val shown = plan.weeks[week]
     val monday = first.plusDays(week * 7L)
@@ -173,7 +176,7 @@ private fun Followed(
             )
         if (current > plan.weeks.lastIndex)
             Quiet(stringResource(R.string.plan_over), Modifier.padding(top = 8.dp))
-        WeekBars(plan, week, current) { week = it }
+        WeekBars(plan, week, current) { picked = it }
     }
     Card(Modifier.fillMaxWidth()) {
         CardTitle(
@@ -319,10 +322,12 @@ private fun DayLine(day: String, title: String, text: String, done: Boolean, tod
 fun TodayPlan(library: Library, workouts: List<WorkoutRow>, onClick: () -> Unit) {
     val settings by library.settings.data.collectAsState()
     val today = LocalDate.now()
-    val planned = remember(settings.agenda, today) { settings.planned() }
+    val left =
+        remember(settings.agenda, today, workouts) {
+            settings.leftOver(today, madeIn(mondayOf(today), workouts))
+        }
     val resources = LocalResources.current
-    val own = workouts.filter { dateOf(it.startedAt) == today }.map { it.sport }
-    for ((_, workout) in planned.filter { it.first == today && it.second.sport.name !in own }) Card(
+    for ((_, workout) in left.filter { it.first == today }) Card(
         Modifier.fillMaxWidth(),
         onClick,
     ) {
@@ -545,8 +550,14 @@ fun PlanTextScreen(
                             context.contentResolver.openInputStream(uri)?.use { input ->
                                 input.reader().buffered().let { reader ->
                                     val some = CharArray(MOST_TEXT)
-                                    val size = reader.read(some)
-                                    if (size < 0) "" else String(some, 0, size)
+                                    var size = 0
+                                    // A file from the cloud comes in pieces.
+                                    while (size < some.size) {
+                                        val more = reader.read(some, size, some.size - size)
+                                        if (more < 0) break
+                                        size += more
+                                    }
+                                    String(some, 0, size)
                                 }
                             }
                         } catch (_: IOException) {

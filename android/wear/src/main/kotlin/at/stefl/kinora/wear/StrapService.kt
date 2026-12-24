@@ -9,21 +9,16 @@ import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.ParcelUuid
-import android.os.PowerManager
-import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
-import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import at.stefl.kinora.core.Minute
 import at.stefl.kinora.core.MinuteHeart
 import at.stefl.kinora.shared.Library
@@ -171,13 +166,6 @@ class StrapConnected : BroadcastReceiver() {
 class StrapService : LifecycleService() {
     private val heart = MinuteHeart()
     private var leaving: Job? = null
-    private var shown: Int? = null
-    private var shownAt = 0L
-
-    private val screen =
-        object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = show(now = true)
-        }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -202,9 +190,8 @@ class StrapService : LifecycleService() {
         if (running) return START_STICKY
         running = true
         StrapFinder.stop(this)
-        registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_ON))
         lifecycleScope.launch { listen() }
-        lifecycleScope.launch { StrapLink.now.collect { show(now = false) } }
+        lifecycleScope.launch { StrapFace.follow(applicationContext) }
         return START_STICKY
     }
 
@@ -220,7 +207,8 @@ class StrapService : LifecycleService() {
         leaveSoon()
         StrapLink.events(this).collect { event ->
             when (event) {
-                is StrapEvent.Connected -> stay()
+                // Only a heart rate is a reason to stay.
+                is StrapEvent.Connected -> {}
                 is StrapEvent.Beat -> {
                     stay()
                     if (event.beat.contact)
@@ -255,31 +243,9 @@ class StrapService : LifecycleService() {
         }
     }
 
-    /** Tells the watch face. Each time costs battery, so only as often as somebody can see it. */
-    private fun show(now: Boolean) {
-        val rate = StrapLink.now.value.rate
-        val at = SystemClock.elapsedRealtime()
-        val awake = getSystemService(PowerManager::class.java).isInteractive
-        // Whether there is a strap at all is always news.
-        val news = (rate == null) != (shown == null)
-        if (!now && !news && (rate == shown || at - shownAt < if (awake) 5_000 else 60_000)) return
-        shown = rate
-        shownAt = at
-        refreshFace()
-    }
-
-    private fun refreshFace() =
-        ComplicationDataSourceUpdateRequester.create(
-                this,
-                ComponentName(this, StrapSource::class.java),
-            )
-            .requestUpdateAll()
-
     override fun onDestroy() {
         if (running) {
             running = false
-            unregisterReceiver(screen)
-            refreshFace()
             val context = applicationContext
             WearApp.scope.launch {
                 heart.end()?.let { Library.of(context).addToMinutes(listOf(it)) }
