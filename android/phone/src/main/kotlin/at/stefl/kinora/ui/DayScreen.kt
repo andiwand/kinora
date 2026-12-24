@@ -1,6 +1,7 @@
 package at.stefl.kinora.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.pluralStringResource
@@ -176,13 +179,15 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(GAP),
                 ) {
                     if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
-                    RingsCard(day, settings)
+                    RingsCard(day, settings, open)
                     TwoCards(library, day, settings, open)
                     own.forEach { WorkoutCard(it) { open(Route.Workout(it.id)) } }
                     DetectedCards(library, open)
-                    if (day?.measured == true) StepsCard(day!!, hour.toInt())
-                    if (day?.heartRate?.any { it != null } == true) HeartCard(day!!)
-                    WeekGoals(library, day, settings)
+                    if (day?.measured == true)
+                        StepsCard(day!!, hour.toInt()) { open(Route.Follow(Trend.STEPS)) }
+                    if (day?.heartRate?.any { it != null } == true)
+                        HeartCard(day!!) { open(Route.Heart) }
+                    WeekGoals(library, day, settings) { open(Route.Follow(Trend.STEPS)) }
                     if (!morning && night != null) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
                     Spacer(Modifier.height(bottom.dp))
                 }
@@ -233,8 +238,10 @@ private fun headline(
 }
 
 @Composable
-private fun RingsCard(day: DayResult?, settings: SettingsData) {
+private fun RingsCard(day: DayResult?, settings: SettingsData, open: (Route) -> Unit) {
     val counting = rememberPermission(PERMISSIONS_STEPS)
+    fun follow(trend: Trend) =
+        Modifier.clip(RoundedCornerShape(14.dp)).clickable { open(Route.Follow(trend)) }
     Card(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Rings(
@@ -245,28 +252,34 @@ private fun RingsCard(day: DayResult?, settings: SettingsData) {
             )
             Column(Modifier.padding(start = 22.dp), Arrangement.spacedBy(4.dp)) {
                 val known = day?.measured == true
-                Number(
-                    if (known) Format.count(day.steps) else Format.NONE,
-                    stringResource(R.string.steps),
-                )
-                Number(
-                    if (known) "${day.movingMinutes}" else Format.NONE,
-                    pluralStringResource(
-                        R.plurals.of_minutes,
-                        settings.movingGoal,
-                        settings.movingGoal,
-                    ),
-                    small = true,
-                )
-                Number(
-                    if (known) "${day.floors}" else Format.NONE,
-                    pluralStringResource(
-                        R.plurals.of_floors,
-                        settings.floorGoal,
-                        settings.floorGoal,
-                    ),
-                    small = true,
-                )
+                Box(follow(Trend.STEPS)) {
+                    Number(
+                        if (known) Format.count(day.steps) else Format.NONE,
+                        stringResource(R.string.steps),
+                    )
+                }
+                Box(follow(Trend.MOVING)) {
+                    Number(
+                        if (known) "${day.movingMinutes}" else Format.NONE,
+                        pluralStringResource(
+                            R.plurals.of_minutes,
+                            settings.movingGoal,
+                            settings.movingGoal,
+                        ),
+                        small = true,
+                    )
+                }
+                Box(follow(Trend.FLOORS)) {
+                    Number(
+                        if (known) "${day.floors}" else Format.NONE,
+                        pluralStringResource(
+                            R.plurals.of_floors,
+                            settings.floorGoal,
+                            settings.floorGoal,
+                        ),
+                        small = true,
+                    )
+                }
             }
         }
         if (!counting.granted)
@@ -288,7 +301,7 @@ private fun TwoCards(
     val heart = day?.heartRate?.filterNotNull().orEmpty()
     Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(GAP)) {
         if (heart.isNotEmpty())
-            Card(Modifier.weight(1f).fillMaxHeight()) {
+            Card(Modifier.weight(1f).fillMaxHeight(), { open(Route.Heart) }) {
                 Quiet(stringResource(R.string.heart_last))
                 Number("${heart.last()}", stringResource(R.string.bpm))
                 Spark(
@@ -318,7 +331,7 @@ private fun TwoCards(
         val needsProfile = day != null && day.energy == null
         Card(
             Modifier.weight(1f).fillMaxHeight(),
-            if (needsProfile) ({ open(Route.Settings) }) else null,
+            { open(if (needsProfile) Route.Settings else Route.Follow(Trend.ENERGY)) },
         ) {
             Quiet(stringResource(R.string.burned))
             if (needsProfile)
@@ -436,8 +449,8 @@ private fun DetectedCards(library: Library, open: (Route) -> Unit) {
 }
 
 @Composable
-private fun StepsCard(day: DayResult, hour: Int) {
-    Card(Modifier.fillMaxWidth()) {
+private fun StepsCard(day: DayResult, hour: Int, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(stringResource(R.string.steps_by_hour), Format.count(day.steps))
         HourBars(day.stepsByHour, hour, Modifier.padding(top = 10.dp))
         HourLabels()
@@ -445,8 +458,8 @@ private fun StepsCard(day: DayResult, hour: Int) {
 }
 
 @Composable
-private fun HeartCard(day: DayResult) {
-    Card(Modifier.fillMaxWidth()) {
+private fun HeartCard(day: DayResult, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(
             stringResource(R.string.heart_today),
             stringResource(R.string.from_to, day.lowestHeartRate ?: 0, day.highestHeartRate ?: 0),
@@ -462,7 +475,12 @@ private fun HeartCard(day: DayResult) {
 }
 
 @Composable
-private fun WeekGoals(library: Library, day: DayResult?, settings: SettingsData) {
+private fun WeekGoals(
+    library: Library,
+    day: DayResult?,
+    settings: SettingsData,
+    onClick: () -> Unit,
+) {
     val monday = mondayOf(LocalDate.now())
     val before by
         produceState(emptyList<Float>(), day?.steps, settings.stepGoal) {
@@ -473,7 +491,7 @@ private fun WeekGoals(library: Library, day: DayResult?, settings: SettingsData)
                     else library.day(date).steps.toFloat() / settings.stepGoal
                 }
         }
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(stringResource(R.string.goals_week), "${before.count { it >= 1 }}/7")
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.SpaceBetween) {
             for (i in 0..6) {

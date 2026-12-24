@@ -109,7 +109,9 @@ private constructor(
                     events += s.timeMs to { heartRate(s.value.toInt(), s.source, at = at) }
                 Stream.STEPS -> events += s.timeMs to { steps(s.value.toLong(), at) }
                 Stream.PRESSURE -> events += s.timeMs to { pressure(s.value, at) }
-                Stream.BEAT_INTERVAL -> Unit
+                Stream.BEAT_INTERVAL,
+                Stream.CONTACT,
+                Stream.BOUNCE -> Unit
             }
         }
         for (mark in before.marks) {
@@ -240,6 +242,11 @@ private constructor(
         if (!replaying) out.sample(Stream.PRESSURE, Sample(at - started, hectopascal, source))
         if (!state.value.paused) stats.pressure(hectopascal)
         state.value = state.value.copy(stats = stats.stats)
+    }
+
+    /** Running form, which only the watch can feel. */
+    fun form(stream: Stream, value: Double, at: Long) = record {
+        if (at >= started) out.sample(stream, Sample(at - started, value, source))
     }
 
     fun pause() = pause(now())

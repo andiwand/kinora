@@ -52,6 +52,7 @@ import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.Stream
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.StrapEvent
@@ -229,7 +230,14 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
                 buildSet<DataType<*, *>> {
                     if (kilometres) add(DataType.DISTANCE_TOTAL)
                     if (may(PERMISSION_HEART)) add(DataType.HEART_RATE_BPM)
-                    if (may(Manifest.permission.ACTIVITY_RECOGNITION)) add(DataType.STEPS)
+                    if (may(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                        add(DataType.STEPS)
+                        // Not every watch knows them.
+                        if (sport == Sport.RUN) {
+                            add(DataType.GROUND_CONTACT_TIME)
+                            add(DataType.VERTICAL_OSCILLATION)
+                        }
+                    }
                     if (outdoors) add(DataType.LOCATION)
                 }
             val config =
@@ -324,6 +332,17 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             p.value.roundToInt(),
             Source.WATCH,
             at = p.timeDurationFromBoot.toMillis(),
+        )
+        for (p in data.getData(DataType.GROUND_CONTACT_TIME)) recorder.form(
+            Stream.CONTACT,
+            p.value.toDouble(),
+            p.timeDurationFromBoot.toMillis(),
+        )
+        // Centimetres.
+        for (p in data.getData(DataType.VERTICAL_OSCILLATION)) recorder.form(
+            Stream.BOUNCE,
+            p.value / 100,
+            p.timeDurationFromBoot.toMillis(),
         )
         for (p in data.getData(DataType.STEPS)) {
             // The first number is where the counting starts.

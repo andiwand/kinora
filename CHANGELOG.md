@@ -6,6 +6,10 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
+- Every card opens to a large chart that can be touched: month, three months or year for everything the app follows, and the
+  heart rate of any day.
+- Runs show cadence, step length, ground contact time and how much you go up and down, beside pace, heart rate and elevation. Each value stands beside your own
+  average, with a point for this workout. The last two only when the watch measures them.
 - The strap is used whenever it is on, also outside workouts: the watch finds it by itself and takes the heart rate of the
   day from it. The phone can borrow it for a workout. The strap page of the watch can limit it to workouts.
 - The watch starts a workout from six buttons with icons, and the watch face has a button that leads there. Everything

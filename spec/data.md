@@ -89,6 +89,8 @@ h <ms> <beats per minute> <source>
 b <ms> <one beat-to-beat interval in ms> <source>
 s <ms> <steps since the start> <source>
 p <ms> <air pressure in hPa> <source>
+c <ms> <time the foot is on the ground in one step, in ms> <source>
+o <ms> <up and down of the body in one step, in m> <source>
 m <ms> PAUSE | RESUME | LAP | END
 ```
 
@@ -138,6 +140,17 @@ five minutes: awake with movement, deep with a slow and calm heart in the first 
 fast or restless one after the first part, light otherwise. Heart rate in fewer than half of the
 steps gives no phases at all. Studies reach about 60 to 70 % agreement with a sleep laboratory this
 way.
+
+## Running form
+
+Only for sports on foot.
+
+- **Cadence** is the growth of the step counter over ten seconds, both feet counted. The average of a workout is all steps by the
+  moving time.
+- **Step length** is speed divided by cadence. Values outside 0.2 to 2.5 m are no steps, and are left out.
+- **Ground contact** and **up and down** come from the watch, when it has them. Nothing replaces them: without them there is no curve.
+- **Beside your usual:** the average of the last thirty workouts of the same sport, without this one, and the range that leaves out
+  a tenth at both ends. With fewer than three there is nothing to compare.
 
 ## Scores
 

@@ -35,9 +35,13 @@ import at.stefl.kinora.shared.palette
 import at.stefl.kinora.ui.BodyScreen
 import at.stefl.kinora.ui.DayScreen
 import at.stefl.kinora.ui.Dock
+import at.stefl.kinora.ui.FormScreen
 import at.stefl.kinora.ui.GearScreen
+import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
+import at.stefl.kinora.ui.Metric
+import at.stefl.kinora.ui.MetricScreen
 import at.stefl.kinora.ui.PrivacyScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
@@ -46,6 +50,8 @@ import at.stefl.kinora.ui.SleepScreen
 import at.stefl.kinora.ui.StrapScreen
 import at.stefl.kinora.ui.Tab
 import at.stefl.kinora.ui.TrainingScreen
+import at.stefl.kinora.ui.Trend
+import at.stefl.kinora.ui.TrendScreen
 import at.stefl.kinora.ui.Vo2maxScreen
 import at.stefl.kinora.ui.WelcomeScreen
 import at.stefl.kinora.ui.WorkoutScreen
@@ -111,6 +117,10 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
                 navigation.popBackStack(MAIN, inclusive = false)
             }
             is Route.Workout -> navigation.navigate("workout/${route.id}")
+            is Route.Curve -> navigation.navigate("curve/${route.workout}/${route.metric}")
+            is Route.Follow -> navigation.navigate("trend/${route.trend}")
+            Route.Heart -> navigation.navigate("heart")
+            Route.Form -> navigation.navigate("form")
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
@@ -179,8 +189,25 @@ private fun Pages(
             }
         }
         composable("workout/{id}") { entry ->
-            WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), back)
+            WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), open, back)
         }
+        composable("curve/{id}/{metric}") { entry ->
+            MetricScreen(
+                library,
+                entry.arguments?.getString("id").orEmpty(),
+                Metric.valueOf(entry.arguments?.getString("metric") ?: Metric.HEART.name),
+                back,
+            )
+        }
+        composable("trend/{trend}") { entry ->
+            TrendScreen(
+                library,
+                Trend.valueOf(entry.arguments?.getString("trend") ?: Trend.STEPS.name),
+                back,
+            )
+        }
+        composable("heart") { HeartScreen(library, back) }
+        composable("form") { FormScreen(library, back) }
         composable("settings") { SettingsScreen(library, open, back) }
         composable("strap") { StrapScreen(library, back) }
         composable("gear") { GearScreen(library, back) }

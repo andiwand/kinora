@@ -40,7 +40,11 @@ enum class Stream(val key: Char) {
     /** Steps since the start of the recording. */
     STEPS('s'),
     /** Air pressure in hectopascal. */
-    PRESSURE('p');
+    PRESSURE('p'),
+    /** How long the foot stays on the ground in one step, in milliseconds. */
+    CONTACT('c'),
+    /** How far the body goes up and down in one step, in metres. */
+    BOUNCE('o');
 
     companion object {
         fun of(key: Char) = entries.firstOrNull { it.key == key }

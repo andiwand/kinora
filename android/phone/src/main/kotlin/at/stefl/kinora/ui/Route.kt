@@ -5,6 +5,14 @@ sealed interface Route {
 
     data class Workout(val id: String) : Route
 
+    data class Curve(val workout: String, val metric: Metric) : Route
+
+    data class Follow(val trend: Trend) : Route
+
+    data object Heart : Route
+
+    data object Form : Route
+
     data object Settings : Route
 
     data object Strap : Route

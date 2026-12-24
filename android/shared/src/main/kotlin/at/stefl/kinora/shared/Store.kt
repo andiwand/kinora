@@ -113,6 +113,14 @@ data class WorkoutRow(
     val method: Int = 0,
     /** The moving time of the parts whose distance is known. */
     @ColumnInfo(defaultValue = "0") val measuredMs: Long = 0,
+    /** Steps per minute. This and the next three are averages while moving. */
+    val cadence: Double? = null,
+    /** Metres. */
+    val stepLength: Double? = null,
+    /** Milliseconds on the ground in one step. */
+    val contact: Double? = null,
+    /** Metres up and down in one step. */
+    val bounce: Double? = null,
 ) {
     val kind: Sport
         get() = Sport.valueOf(sport)
@@ -212,6 +220,32 @@ data class GearRow(
         get() = sports.split(' ').filter { it.isNotEmpty() }.map(Sport::valueOf).toSet()
 }
 
+/** Something eaten or drunk, as the user wrote it down. Unknown is null, and never zero. */
+@Entity(tableName = "food", indices = [Index("day")])
+data class FoodRow(
+    @PrimaryKey val id: String,
+    /** Days since 1970. */
+    val day: Long,
+    val time: Long,
+    val name: String,
+    val kcal: Double,
+    /** Grams. */
+    val protein: Double? = null,
+    val carbs: Double? = null,
+    val fat: Double? = null,
+)
+
+/** A training plan. The text is all of it, see spec/plan.md. */
+@Entity(tableName = "plan")
+data class PlanRow(
+    @PrimaryKey val id: String,
+    val text: String,
+    /** The Monday of its first week, as days since 1970. */
+    val start: Long,
+    /** Only one is followed at a time. */
+    val active: Boolean = true,
+)
+
 data class GearUse(val gear: String, val metres: Double, val workouts: Int)
 
 @Dao
@@ -234,6 +268,31 @@ interface Store {
 
     @Query("UPDATE workout SET gear = :gear WHERE id = :id")
     suspend fun setGear(id: String, gear: String?)
+
+    @Upsert suspend fun putFood(row: FoodRow)
+
+    @Query("DELETE FROM food WHERE id = :id") suspend fun removeFood(id: String)
+
+    @Query("SELECT * FROM food WHERE day >= :from AND day <= :to ORDER BY time")
+    fun watchFood(from: Long, to: Long): Flow<List<FoodRow>>
+
+    /** What was eaten before, the latest of each name first. */
+    @Query(
+        "SELECT * FROM food WHERE time IN (SELECT MAX(time) FROM food GROUP BY name) " +
+            "ORDER BY time DESC LIMIT 200"
+    )
+    suspend fun knownFood(): List<FoodRow>
+
+    @Upsert suspend fun putPlan(row: PlanRow)
+
+    @Query("SELECT * FROM plan") suspend fun plans(): List<PlanRow>
+
+    @Query("SELECT * FROM plan ORDER BY active DESC, start DESC")
+    fun watchPlans(): Flow<List<PlanRow>>
+
+    @Query("UPDATE plan SET active = (id = :id)") suspend fun followPlan(id: String)
+
+    @Query("DELETE FROM plan WHERE id = :id") suspend fun removePlan(id: String)
 
     @Upsert suspend fun putMinutes(rows: List<MinuteRow>)
 
@@ -383,6 +442,8 @@ interface Store {
             BodyRow::class,
             DetectedRow::class,
             GearRow::class,
+            FoodRow::class,
+            PlanRow::class,
         ],
     version = KinoraDatabase.VERSION,
 )
@@ -391,7 +452,7 @@ abstract class KinoraDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "kinora.db"
-        const val VERSION = 2
+        const val VERSION = 3
 
         /**
          * The distance of a workout without a route was only in its calculated row. It moves to the
@@ -424,9 +485,30 @@ abstract class KinoraDatabase : RoomDatabase() {
                 }
             }
 
+        /** The running form of a workout, food and training plans. */
+        private val THIRD =
+            object : Migration(2, 3) {
+                override fun migrate(connection: SQLiteConnection) {
+                    for (sql in
+                        listOf(
+                            "ALTER TABLE workout ADD COLUMN cadence REAL",
+                            "ALTER TABLE workout ADD COLUMN stepLength REAL",
+                            "ALTER TABLE workout ADD COLUMN contact REAL",
+                            "ALTER TABLE workout ADD COLUMN bounce REAL",
+                            "CREATE TABLE IF NOT EXISTS food (id TEXT NOT NULL, day INTEGER NOT " +
+                                "NULL, time INTEGER NOT NULL, name TEXT NOT NULL, kcal REAL NOT " +
+                                "NULL, protein REAL, carbs REAL, fat REAL, PRIMARY KEY(id))",
+                            "CREATE INDEX IF NOT EXISTS index_food_day ON food (day)",
+                            "CREATE TABLE IF NOT EXISTS plan (id TEXT NOT NULL, text TEXT NOT " +
+                                "NULL, start INTEGER NOT NULL, active INTEGER NOT NULL, " +
+                                "PRIMARY KEY(id))",
+                        )) connection.execSQL(sql)
+                }
+            }
+
         fun open(context: Context, name: String = NAME): KinoraDatabase =
             Room.databaseBuilder(context.applicationContext, KinoraDatabase::class.java, name)
-                .addMigrations(SECOND)
+                .addMigrations(SECOND, THIRD)
                 .build()
     }
 }

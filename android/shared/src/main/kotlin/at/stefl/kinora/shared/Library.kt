@@ -48,13 +48,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 2
+private const val METHOD = 3
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -365,6 +366,10 @@ class Library private constructor(context: Context) {
                     vo2max =
                         if (max == null || resting == null) null
                         else vo2maxOf(result, sport, resting, max),
+                    cadence = result.cadence,
+                    stepLength = result.stepLength,
+                    contact = result.contact,
+                    bounce = result.bounce,
                     best1k = if (sport.onFoot) bestEffort(result.track, 1000.0) else null,
                     best5k = if (sport.onFoot) bestEffort(result.track, 5000.0) else null,
                     shape = shape(result),
@@ -628,7 +633,40 @@ class Library private constructor(context: Context) {
             recalculateAll()
     }
 
+    /** The other workouts of the same kind that say what is usual, the latest thirty. */
+    suspend fun before(row: WorkoutRow): List<WorkoutRow> =
+        store.workouts().filter { it.sport == row.sport && it.id != row.id }.take(30)
+
     // Days
+
+    /** Days that are over don't change any more, and one is a thousand rows. */
+    private val past = ConcurrentHashMap<LocalDate, DayResult>()
+    private var pastProfile: Profile? = null
+
+    /** Every day from [from] to today, in pieces: a year takes a moment. */
+    fun history(from: LocalDate): Flow<List<Pair<LocalDate, DayResult>>> = flow {
+        val today = LocalDate.now()
+        val profile = profile()
+        if (profile != pastProfile) past.clear()
+        pastProfile = profile
+        val first =
+            store.firstMinute()?.let {
+                Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).toLocalDate()
+            } ?: today
+        val all = ArrayDeque<Pair<LocalDate, DayResult>>()
+        var date = today
+        while (!date.isBefore(maxOf(from, first))) {
+            // The watch may still send the last days again.
+            val old = date.isBefore(today.minusDays(3))
+            val day = past[date]?.takeIf { old } ?: day(date)
+            if (old) past[date] = day
+            if (day.measured) all.addFirst(date to day)
+            date = date.minusDays(1)
+            if (all.size % 30 == 0) emit(all.toList())
+        }
+        emit(all.toList())
+    }
+        .flowOn(Dispatchers.Default)
 
     fun watchDay(date: LocalDate): Flow<DayResult> {
         val from = date.firstMinute()

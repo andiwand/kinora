@@ -385,4 +385,38 @@ class WorkoutTest {
             born.copy(measuredMaxHeartRate = 191, maxHeartRate = 180).maxHeartRateOr(2026),
         )
     }
+
+    @Test
+    fun theCadenceComesFromTheCounter() {
+        // 170 steps a minute, counted every five seconds, with a pause in the middle.
+        val steps = (0..120).map { Sample(it * 5000L, it * 170 / 12.0, Source.WATCH) }
+        val all = cadences(steps)
+        assertTrue(all.all { abs(it.second - 170) < 0.5 })
+        val paused = cadences(steps, listOf(200_000L..260_000L))
+        assertTrue(paused.none { it.first in 200_000L..260_000L })
+        assertTrue(cadences(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun aStepIsSpeedByCadence() {
+        assertEquals(1.0, stepLength(3.0, 180.0)!!, 1e-9)
+        assertNull(stepLength(3.0, 10.0))
+        assertNull(stepLength(12.0, 100.0))
+    }
+
+    @Test
+    fun usualNeedsThreeValues() {
+        assertNull(personal(listOf(1.0, 2.0)))
+        val usual = personal((0..10).map { it.toDouble() })!!
+        assertEquals(5.0, usual.average, 1e-9)
+        assertEquals(1.0, usual.low, 1e-9)
+        assertEquals(9.0, usual.high, 1e-9)
+    }
+
+    @Test
+    fun anAxisHasRoundNumbers() {
+        assertEquals(listOf(140.0, 160.0, 180.0), axis(131.0, 187.0, 3))
+        assertEquals(listOf(300.0, 330.0, 360.0), axis(290.0, 365.0, 3, listOf(15.0, 30.0, 60.0)))
+        assertEquals(listOf(5.0), axis(5.0, 5.0))
+    }
 }

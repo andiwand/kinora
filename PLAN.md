@@ -27,6 +27,9 @@ the database need a migration**. No real workout or night has been checked yet.
 - Shoes and bikes with their distance, and the usual life of shoes
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
 - A strap that is on is used all day. Tried with a made-up strap between two emulators; what it costs in battery is open
+- Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
+  gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
+  the curves are missing
 - The website in `website/`
 
 ## What the devices give us
@@ -92,9 +95,6 @@ What follows from it:
   vibration or both, on phone and watch; a default, and a choice for each run
 - **Training plans** for endurance or pace, made in the app, imported (also when a language model wrote them) and
   exported, in a documented text format. They contain the workouts above
-- **Charts:** every card opens to a large curve. A run shows pace, height, heart rate, cadence, step length, ground contact time
-  and vertical movement, each with the value of this workout beside one's own average. Health Services has data types for
-  them (`STRIDE_LENGTH`, `GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); whether the watch sends them is to be checked
 - **Calories:** first what one will probably burn today, from the resting energy, the day so far and one's usual days, shown
   as an estimate. Then a goal, and simple tracking of food with calories and macronutrients
 - **A nicer watch face,** above all at rest: more than the steps
@@ -111,7 +111,7 @@ What follows from it:
 - Recovery from resting heart rate, variability and sleep against one's own normal
 - Heart rate variability from the intervals of a strap, which are recorded already
 - The GPS of the watch searching before the start
-- Running form: stride, pace corrected for slope, drift of heart rate against pace
+- Pace corrected for slope, drift of heart rate against pace
 - If Google's sleep phases can be read, show them beside ours
 - The Polar SDK, only if it is needed: recording on the sensor by itself, and raw signals
 
@@ -121,7 +121,7 @@ What follows from it:
 - One device shows what the other records, with pause, lap and stop on both. The one that was started records and
   decides; when the connection breaks it just goes on. To be measured: what it costs in battery
 - Auto-pause, spoken splits on the watch, choosing the pages while training
-- Week, month and year for everything; streaks
+- Streaks
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
 - The licences of the libraries and the font, on a page in the apps
 - Encrypted backups, and one by itself now and then

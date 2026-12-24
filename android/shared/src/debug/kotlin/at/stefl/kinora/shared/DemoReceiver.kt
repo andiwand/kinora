@@ -153,6 +153,10 @@ class DemoReceiver : BroadcastReceiver() {
         val heart = mutableListOf<Sample>()
         val steps = mutableListOf<Sample>()
         val pressure = mutableListOf<Sample>()
+        val contact = mutableListOf<Sample>()
+        val bounce = mutableListOf<Sample>()
+        var total = 0.0
+        val style = random.nextGaussian()
         for (s in 0..seconds) {
             val part = s.toDouble() / seconds + 0.012 * sin(s / 170.0) * sin(PI * s / seconds)
             val a = part * 2 * PI
@@ -176,7 +180,18 @@ class DemoReceiver : BroadcastReceiver() {
                             0.6 * random.nextGaussian(),
                         Source.STRAP,
                     )
-            if (s % 5 == 0) steps += Sample(s * 1000L, s * 2.8, Source.WATCH)
+            total += 2.78 + 0.03 * style + 0.06 * sin(s / 210.0)
+            if (s % 5 == 0) {
+                steps += Sample(s * 1000L, total.toInt().toDouble(), Source.WATCH)
+                val tired = 9.0 * s / seconds
+                contact +=
+                    Sample(
+                        s * 1000L,
+                        (243 + 4 * style + tired + 4 * random.nextGaussian()).toInt().toDouble(),
+                        Source.WATCH,
+                    )
+                bounce += Sample(s * 1000L, 0.084 + 0.002 * style + tired / 4000, Source.WATCH)
+            }
             if (s % 2 == 0)
                 pressure +=
                     Sample(s * 1000L, 1013.25 * Math.pow(1 - height / 44_330, 5.255), Source.WATCH)
@@ -190,7 +205,13 @@ class DemoReceiver : BroadcastReceiver() {
                 "America/New_York",
             ),
             track,
-            mapOf(Stream.HEART_RATE to heart, Stream.STEPS to steps, Stream.PRESSURE to pressure),
+            mapOf(
+                Stream.HEART_RATE to heart,
+                Stream.STEPS to steps,
+                Stream.PRESSURE to pressure,
+                Stream.CONTACT to contact,
+                Stream.BOUNCE to bounce,
+            ),
             listOf(Mark(seconds * 1000L, MarkType.END)),
         )
     }

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -95,6 +96,40 @@ fun Card(
             .padding(padding),
         content = content,
     )
+}
+
+/** One of a few, side by side. */
+@Composable
+fun Choices(
+    names: List<String>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    choose: (Int) -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().clip(CircleShape).background(palette.pale).padding(4.dp),
+        Arrangement.spacedBy(4.dp),
+    ) {
+        names.forEachIndexed { i, name ->
+            val on = i == selected
+            Box(
+                Modifier.weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(CircleShape)
+                    .background(if (on) palette.card else Color.Transparent)
+                    .selectable(on, role = Role.RadioButton) { choose(i) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    name,
+                    style = Type.label,
+                    color = if (on) palette.text else palette.quiet,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
 }
 
 @Composable
