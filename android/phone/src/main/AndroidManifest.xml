@@ -92,6 +92,15 @@
             </intent-filter>
         </service>
 
+        <!-- Only the system can send this. -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".RideReceiver"
             android:exported="false" />

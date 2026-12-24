@@ -13,6 +13,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import at.stefl.kinora.shared.Around
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
@@ -58,7 +59,7 @@ class WearApp : Application() {
             // A workout that was cut off is still on the disk.
             Library.of(context).adopt()
             Passive.register(context)
-            Sync(context).catchUp()
+            Sync(context) { Sources.refreshAround(context) }.catchUp()
             Sync(context).sendRecordings()
         }
         scope.launch {
@@ -85,6 +86,8 @@ class WearApp : Application() {
             Library.of(context).adopt()
             Sync(context).sendRecordings()
             Passive.register(context)
+            Around.of(context).look()
+            Sources.refreshAround(context)
             Library.of(context).review()
             Sync(context).sendDays()
             StrapFinder.update(context)
@@ -134,6 +137,8 @@ class RegisterWorker(context: Context, parameters: WorkerParameters) :
 
 /** The phone may ask for the strap. It comes back by itself when the time is over. */
 class WatchSyncService : SyncService() {
+    override fun aroundChanged() = Sources.refreshAround(applicationContext)
+
     override fun lend(lengthMs: Long) {
         StrapLink.lend(lengthMs)
         val context: Context = applicationContext

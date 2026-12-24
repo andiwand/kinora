@@ -20,46 +20,134 @@
         </BitmapFont>
     </BitmapFonts>
     <Scene backgroundColor="#FF000000">
-        <!-- The sky goes with the hour, and is night when the weather service says so. -->
-        <Group x="0" y="0" width="450" height="450" name="sky">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Condition>
-                <Expressions>
-                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
-                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && ([HOUR_0_23_MINUTE] < 8 || ([HOUR_0_23_MINUTE] <= 10 && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY]))]]></Expression>
-                    <Expression name="dusk"><![CDATA[[HOUR_0_23_MINUTE] > 18.5 || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY])]]></Expression>
-                </Expressions>
-                <Compare expression="night"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage></Compare>
-                <Compare expression="dawn"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_dawn" /></PartImage></Compare>
-                <Compare expression="dusk"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_dusk" /></PartImage></Compare>
-                <Default><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_day" /></PartImage></Default>
-            </Condition>
+        <!-- Without the watch app, or before it answers, the day is twelve hours long. -->
+        <Group x="0" y="0" width="450" height="450" name="usual_sky">
+                <Group x="0" y="0" width="450" height="450" name="picture">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp([HOUR_0_23_MINUTE] - 6 + 0.1, 0, 1) * clamp(18 - [HOUR_0_23_MINUTE] + 0.1, 0, 1) * 255" /><Image resource="sky_day" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - 6) / 1.3, 0, 1) * 255" /><Image resource="sky_dawn" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - 18) / 1.3, 0, 1) * 255" /><Image resource="sky_dusk" /></PartImage>
+                </Group>
+                <Group x="0" y="0" width="450" height="450" name="sun_or_moon">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <!-- Pale behind clouds, rain and snow. -->
+                    <Group x="0" y="0" width="450" height="450" name="veiled">
+                    <Transform target="alpha" value="[WEATHER.IS_AVAILABLE] ? (([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8 || [WEATHER.CONDITION] == 14 || [WEATHER.CONDITION] == 15 || [WEATHER.CONDITION] == 0) ? 255 : 100) : 255" />
+                    <Condition>
+                        <Expressions>
+                            <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= 6 && [HOUR_0_23_MINUTE] <= 18]]></Expression>
+                            <Expression name="evening"><![CDATA[[HOUR_0_23_MINUTE] > 18]]></Expression>
+                        </Expressions>
+                        <Compare expression="day"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] - 6) / (18 - 6) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] - 6) / (18 - 6), 0.001, 0.999)), 0.6)" /><Image resource="sun" /></PartImage></Compare>
+                        <Compare expression="evening"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - 18) / (24 - 18 + 6) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - 18) / (24 - 18 + 6), 0.001, 0.999)), 0.6)" /><Image resource="moon_3" /></PartImage></Compare>
+                        <Default><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - 18) / (24 - 18 + 6) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - 18) / (24 - 18 + 6), 0.001, 0.999)), 0.6)" /><Image resource="moon_3" /></PartImage></Default>
+                    </Condition>
+                    </Group>
+                </Group>
+                <Group x="0" y="0" width="450" height="450" name="land">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp([HOUR_0_23_MINUTE] - 6 + 0.1, 0, 1) * clamp(18 - [HOUR_0_23_MINUTE] + 0.1, 0, 1) * 255" /><Image resource="land_day" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - 6) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - 18) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= 6 && [HOUR_0_23_MINUTE] <= 18]]></Expression>
+                            <Expression name="evening"><![CDATA[[HOUR_0_23_MINUTE] > 18]]></Expression>
+                        </Expressions>
+                        <Compare expression="day"><PartImage x="0" y="267" width="90" height="70" alpha="230"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] - 6) / (18 - 6) + 10" /><Image resource="glint" /></PartImage></Compare>
+                        <Compare expression="evening"><PartImage x="0" y="267" width="90" height="70" alpha="100"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - 18) / (24 - 18 + 6) + 10" /><Image resource="glint" /></PartImage></Compare>
+                        <Default><PartImage x="0" y="267" width="90" height="70" alpha="100"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - 18) / (24 - 18 + 6) + 10" /><Image resource="glint" /></PartImage></Default>
+                    </Condition>
+                </Group>
         </Group>
-        <Group x="0" y="0" width="450" height="450" name="sun">
-            <Variant mode="AMBIENT" target="alpha" value="120" />
-            <Condition>
-                <Expressions>
-                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
-                </Expressions>
-                <Compare expression="night"><PartImage x="312" y="199" width="60" height="120"><Image resource="moon" /></PartImage></Compare>
-                <Default>
-                    <PartImage x="0" y="199" width="60" height="120"><Transform target="x" value="clamp([HOUR_0_23_MINUTE] / 24, 0.14, 0.86) * 450 - 30" /><Image resource="sun" /></PartImage>
-                </Default>
-            </Condition>
-        </Group>
-        <Group x="0" y="0" width="450" height="450" name="shore">
+
+        <!-- The same with the real sun: the watch app says from when to when it shines, and how full the moon is. -->
+        <ComplicationSlot slotId="4" name="sun" displayName="slot_sun" x="0" y="0" width="450" height="450" supportedTypes="RANGED_VALUE EMPTY" isCustomizable="FALSE">
+            <BoundingBox x="0" y="0" width="450" height="450" />
+            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.SunSource" primaryProviderType="RANGED_VALUE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+            <Complication type="RANGED_VALUE">
+                <Group x="0" y="0" width="450" height="450" name="picture">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - [HOUR_0_23_MINUTE] + 0.1, 0, 1) * 255" /><Image resource="sky_day" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="sky_dawn" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="sky_dusk" /></PartImage>
+                </Group>
+                <Group x="0" y="0" width="450" height="450" name="sun_or_moon">
+                    <Variant mode="AMBIENT" target="alpha" value="130" />
+                    <!-- Pale behind clouds, rain and snow. -->
+                    <Group x="0" y="0" width="450" height="450" name="veiled">
+                    <Transform target="alpha" value="[WEATHER.IS_AVAILABLE] ? (([WEATHER.CONDITION] == 1 || [WEATHER.CONDITION] == 8 || [WEATHER.CONDITION] == 14 || [WEATHER.CONDITION] == 15 || [WEATHER.CONDITION] == 0) ? 255 : 100) : 255" />
+                    <Condition>
+                        <Expressions>
+                            <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= [COMPLICATION.RANGED_VALUE_MIN] && [HOUR_0_23_MINUTE] <= [COMPLICATION.RANGED_VALUE_MAX]]]></Expression>
+                            <Expression name="evening"><![CDATA[[HOUR_0_23_MINUTE] > [COMPLICATION.RANGED_VALUE_MAX]]]></Expression>
+                        </Expressions>
+                        <Compare expression="day"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="sun" /></PartImage></Compare>
+                        <Compare expression="evening"><Group x="0" y="0" width="450" height="450" name="moon"><Condition>
+                        <Expressions>
+                            <Expression name="m0"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.0625 || (([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) >= 0.9375]]></Expression>
+                            <Expression name="m1"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.1875]]></Expression>
+                            <Expression name="m2"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.3125]]></Expression>
+                            <Expression name="m3"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.4375]]></Expression>
+                            <Expression name="m4"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.5625]]></Expression>
+                            <Expression name="m5"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.6875]]></Expression>
+                            <Expression name="m6"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.8125]]></Expression>
+                        </Expressions>
+                        <Compare expression="m0"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_0" /></PartImage></Compare>
+                        <Compare expression="m1"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_1" /></PartImage></Compare>
+                        <Compare expression="m2"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_2" /></PartImage></Compare>
+                        <Compare expression="m3"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_3" /></PartImage></Compare>
+                        <Compare expression="m4"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_4" /></PartImage></Compare>
+                        <Compare expression="m5"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_5" /></PartImage></Compare>
+                        <Compare expression="m6"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_6" /></PartImage></Compare>
+                        <Default><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_7" /></PartImage></Default>
+                    </Condition></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="moon"><Condition>
+                        <Expressions>
+                            <Expression name="m0"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.0625 || (([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) >= 0.9375]]></Expression>
+                            <Expression name="m1"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.1875]]></Expression>
+                            <Expression name="m2"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.3125]]></Expression>
+                            <Expression name="m3"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.4375]]></Expression>
+                            <Expression name="m4"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.5625]]></Expression>
+                            <Expression name="m5"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.6875]]></Expression>
+                            <Expression name="m6"><![CDATA[(([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])) < 0.8125]]></Expression>
+                        </Expressions>
+                        <Compare expression="m0"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_0" /></PartImage></Compare>
+                        <Compare expression="m1"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_1" /></PartImage></Compare>
+                        <Compare expression="m2"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_2" /></PartImage></Compare>
+                        <Compare expression="m3"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_3" /></PartImage></Compare>
+                        <Compare expression="m4"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_4" /></PartImage></Compare>
+                        <Compare expression="m5"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_5" /></PartImage></Compare>
+                        <Compare expression="m6"><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_6" /></PartImage></Compare>
+                        <Default><PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * clamp(([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]), 0.001, 0.999)), 0.6)" /><Image resource="moon_7" /></PartImage></Default>
+                    </Condition></Group></Default>
+                    </Condition>
+                    </Group>
+                </Group>
+                <Group x="0" y="0" width="450" height="450" name="land">
+                    <Variant mode="AMBIENT" target="alpha" value="0" />
+                    <PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - [HOUR_0_23_MINUTE] + 0.1, 0, 1) * 255" /><Image resource="land_day" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
+                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="day"><![CDATA[[HOUR_0_23_MINUTE] >= [COMPLICATION.RANGED_VALUE_MIN] && [HOUR_0_23_MINUTE] <= [COMPLICATION.RANGED_VALUE_MAX]]]></Expression>
+                            <Expression name="evening"><![CDATA[[HOUR_0_23_MINUTE] > [COMPLICATION.RANGED_VALUE_MAX]]]></Expression>
+                        </Expressions>
+                        <Compare expression="day"><PartImage x="0" y="267" width="90" height="70" alpha="230"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN]) + 10" /><Image resource="glint" /></PartImage></Compare>
+                        <Compare expression="evening"><PartImage x="0" y="267" width="90" height="70" alpha="100"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE]  - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) + 10" /><Image resource="glint" /></PartImage></Compare>
+                        <Default><PartImage x="0" y="267" width="90" height="70" alpha="100"><Transform target="x" value="340 * ([HOUR_0_23_MINUTE] + 24 - [COMPLICATION.RANGED_VALUE_MAX]) / (24 - [COMPLICATION.RANGED_VALUE_MAX] + [COMPLICATION.RANGED_VALUE_MIN]) + 10" /><Image resource="glint" /></PartImage></Default>
+                    </Condition>
+                </Group>
+            </Complication>
+        </ComplicationSlot>
+
+        <Group x="0" y="0" width="450" height="450" name="rain_or_snow">
             <Variant mode="AMBIENT" target="alpha" value="0" />
-            <Condition>
-                <Expressions>
-                    <Expression name="night"><![CDATA[([HOUR_0_23_MINUTE] < 5 || [HOUR_0_23_MINUTE] > 21.5) || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY] && ([HOUR_0_23_MINUTE] > 18.5 || ([HOUR_0_23_MINUTE] > 10 && [HOUR_0_23_MINUTE] < 15.5)))]]></Expression>
-                    <Expression name="dawn"><![CDATA[[HOUR_0_23_MINUTE] >= 5 && ([HOUR_0_23_MINUTE] < 8 || ([HOUR_0_23_MINUTE] <= 10 && [WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY]))]]></Expression>
-                    <Expression name="dusk"><![CDATA[[HOUR_0_23_MINUTE] > 18.5 || ([WEATHER.IS_AVAILABLE] && ![WEATHER.IS_DAY])]]></Expression>
-                </Expressions>
-                <Compare expression="night"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage></Compare>
-                <Compare expression="dawn"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage></Compare>
-                <Compare expression="dusk"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage></Compare>
-                <Default><PartImage x="0" y="0" width="450" height="450"><Image resource="land_day" /></PartImage></Default>
-            </Condition>
             <Condition>
                 <Expressions>
                     <Expression name="wet"><![CDATA[[WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 12)]]></Expression>
@@ -69,25 +157,14 @@
                 <Compare expression="white"><PartImage x="0" y="0" width="450" height="450"><Image resource="snow" /></PartImage></Compare>
             </Condition>
         </Group>
+        <PartImage x="0" y="0" width="450" height="450" name="land_resting" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="170" />
+            <Image resource="land_rest" />
+        </PartImage>
 
-        <!-- The hills of the day, drawn by the watch app: a square with the horizon in its middle. -->
-        <ComplicationSlot slotId="0" name="hills" displayName="slot_hills" x="0" y="40" width="450" height="450" supportedTypes="SMALL_IMAGE EMPTY" isCustomizable="FALSE">
-            <BoundingBox x="0" y="165" width="450" height="60" />
-            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.HillsSource" primaryProviderType="SMALL_IMAGE" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
-            <Complication type="SMALL_IMAGE">
-                <PartImage x="0" y="0" width="450" height="450">
-                    <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <Image resource="[COMPLICATION.SMALL_IMAGE]" />
-                </PartImage>
-                <PartImage x="0" y="0" width="450" height="450" alpha="0">
-                    <Variant mode="AMBIENT" target="alpha" value="200" />
-                    <Image resource="[COMPLICATION.SMALL_IMAGE_AMBIENT]" />
-                </PartImage>
-            </Complication>
-        </ComplicationSlot>
-
+        <!-- Everything stands on the middle axis, or the same distance left and right of it. -->
         <Group x="0" y="0" width="450" height="450" name="weather">
-            <Variant mode="AMBIENT" target="alpha" value="160" />
+            <Variant mode="AMBIENT" target="alpha" value="170" />
             <Condition>
                 <Expressions>
                     <Expression name="known">[WEATHER.IS_AVAILABLE]</Expression>
@@ -106,49 +183,32 @@
                                 <Expression name="storm">[WEATHER.CONDITION] == 9</Expression>
                                 <Expression name="wind">[WEATHER.CONDITION] == 15</Expression>
                             </Expressions>
-                            <Compare expression="clear_day"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_sun" /></PartImage></Compare>
-                            <Compare expression="clear_night"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_moon" /></PartImage></Compare>
-                            <Compare expression="cloudy"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_cloud" /></PartImage></Compare>
-                            <Compare expression="partly"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_partly" /></PartImage></Compare>
-                            <Compare expression="fog"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_fog" /></PartImage></Compare>
-                            <Compare expression="rain"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_rain" /></PartImage></Compare>
-                            <Compare expression="snow"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_snow" /></PartImage></Compare>
-                            <Compare expression="storm"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_storm" /></PartImage></Compare>
-                            <Compare expression="wind"><PartImage x="98" y="50" width="36" height="36"><Image resource="w_wind" /></PartImage></Compare>
+                            <Compare expression="clear_day"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_sun" /></PartImage></Compare>
+                            <Compare expression="clear_night"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_moon" /></PartImage></Compare>
+                            <Compare expression="cloudy"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_cloud" /></PartImage></Compare>
+                            <Compare expression="partly"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_partly" /></PartImage></Compare>
+                            <Compare expression="fog"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_fog" /></PartImage></Compare>
+                            <Compare expression="rain"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_rain" /></PartImage></Compare>
+                            <Compare expression="snow"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_snow" /></PartImage></Compare>
+                            <Compare expression="storm"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_storm" /></PartImage></Compare>
+                            <Compare expression="wind"><PartImage x="207" y="13" width="36" height="36"><Image resource="w_wind" /></PartImage></Compare>
                         </Condition>
-                        <PartText x="138" y="49" width="66" height="38" name="temperature">
-            <Text align="START">
-                <Font family="hanken" size="28" weight="NORMAL" color="#FFFFFFFF">
-                    <Template>%s°<Parameter expression="round([WEATHER.TEMPERATURE])" /></Template>
-                </Font>
-            </Text>
-        </PartText>
+                        <PartText x="65" y="50" width="320" height="36" name="weather_and_date">
+                <Text align="CENTER">
+                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                        <Template>%s° · %s %s %s<Parameter expression="round([WEATHER.TEMPERATURE])" /><Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
                     </Group>
                 </Compare>
-            </Condition>
-        </Group>
-
-        <!-- Beside the weather, or in the middle when there is none. -->
-        <Group x="0" y="0" width="450" height="450" name="date">
-            <Variant mode="AMBIENT" target="alpha" value="160" />
-            <Condition>
-                <Expressions>
-                    <Expression name="known">[WEATHER.IS_AVAILABLE]</Expression>
-                </Expressions>
-                <Compare expression="known"><PartText x="206" y="49" width="170" height="38" name="date_beside">
-                    <Text align="START">
-                        <Font family="hanken" size="28" weight="NORMAL" color="#FFFFFFFF">
-                            <Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
-                        </Font>
-                    </Text>
-                </PartText></Compare>
-                <Default><PartText x="75" y="49" width="300" height="38" name="date_alone">
-                    <Text align="CENTER">
-                        <Font family="hanken" size="28" weight="NORMAL" color="#FFFFFFFF">
-                            <Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
-                        </Font>
-                    </Text>
-                </PartText></Default>
+                <Default><PartText x="65" y="50" width="320" height="36" name="date">
+                <Text align="CENTER">
+                    <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
+                        <Template>%s %s %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template>
+                    </Font>
+                </Text>
+            </PartText></Default>
             </Condition>
         </Group>
 
@@ -183,44 +243,60 @@
             </Condition>
         </Group>
 
-        <PartImage x="211" y="286" width="28" height="28" name="steps_icon">
+        <PartImage x="211" y="288" width="28" height="28" name="steps_icon">
             <Variant mode="AMBIENT" target="alpha" value="170" />
             <Image resource="i_steps" />
         </PartImage>
-        <PartText x="150" y="310" width="150" height="50" name="steps"><Variant mode="AMBIENT" target="alpha" value="170" />
-            <Text align="CENTER">
-                <Font family="hanken" size="40" weight="MEDIUM" color="#FFFFFFFF">
-                    <Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template>
-                </Font>
-            </Text>
-        </PartText>
+        <PartText x="155" y="314" width="140" height="42" name="steps"><Variant mode="AMBIENT" target="alpha" value="170" />
+                <Text align="CENTER">
+                    <Font family="hanken" size="34" weight="NORMAL" color="#FFFFFFFF">
+                        <Template>%s<Parameter expression="numberFormat(&quot;#,###&quot;, [STEP_COUNT])" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
 
-        <PartDraw x="183" y="355" width="84" height="6" name="step_goal">
+        <PartDraw x="183" y="357" width="84" height="6" name="step_goal">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <RoundRectangle x="0" y="0" width="84" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5"><Fill color="#33FFFFFF" /></RoundRectangle>
             <RoundRectangle x="0" y="0" width="0" height="5" cornerRadiusX="2.5" cornerRadiusY="2.5"><Transform target="width" value="clamp([STEP_PERCENT], 0, 100) * 0.84" /><Fill color="#FF63B3B1" /></RoundRectangle>
         </PartDraw>
 
+        <Group x="82" y="362" width="90" height="40" name="battery">
+            <Variant mode="AMBIENT" target="alpha" value="150" />
+            <PartDraw x="0" y="0" width="32" height="40">
+                <RoundRectangle x="1" y="12" width="27" height="16" cornerRadiusX="4.5" cornerRadiusY="4.5"><Stroke color="#FFA9D0CD" thickness="2.4" /></RoundRectangle>
+                <RoundRectangle x="29.5" y="17" width="2" height="6" cornerRadiusX="1" cornerRadiusY="1"><Fill color="#FFA9D0CD" /></RoundRectangle>
+                <RoundRectangle x="4" y="15" width="21" height="10" cornerRadiusX="2" cornerRadiusY="2"><Transform target="width" value="[BATTERY_PERCENT] * 0.21" /><Fill color="#FFA9D0CD" /></RoundRectangle>
+            </PartDraw>
+            <PartText x="38" y="2" width="56" height="36" name="battery_percent">
+                <Text align="START">
+                    <Font family="hanken" size="26" weight="NORMAL" color="#FFE3EEEC">
+                        <Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
+        </Group>
+
         <!-- Every value can be tapped, and leads to where it comes from. -->
-        <PartDraw x="142" y="48" width="214" height="46" name="tap_date">
+        <PartDraw x="165" y="4" width="120" height="48" name="tap_weather">
+            <Launch target="at.stefl.kinora/at.stefl.kinora.wear.WeatherPage" />
+            <Rectangle x="0" y="0" width="120" height="48"><Fill color="#00000000" /></Rectangle>
+        </PartDraw>
+        <PartDraw x="105" y="52" width="240" height="40" name="tap_date">
             <Launch target="CALENDAR" />
-            <Rectangle x="0" y="0" width="214" height="46"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="240" height="40"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
         <PartDraw x="70" y="104" width="310" height="100" name="tap_time">
             <Launch target="ALARM" />
             <Rectangle x="0" y="0" width="310" height="100"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
-        <PartDraw x="56" y="284" width="92" height="76" name="tap_heart">
+        <PartDraw x="152" y="284" width="146" height="70" name="tap_steps">
             <Launch target="at.stefl.kinora/at.stefl.kinora.wear.MainActivity" />
-            <Rectangle x="0" y="0" width="92" height="76"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="146" height="70"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
-        <PartDraw x="150" y="284" width="148" height="72" name="tap_steps">
-            <Launch target="at.stefl.kinora/at.stefl.kinora.wear.MainActivity" />
-            <Rectangle x="0" y="0" width="148" height="72"><Fill color="#00000000" /></Rectangle>
-        </PartDraw>
-        <PartDraw x="266" y="362" width="90" height="46" name="tap_battery">
+        <PartDraw x="76" y="360" width="104" height="46" name="tap_battery">
             <Launch target="BATTERY_STATUS" />
-            <Rectangle x="0" y="0" width="90" height="46"><Fill color="#00000000" /></Rectangle>
+            <Rectangle x="0" y="0" width="104" height="46"><Fill color="#00000000" /></Rectangle>
         </PartDraw>
 
         <ComplicationSlot slotId="1" name="calories" displayName="slot_calories" x="300" y="284" width="96" height="76" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
@@ -238,23 +314,21 @@
         </PartText>
             </Complication>
         </ComplicationSlot>
-        <ComplicationSlot slotId="2" name="floors" displayName="slot_floors" x="100" y="364" width="84" height="40" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="TRUE">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
-            <BoundingBox x="0" y="0" width="84" height="40" />
-            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.FloorsSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
+        <ComplicationSlot slotId="5" name="alarm" displayName="slot_alarm" x="262" y="362" width="108" height="40" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
+            <Variant mode="AMBIENT" target="alpha" value="150" />
+            <BoundingBox x="0" y="0" width="108" height="40" />
+            <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.AlarmSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
             <Complication type="SHORT_TEXT">
-                <PartImage x="2" y="7" width="26" height="26"><Image resource="i_floors" /></PartImage>
-                <PartText x="34" y="0" width="56" height="40" name="floors">
-            <Text align="START">
-                <Font family="hanken" size="27" weight="NORMAL" color="#FFE3EEEC">
-                    <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
-                </Font>
-            </Text>
-        </PartText>
+                <PartImage x="80" y="7" width="26" height="26" tintColor="#FFA9D0CD"><Image resource="[COMPLICATION.MONOCHROMATIC_IMAGE]" /></PartImage>
+                <PartText x="0" y="2" width="74" height="36" name="alarm">
+                <Text align="END">
+                    <Font family="hanken" size="26" weight="NORMAL" color="#FFE3EEEC">
+                        <Template>%s<Parameter expression="[COMPLICATION.TEXT]" /></Template>
+                    </Font>
+                </Text>
+            </PartText>
             </Complication>
         </ComplicationSlot>
-
-        <!-- Lies over the heart rate of the watch while a strap measures it. -->
         <ComplicationSlot slotId="3" name="strap" displayName="slot_strap" x="59" y="280" width="92" height="80" supportedTypes="SHORT_TEXT EMPTY" isCustomizable="FALSE">
             <BoundingBox x="0" y="0" width="92" height="80" />
             <DefaultProviderPolicy primaryProvider="at.stefl.kinora/at.stefl.kinora.wear.StrapSource" primaryProviderType="SHORT_TEXT" defaultSystemProvider="EMPTY" defaultSystemProviderType="EMPTY" />
@@ -281,37 +355,17 @@
                 </PartText>
             </Complication>
         </ComplicationSlot>
-
-        <!-- At rest the battery takes the place of the button. -->
-        <PartText x="165" y="376" width="120" height="36" name="battery_resting" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="130" />
-            <Text align="CENTER">
-                <Font family="hanken" size="26" weight="NORMAL" color="#FFFFFFFF">
-                    <Template>%s %%<Parameter expression="[BATTERY_PERCENT]" /></Template>
-                </Font>
-            </Text>
-        </PartText>
+        <!-- After the slot of the strap, which would keep the tap to itself. -->
+        <PartDraw x="56" y="284" width="92" height="76" name="tap_heart">
+            <Launch target="at.stefl.kinora/at.stefl.kinora.wear.MainActivity" />
+            <Rectangle x="0" y="0" width="92" height="76"><Fill color="#00000000" /></Rectangle>
+        </PartDraw>
 
         <!-- The place to tap is larger than the picture. -->
         <Group x="185" y="356" width="80" height="80" name="workout">
             <Variant mode="AMBIENT" target="alpha" value="0" />
             <Launch target="at.stefl.kinora/at.stefl.kinora.wear.StartPage" />
             <PartImage x="11" y="10" width="58" height="58"><Image resource="i_workout" /></PartImage>
-        </Group>
-
-        <Group x="266" y="364" width="90" height="40" name="battery">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
-            <PartDraw x="0" y="0" width="34" height="40">
-                <RoundRectangle x="1" y="11" width="32" height="18" cornerRadiusX="5" cornerRadiusY="5"><Stroke color="#FFA9D0CD" thickness="2.6" /></RoundRectangle>
-                <RoundRectangle x="4" y="14" width="26" height="12" cornerRadiusX="2" cornerRadiusY="2"><Transform target="width" value="[BATTERY_PERCENT] * 0.26" /><Fill color="#FFA9D0CD" /></RoundRectangle>
-            </PartDraw>
-            <PartText x="40" y="0" width="56" height="40" name="battery_percent">
-            <Text align="START">
-                <Font family="hanken" size="27" weight="NORMAL" color="#FFE3EEEC">
-                    <Template>%s<Parameter expression="[BATTERY_PERCENT]" /></Template>
-                </Font>
-            </Text>
-        </PartText>
         </Group>
     </Scene>
 </WatchFace>

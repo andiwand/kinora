@@ -35,6 +35,7 @@ private const val STRAP_DAY = "/strapday/"
 private const val ASLEEP = "/asleep"
 private const val SETTINGS = "/settings"
 private const val BORROW = "/strap/borrow"
+private const val AROUND = "/around"
 /** Asked for again before it ends, so that a device that goes silent doesn't keep the strap. */
 private const val BORROW_MS = 3 * 60_000L
 
@@ -48,7 +49,7 @@ suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation -
  * Exchanges data between watch and phone over the Wearable Data Layer. It keeps what it is given
  * until the other device has it, so nothing here has to try again. See "Sync" in spec/data.md.
  */
-class Sync(private val context: Context) {
+class Sync(private val context: Context, private val aroundChanged: () -> Unit = {}) {
     private val library = Library.of(context)
     private val client = Wearable.getDataClient(context)
 
@@ -129,6 +130,19 @@ class Sync(private val context: Context) {
         quietly("settings") {
             put(SETTINGS, urgent = true) {
                 for ((key, value) in library.settings.forWatch()) dataMap.putString(key, value)
+            }
+        }
+
+    /** The next alarm and the rough place, for the watch face. The same again changes nothing. */
+    suspend fun sendAround() =
+        quietly("around") {
+            val around = Around.of(context)
+            put(AROUND, urgent = true) {
+                dataMap.putLong("alarm", around.ownAlarm)
+                around.place?.let { (latitude, longitude) ->
+                    dataMap.putFloat("latitude", latitude)
+                    dataMap.putFloat("longitude", longitude)
+                }
             }
         }
 
@@ -253,6 +267,13 @@ class Sync(private val context: Context) {
                 val stop = map.getLongArray("stop") ?: return
                 library.store.putAsleep(start.indices.map { AsleepRow(start[it], stop[it]) })
             }
+            path == AROUND -> {
+                val around = Around.of(context)
+                around.phoneAlarm = map.getLong("alarm")
+                if (map.containsKey("latitude"))
+                    around.place = map.getFloat("latitude") to map.getFloat("longitude")
+                aroundChanged()
+            }
             path == SETTINGS ->
                 library.settings.fromPhone(
                     map.keySet().associateWith { map.getString(it).orEmpty() }
@@ -266,6 +287,9 @@ open class SyncService : WearableListenerService() {
     /** The other device wants the strap for so long. */
     protected open fun lend(lengthMs: Long) = Unit
 
+    /** The phone knows another alarm or place. */
+    protected open fun aroundChanged() = Unit
+
     override fun onMessageReceived(message: MessageEvent) {
         if (message.path == BORROW) lend(BORROW_MS)
     }
@@ -278,7 +302,7 @@ open class SyncService : WearableListenerService() {
                 .map { DataMapItem.fromDataItem(it.dataItem.freeze()) }
         runBlocking {
             try {
-                Sync(this@SyncService).receive(items)
+                Sync(this@SyncService, ::aroundChanged).receive(items)
             } catch (e: ApiException) {
                 Log.w("Kinora", "sync: ${e.statusCode}")
             }

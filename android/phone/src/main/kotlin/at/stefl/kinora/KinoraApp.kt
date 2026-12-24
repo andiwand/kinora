@@ -11,6 +11,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import at.stefl.kinora.shared.Around
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Sync
 import java.util.concurrent.TimeUnit
@@ -78,6 +79,8 @@ class KinoraApp : Application() {
 suspend fun refresh(context: Context) {
     val library = Library.of(context)
     PhoneSteps.read(context)
+    Around.of(context).look()
+    Sync(context).sendAround()
     Rides.listen(context)
     if (library.settings.data.value.healthConnect) HealthDoor(context).exchange()
     library.review()

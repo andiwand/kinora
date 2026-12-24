@@ -17,7 +17,8 @@ the database need a migration**. No real workout or night has been checked yet.
   route, kilometres, sets for strength training
 - **Workouts with steps and training plans** ([spec/plan.md](spec/plan.md)): cues by vibration and voice on both devices, plans made by the
   app or brought as text. Not tried on a real run yet: whether the cues come in time with the screen off, and what they cost in battery
-- **Watch face** with weather, heart rate, calories, steps and goal, floors, battery and the hills of the day
+- **Watch face** with weather, heart rate, calories, steps and goal, battery, the next alarm, and a landscape under the real sun and moon. Not tried yet: the
+  alarm of a real phone on a real watch
 - Corrected tracks, two recordings into one workout, zones, load, VO2max, best efforts, unnoticed walks, sleep with
   phases as an estimate
 - Straps over the standard Bluetooth service, RENPHO scales, Health Connect, import of GPX and TCX, export of GPX,

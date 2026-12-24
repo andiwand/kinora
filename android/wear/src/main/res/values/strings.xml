@@ -14,7 +14,6 @@
     <string name="strap_always">All day</string>
     <string name="strap_always_on">Used whenever it is on</string>
     <string name="strap_always_off">Only for workouts</string>
-    <string name="source_hills">Hills of the day</string>
     <string name="tile">Today</string>
     <string name="start">Start</string>
     <string name="steps">steps</string>
@@ -93,4 +92,7 @@
     <string name="cues_buzz">vibration</string>
     <string name="cues_voice">voice</string>
     <string name="cues_none">none</string>
+    <string name="source_sun">Sun and moon</string>
+    <string name="source_alarm">Next alarm</string>
+    <string name="no_weather_app">No weather app found on this watch</string>
 </resources>

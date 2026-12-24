@@ -6,9 +6,10 @@ What changed for people who use Kinora, newest first.
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
-- The watch face has a sky that goes with the hour, weather and date in one line, and larger digits. At rest it shows heart rate, calories, battery and
-  weather too, not only the steps. While a heart rate strap is on, its value is shown in a field with a band. Pick the face
-  once more after this update, or the strap doesn't appear.
+- A new watch face: a lake in the mountains, with a sun that rises and sets when the real one does, and the moon in its real phase at night. The weather
+  stands in the middle and opens the weather app. Battery and next alarm, of the watch or the phone, stand left and right of the button; without an alarm
+  within a day it shows the floors. At rest everything stays where it is, dimmed. While a heart rate strap is on, its value is shown in a field with a
+  band. Pick the face once more after this update, or some of it stays empty.
 - Training plans for running longer or faster. Kinora makes one from what you run now, or takes one as text, also from a language
   model: copy the request, bring back the answer. The workout of the day waits on the first page and at the start, on the watch too.
   Any plan can be changed and shared as text.
@@ -25,7 +26,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - The strap is used whenever it is on, also outside workouts: the watch finds it by itself and takes the heart rate of the
   day from it. The phone can borrow it for a workout. The strap page of the watch can limit it to workouts.
 - The watch starts a workout from six buttons with icons, and the watch face has a button that leads there. Everything
-  on the face but the weather can be tapped.
+  on the face can be tapped.
 - The watch has a page for your strap: whether it is connected, its pulse, and a search for another one.
 - Your highest heart rate is learned from your workouts. What you type in the settings always counts first.
 - Throwing a workout away and removing shoes or a bike ask first.
@@ -44,7 +45,7 @@ Tested on emulators with made-up data. Real workouts, nights, straps and scales 
 - A website, with a page about privacy.
 - A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a line, calories,
-  floors and battery, above the hills of your day. Rain and snow show in the sky.
+  battery and the next alarm. Rain and snow show in the sky.
 - An icon: the shore of the app.
 - The phone app: the day as a landscape with hills where you moved, training with load and best
   efforts, sleep with phases, and the trends of the body, VO2max among them.
