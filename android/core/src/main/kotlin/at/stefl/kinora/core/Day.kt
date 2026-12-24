@@ -37,48 +37,55 @@ private const val BLOCK_MINUTES = 15
  * One day out of the minutes of all devices. Phone and watch see the same steps, so in each quarter
  * of an hour only the source that saw more counts: the other one lay on a table.
  *
+ * Floors and energy come from the source that measured them, even where another one saw more steps.
+ *
  * @param start the first minute of the day, @param now the minute it is, for the energy at rest.
+ * @param end the first minute of the next day: when the clocks change, a day has 23 or 25 hours.
+ * @param minuteOfDay what the clock on the wall shows, in minutes since midnight.
  */
-fun day(minutes: List<Minute>, start: Long, now: Long, profile: Profile, year: Int): DayResult {
-    val own = minutes.filter { it.minute >= start && it.minute < start + 24 * 60 }
-    val counted =
+fun day(
+    minutes: List<Minute>,
+    start: Long,
+    now: Long,
+    profile: Profile,
+    year: Int,
+    end: Long = start + 24 * 60,
+    minuteOfDay: (Long) -> Int = { (it - start).toInt() },
+): DayResult {
+    val own = minutes.filter { it.minute in start until end }
+    val blocks =
         own.groupBy { (it.minute - start) / BLOCK_MINUTES }
             .values
-            .flatMap { block ->
-                val bySource = block.groupBy { it.source }
-                bySource.values.maxWith(
-                    compareBy({ b -> b.sumOf { it.steps } }, { b -> b.sumOf { it.floors } })
-                )
-            }
+            .map { block -> block.groupBy { it.source }.values }
+    val counted = blocks.flatMap { sources -> sources.maxBy { b -> b.sumOf { it.steps } } }
+    val climbing = blocks.flatMap { sources -> sources.maxBy { b -> b.sumOf { it.floors } } }
+    val burning = blocks.flatMap { sources -> sources.maxBy { b -> b.sumOf { it.energy } } }
     val byHour = IntArray(24)
-    for (m in counted) byHour[((m.minute - start) / 60).toInt()] += m.steps
+    for (m in counted) byHour[minuteOfDay(m.minute) / 60] += m.steps
 
     val beats = own.filter { it.heartRate != null }.groupBy { it.minute }
     val bestBeats = beats.mapValues { (_, all) -> all.minBy { it.source.ordinal }.heartRate!! }
-    val line =
-        (0 until 288).map { slot ->
-            val values = (0 until 5).mapNotNull { bestBeats[start + slot * 5 + it] }
-            if (values.isEmpty()) null else values.average().toInt()
-        }
+    val slots = bestBeats.entries.groupBy({ minuteOfDay(it.key) / 5 }, { it.value })
+    val line = (0 until 288).map { slots[it]?.average()?.toInt() }
 
     val max = profile.maxHeartRateOr(year)
     val moving =
         counted.filter { it.steps >= MOVING_STEPS }.map { it.minute }.toSet() +
             if (max == null) emptySet() else bestBeats.filter { it.value >= 0.6 * max }.keys
     val restPerMinute = profile.restingEnergy(year)?.div(24 * 60)
-    val elapsed = (now - start).coerceIn(0, 24 * 60)
-    val measured = counted.sumOf { it.energy }
+    val elapsed = (now - start).coerceIn(0, end - start)
+    val measured = burning.sumOf { it.energy }
     val active =
         when {
             restPerMinute == null -> null
             measured > 0 ->
-                (measured - restPerMinute * counted.count { it.energy > 0 }).coerceAtLeast(0.0)
+                (measured - restPerMinute * burning.count { it.energy > 0 }).coerceAtLeast(0.0)
             // Without a watch: half a kilocalorie per kilogram and kilometre on foot.
             else -> counted.sumOf { it.metres } / 1000 * 0.5 * (profile.weightKg ?: 0.0)
         }
     return DayResult(
         steps = counted.sumOf { it.steps },
-        floors = counted.sumOf { it.floors }.toInt(),
+        floors = climbing.sumOf { it.floors }.toInt(),
         metres = counted.sumOf { it.metres },
         movingMinutes = moving.size,
         energy =

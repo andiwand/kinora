@@ -108,35 +108,66 @@ fun chooseHeartRate(samples: List<Sample>, gapMs: Long = 10_000): List<Sample> {
 
 /** Puts recordings of one workout on the clock of the first and into one. */
 fun merge(recordings: List<Recording>): Recording {
-    val first = recordings.minBy { it.info.startedAt }
-    if (recordings.size == 1) return first
-    val track = mutableListOf<TrackPoint>()
-    val streams = mutableMapOf<Stream, MutableList<Sample>>()
-    for (recording in recordings) {
-        val shift = recording.info.startedAt - first.info.startedAt
-        track += recording.track.map { it.copy(timeMs = it.timeMs + shift) }
-        for ((stream, samples) in recording.streams) {
-            // Counts are never added across devices: the watch, on the body, counts.
-            if (stream == Stream.STEPS && streams[stream]?.isNotEmpty() == true) {
-                if (recording.info.source != Source.WATCH) continue
-                streams.remove(stream)
+    val ordered = recordings.sortedBy { it.info.startedAt }
+    val first = ordered.first()
+    if (ordered.size == 1) return first
+    fun shift(recording: Recording) = recording.info.startedAt - first.info.startedAt
+
+    // The watch leads: it is on the body, and its buttons are the ones at hand. After a restart
+    // one device can have several parts.
+    val leading =
+        if (ordered.any { it.info.source == Source.WATCH }) Source.WATCH else first.info.source
+    val lead = ordered.filter { it.info.source == leading }
+
+    val streams = mutableMapOf<Stream, List<Sample>>()
+    for (stream in Stream.entries) {
+        // Counts are never added across devices, and two barometers never agree: one device alone.
+        val alone = stream == Stream.STEPS || stream == Stream.PRESSURE
+        val having = ordered.filter { it.streams[stream]?.isNotEmpty() == true }
+        val from =
+            if (!alone) having
+            else {
+                val source =
+                    leading.takeIf { s -> having.any { it.info.source == s } }
+                        ?: having.firstOrNull()?.info?.source
+                having.filter { it.info.source == source }
             }
-            streams.getOrPut(stream) { mutableListOf() } += samples.map {
-                it.copy(timeMs = it.timeMs + shift)
-            }
-        }
+        if (from.isEmpty()) continue
+        var before = 0.0
+        streams[stream] =
+            from
+                .flatMap { recording ->
+                    val own =
+                        recording.streams.getValue(stream).map {
+                            it.copy(
+                                timeMs = it.timeMs + shift(recording),
+                                value = it.value + before,
+                            )
+                        }
+                    // Each part counts its steps from zero.
+                    if (stream == Stream.STEPS) before = own.maxOf { it.value }
+                    own
+                }
+                .sortedBy { it.timeMs }
     }
-    // The pauses of the watch, because its buttons are the ones at hand.
-    val lead = recordings.firstOrNull { it.info.source == Source.WATCH } ?: first
-    val shift = lead.info.startedAt - first.info.startedAt
-    val end = recordings.maxOf { it.durationMs + it.info.startedAt - first.info.startedAt }
-    val marks =
-        lead.marks.filter { it.type != MarkType.END }.map { it.copy(timeMs = it.timeMs + shift) } +
-            Mark(end, MarkType.END)
+
+    val marks = mutableListOf<Mark>()
+    for (part in lead) {
+        // Cut off in a pause, which is over when the next part begins.
+        if (marks.lastOrNull { it.type != MarkType.LAP }?.type == MarkType.PAUSE)
+            marks += Mark(shift(part), MarkType.RESUME)
+        marks +=
+            part.marks
+                .filter { it.type != MarkType.END }
+                .map { it.copy(timeMs = it.timeMs + shift(part)) }
+    }
+    marks += Mark(ordered.maxOf { it.durationMs + shift(it) }, MarkType.END)
     return Recording(
-        first.info.copy(sport = lead.info.sport),
-        track.sortedBy { it.timeMs },
-        streams.mapValues { (_, samples) -> samples.sortedBy { it.timeMs } },
+        first.info.copy(sport = lead.first().info.sport),
+        ordered
+            .flatMap { part -> part.track.map { it.copy(timeMs = it.timeMs + shift(part)) } }
+            .sortedBy { it.timeMs },
+        streams,
         marks,
     )
 }

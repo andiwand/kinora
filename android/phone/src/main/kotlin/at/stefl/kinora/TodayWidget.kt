@@ -60,7 +60,10 @@ class TodayWidget : GlanceAppWidget() {
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(Format.count(day.steps), style = TextStyle(both { it.text }, 28.sp))
+                    Text(
+                        if (day.measured) Format.count(day.steps) else Format.NONE,
+                        style = TextStyle(both { it.text }, 28.sp),
+                    )
                     Text(context.getString(R.string.steps), style = quiet)
                 }
                 Text(
@@ -86,12 +89,14 @@ class TodayWidget : GlanceAppWidget() {
             )
             Spacer(GlanceModifier.height(6.dp))
             Text(
-                context.resources.getQuantityString(
-                    R.plurals.widget_line,
-                    day.floors,
-                    day.movingMinutes,
-                    day.floors,
-                ),
+                if (!day.measured) context.getString(R.string.say_nothing_yet)
+                else
+                    context.resources.getQuantityString(
+                        R.plurals.widget_line,
+                        day.floors,
+                        day.movingMinutes,
+                        day.floors,
+                    ),
                 style = quiet,
             )
         }

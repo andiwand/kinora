@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -411,7 +412,11 @@ private fun DetectedCards(library: Library, open: (Route) -> Unit) {
                     Format.count(row.steps),
                 )
             )
-            Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                Modifier.padding(top = 14.dp),
+                Arrangement.spacedBy(10.dp),
+                Arrangement.spacedBy(10.dp),
+            ) {
                 Pill(stringResource(R.string.keep_it), strong = true) {
                     scope.launch { library.keep(row)?.let { open(Route.Workout(it)) } }
                 }
@@ -491,6 +496,6 @@ fun NightCard(row: NightRow, onClick: () -> Unit) {
             }
             Quiet(stringResource(R.string.clock_span, clockOf(night.from), clockOf(night.to)))
         }
-        if (night.phases.isNotEmpty()) PhaseBars(night, Modifier.padding(top = 14.dp))
+        if (night.hasPhases) PhaseBars(night, Modifier.padding(top = 14.dp))
     }
 }

@@ -152,11 +152,11 @@ private fun SleepContent(library: Library, bottom: Int) {
                         Modifier.padding(horizontal = EDGE, vertical = GAP),
                         Arrangement.spacedBy(GAP),
                     ) {
-                        if (night.phases.isNotEmpty()) Phases(night)
+                        if (night.hasPhases) Phases(night)
                         Quiet(
                             when {
                                 row!!.source == "i" -> stringResource(R.string.phases_health)
-                                night.phases.isEmpty() -> stringResource(R.string.phases_none)
+                                !night.hasPhases -> stringResource(R.string.phases_none)
                                 else -> stringResource(R.string.phases_estimate)
                             },
                             Modifier.padding(horizontal = 12.dp),
@@ -205,7 +205,7 @@ private fun Dive(night: Night, modifier: Modifier) {
             Offset(size.width, depth * size.height),
             1.dp.toPx(),
         )
-        if (night.phases.isEmpty()) return@Canvas
+        if (!night.hasPhases) return@Canvas
         val length = (night.to - night.from).toFloat()
         val path = Path().apply { moveTo(0f, 0f) }
         var before = 0f

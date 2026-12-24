@@ -2,7 +2,10 @@ package at.stefl.kinora
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.FileProvider
 import at.stefl.kinora.core.readExchange
 import at.stefl.kinora.core.writeGpx
@@ -11,6 +14,7 @@ import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Settings
 import at.stefl.kinora.shared.WorkoutRow
 import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -47,49 +51,70 @@ object Files {
         )
     }
 
-    /**
-     * Reads GPX and TCX files, packed or not, and whole exports of Strava or Google. Returns how
-     * many.
-     */
-    suspend fun import(context: Context, uris: List<Uri>): Int {
-        var count = 0
-        for (uri in uris) {
-            withContext(Dispatchers.IO) {
+    /** What came of an import: workouts read, and files that Kinora can't read. */
+    data class Imported(val read: Int, val failed: Int)
+
+    /** Reads GPX and TCX files, packed or not, alone or many in a ZIP. */
+    suspend fun import(context: Context, uris: List<Uri>): Imported =
+        withContext(Dispatchers.IO) {
+            var read = 0
+            var failed = 0
+            suspend fun take(input: InputStream) {
+                if (one(context, input)) read++ else failed++
+            }
+            for (uri in uris) try {
                 context.contentResolver.openInputStream(uri)?.use { raw ->
                     val input = BufferedInputStream(raw)
                     input.mark(4)
                     val zip = input.read() == 'P'.code && input.read() == 'K'.code
                     input.reset()
-                    if (!zip) count += one(context, input)
+                    if (!zip) take(input)
                     else
                         ZipInputStream(input).use { archive ->
                             while (true) {
-                                val entry = archive.nextEntry ?: break
-                                val name = entry.name.lowercase()
-                                if (
-                                    listOf(".gpx", ".tcx", ".gpx.gz", ".tcx.gz")
-                                        .none(name::endsWith)
-                                )
-                                    continue
-                                count += one(context, Unclosed(archive))
+                                val name = archive.nextEntry?.name?.lowercase() ?: break
+                                if (READABLE.any(name::endsWith)) take(Unclosed(archive))
+                                else if (".fit" in name) failed++
                             }
                         }
                 }
+            } catch (e: IOException) {
+                // The rest of this file is damaged. What was read stays.
+                Log.w("Kinora", "import", e)
+                failed++
             }
+            Imported(read, failed)
         }
-        return count
+
+    private suspend fun one(context: Context, input: InputStream): Boolean {
+        val recording =
+            try {
+                val buffered = BufferedInputStream(input)
+                buffered.mark(4)
+                val packed = buffered.read() == 0x1f && buffered.read() == 0x8b
+                buffered.reset()
+                val text = upTo(LARGEST, if (packed) GZIPInputStream(buffered) else buffered)
+                // Strava puts spaces before the XML declaration of its TCX files, which no parser
+                // accepts.
+                val from = text.indexOfFirst { it == '<'.code.toByte() }.coerceAtLeast(0)
+                readExchange(text.inputStream(from, text.size - from))
+            } catch (e: IOException) {
+                Log.w("Kinora", "import", e)
+                null
+            }
+        return recording != null && Library.of(context).import(recording) != null
     }
 
-    private suspend fun one(context: Context, input: InputStream): Int {
-        val buffered = BufferedInputStream(input)
-        buffered.mark(4)
-        val packed = buffered.read() == 0x1f && buffered.read() == 0x8b
-        buffered.reset()
-        // Strava puts spaces before the XML declaration of its TCX files, which no parser accepts.
-        val text = (if (packed) GZIPInputStream(buffered) else buffered).readBytes()
-        val from = text.indexOfFirst { it == '<'.code.toByte() }.coerceAtLeast(0)
-        val recording = readExchange(text.inputStream(from, text.size - from)) ?: return 0
-        return if (Library.of(context).import(recording) != null) 1 else 0
+    /** Reads everything, but gives up on what can't be a workout: a film, or a trap. */
+    private fun upTo(limit: Int, input: InputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return out.toByteArray()
+            if (out.size() + count > limit) throw IOException("too large")
+            out.write(buffer, 0, count)
+        }
     }
 
     /** A parser closes what it reads, and that would end the whole archive. */
@@ -104,7 +129,7 @@ object Files {
             .orEmpty()
             .map { "${Library.FOLDER}/${it.name}" to it } +
             (KinoraDatabase.NAME to context.getDatabasePath(KinoraDatabase.NAME)) +
-            ("settings.xml" to settingsFile(context))
+            (SETTINGS to settingsFile(context))
     }
 
     private fun settingsFile(context: Context) =
@@ -126,52 +151,145 @@ object Files {
         }
     }
 
+    private fun aside(context: Context) = File(context.noBackupFilesDir, "restore")
+
     /**
-     * Replaces everything with a backup, then ends the app, because the old database is still open.
-     * Unpacks to the side first: a broken file must not cost the data that is there.
+     * Replaces everything with a backup. Unpacks and checks it to the side, then starts the app
+     * again: [finishRestore] puts it in place before the database is opened. Returns false when it
+     * is no whole backup, and then nothing has changed.
      */
     suspend fun restore(context: Context, uri: Uri): Boolean {
-        val aside = File(context.cacheDir, "restore")
-        val complete =
+        val aside = aside(context)
+        val fine =
             withContext(Dispatchers.IO) {
-                aside.deleteRecursively()
-                File(aside, Library.FOLDER).mkdirs()
                 try {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        ZipInputStream(input).use { zip ->
-                            while (true) {
-                                val entry = zip.nextEntry ?: break
-                                val name = File(entry.name).name
-                                val target =
-                                    if (entry.name.startsWith("${Library.FOLDER}/"))
-                                        File(aside, "${Library.FOLDER}/$name")
-                                    else File(aside, name)
-                                target.outputStream().use { zip.copyTo(it) }
-                            }
-                        }
+                        unpack(context, uri, aside) && whole(aside) && opens(context, aside)
+                    } catch (e: IOException) {
+                        Log.w("Kinora", "restore", e)
+                        false
+                    } catch (e: SQLiteException) {
+                        Log.w("Kinora", "restore", e)
+                        false
                     }
-                } catch (_: IOException) {
-                    return@withContext false
-                }
-                File(aside, KinoraDatabase.NAME).exists()
+                    .also { if (!it) aside.deleteRecursively() }
             }
-        if (!complete) return false
-        withContext(Dispatchers.IO) {
-            val database = context.getDatabasePath(KinoraDatabase.NAME)
-            for (end in listOf("-wal", "-shm")) File(database.path + end).delete()
-            File(aside, KinoraDatabase.NAME).copyTo(database, overwrite = true)
-            val folder = File(context.filesDir, Library.FOLDER)
-            folder.deleteRecursively()
-            File(aside, Library.FOLDER).copyRecursively(folder, overwrite = true)
-            File(aside, "settings.xml")
-                .takeIf { it.exists() }
-                ?.copyTo(settingsFile(context), overwrite = true)
-            aside.deleteRecursively()
-        }
+        if (!fine) return false
+        withContext(Dispatchers.IO) { File(aside, READY).createNewFile() }
         context.startActivity(
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         exitProcess(0)
     }
+
+    private fun unpack(context: Context, uri: Uri, aside: File): Boolean {
+        aside.deleteRecursively()
+        File(aside, Library.FOLDER).mkdirs()
+        val input = context.contentResolver.openInputStream(uri) ?: return false
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val name = zip.nextEntry?.name ?: break
+                // Only what a backup of Kinora has, in exactly the place where it has it.
+                if (name != KinoraDatabase.NAME && name != SETTINGS && !RECORDING.matches(name))
+                    return false
+                File(aside, name).outputStream().use { zip.copyTo(it) }
+            }
+        }
+        return true
+    }
+
+    /** Is the database sound, of a version we know, and has every recording its file? */
+    private fun whole(aside: File): Boolean {
+        val file = File(aside, KinoraDatabase.NAME)
+        if (!file.exists()) return false
+        val sound =
+            SQLiteDatabase.openDatabase(
+                    file.path,
+                    null,
+                    SQLiteDatabase.OPEN_READWRITE,
+                    // The usual handler deletes a broken database. This one only says so.
+                    { throw SQLiteException("broken") },
+                )
+                .use { database ->
+                    val check =
+                        database.rawQuery("PRAGMA quick_check", null).use {
+                            it.moveToFirst() && it.getString(0) == "ok"
+                        }
+                    check &&
+                        database.version in 1..KinoraDatabase.VERSION &&
+                        database.rawQuery("SELECT id FROM recording", null).use {
+                            var all = true
+                            while (it.moveToNext()) all =
+                                all &&
+                                    File(aside, "${Library.FOLDER}/${it.getString(0)}.txt").exists()
+                            all
+                        }
+                }
+        for (end in listOf("-wal", "-shm")) File(file.path + end).delete()
+        return sound
+    }
+
+    /** Room knows best whether it can open it, and brings an older one up to date. */
+    private suspend fun opens(context: Context, aside: File): Boolean {
+        val database = KinoraDatabase.open(context, File(aside, KinoraDatabase.NAME).path)
+        try {
+            database.store().workouts()
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                it.moveToFirst()
+            }
+            return true
+        } catch (e: IllegalStateException) {
+            Log.w("Kinora", "restore", e)
+            return false
+        } finally {
+            database.close()
+        }
+    }
+
+    /**
+     * The second half of [restore]. Every step is a rename, and after a crash the next start does
+     * the ones that are missing. The old data goes only when the new is in place.
+     */
+    fun finishRestore(context: Context) {
+        val aside = aside(context)
+        if (!File(aside, READY).exists()) return
+        val old = File(aside, "old").apply { mkdirs() }
+        val database = context.getDatabasePath(KinoraDatabase.NAME)
+        database.parentFile?.mkdirs()
+        val sides =
+            listOf("-wal", "-shm").map { KinoraDatabase.NAME + it to File(database.path + it) }
+        val parts =
+            listOf(
+                Library.FOLDER to File(context.filesDir, Library.FOLDER),
+                SETTINGS to settingsFile(context),
+                KinoraDatabase.NAME to database,
+            )
+        fun away(name: String, target: File) = !target.exists() || target.renameTo(File(old, name))
+        fun swap(name: String, target: File): Boolean {
+            val new = File(aside, name)
+            if (!new.exists()) return true
+            target.parentFile?.mkdirs()
+            return away(name, target) && new.renameTo(target)
+        }
+        val fine =
+            (!File(aside, KinoraDatabase.NAME).exists() ||
+                sides.all { away(it.first, it.second) }) && parts.all { swap(it.first, it.second) }
+        if (!fine) {
+            Log.e("Kinora", "restore: the old data goes back")
+            for ((name, target) in parts + sides) {
+                val was = File(old, name)
+                if (!was.exists()) continue
+                if (target.exists()) target.renameTo(File(aside, name))
+                if (!was.renameTo(target)) return
+            }
+        }
+        aside.deleteRecursively()
+    }
+
+    private const val SETTINGS = "settings.xml"
+    private const val READY = "ready"
+    /** A day of recording is about 10 MB. */
+    private const val LARGEST = 64 * 1024 * 1024
+    private val READABLE = listOf(".gpx", ".tcx", ".gpx.gz", ".tcx.gz")
+    private val RECORDING = Regex("${Library.FOLDER}/[A-Za-z0-9_-]+\\.txt")
 }

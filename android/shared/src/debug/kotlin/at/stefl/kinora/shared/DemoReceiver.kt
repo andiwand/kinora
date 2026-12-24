@@ -126,6 +126,14 @@ class DemoReceiver : BroadcastReceiver() {
             )
             if (run) library.import(workout(back, start, random))
         }
+        val day = LocalDate.now().toEpochDay()
+        library.saveGear(GearRow("g1", "RUNNING", "Blue ones", day - 60, 412_000.0, sports = "RUN"))
+        library.saveGear(
+            GearRow("g2", "HIKING", "Mountain boots", day - 400, 310_000.0, sports = "HIKE")
+        )
+        library.saveGear(
+            GearRow("g3", "BIKE", "Gravel bike", day - 900, 4_260_000.0, sports = "RIDE")
+        )
         library.recalculateAll()
     }
 
@@ -135,7 +143,7 @@ class DemoReceiver : BroadcastReceiver() {
         val seconds = if (back == 0L) 2590 else 1700 + random.nextInt(1500)
         val pace = 3.05 + (42 - back) * 0.003 + random.nextDouble() * 0.12
         val fitness = 152 - (42 - back) * 0.12
-        // An invented loop.
+        // An invented loop. The place is Central Park, the hills are not.
         val radius = seconds * pace / 7.6
         val track = mutableListOf<TrackPoint>()
         val heart = mutableListOf<Sample>()
@@ -175,7 +183,7 @@ class DemoReceiver : BroadcastReceiver() {
                 Source.WATCH,
                 Sport.RUN,
                 (start + 422) * 60_000,
-                "Europe/Berlin",
+                "America/New_York",
             ),
             track,
             mapOf(Stream.HEART_RATE to heart, Stream.STEPS to steps, Stream.PRESSURE to pressure),

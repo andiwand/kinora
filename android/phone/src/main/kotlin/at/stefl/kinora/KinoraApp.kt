@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 const val CHANNEL_RECORDING = "recording"
+const val CHANNEL_CUT_OFF = "cut_off"
 
 class KinoraApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -28,12 +29,22 @@ class KinoraApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val context: Context = this
+        // Before anything opens the database.
+        Files.finishRestore(context)
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_RECORDING,
                     context.getString(R.string.channel_recording),
                     NotificationManager.IMPORTANCE_LOW,
+                )
+            )
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_CUT_OFF,
+                    context.getString(R.string.cut_off),
+                    NotificationManager.IMPORTANCE_HIGH,
                 )
             )
         WorkManager.getInstance(this)
@@ -45,7 +56,8 @@ class KinoraApp : Application() {
                     .build(),
             )
         scope.launch {
-            Library.of(context).adopt(RecordService.current.value?.info?.id)
+            Library.of(context).adopt()
+            Sync(context).catchUp()
             refresh(context)
         }
         scope.launch {

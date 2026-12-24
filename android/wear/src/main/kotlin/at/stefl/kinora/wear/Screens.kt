@@ -68,6 +68,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.wear.compose.foundation.AmbientMode
+import androidx.wear.compose.foundation.AmbientTickEffect
+import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -103,6 +106,7 @@ import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.livePages
+import at.stefl.kinora.shared.located
 import at.stefl.kinora.shared.mayUseBluetooth
 import at.stefl.kinora.shared.minuteTicks
 import at.stefl.kinora.shared.nowMinute
@@ -292,7 +296,8 @@ private fun DayPage(library: Library) {
                 Modifier.fillMaxSize().padding(top = maxHeight * 0.415f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Big(Format.count(steps), 46)
+                val known = day?.measured == true
+                Big(if (known) Format.count(steps) else Format.NONE, 46)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     day?.heartRate
                         ?.lastOrNull { it != null }
@@ -301,12 +306,14 @@ private fun DayPage(library: Library) {
                 }
                 Spacer(Modifier.height(2.dp))
                 Small(
-                    pluralStringResource(
-                        R.plurals.moving_floors,
-                        day?.floors ?: 0,
-                        day?.movingMinutes ?: 0,
-                        day?.floors ?: 0,
-                    )
+                    if (!known) stringResource(R.string.nothing_yet)
+                    else
+                        pluralStringResource(
+                            R.plurals.moving_floors,
+                            day?.floors ?: 0,
+                            day?.movingMinutes ?: 0,
+                            day?.floors ?: 0,
+                        )
                 )
             }
         }
@@ -468,7 +475,10 @@ fun StrapScreen(library: Library, onDone: () -> Unit) {
 @Composable
 private fun NightPage(library: Library) {
     val nights by remember { library.store.watchNights(1) }.collectAsState(emptyList())
-    val night = remember(nights) { nights.firstOrNull()?.toNight() }
+    // An older one is not last night.
+    val today = LocalDate.now().toEpochDay()
+    val night =
+        remember(nights, today) { nights.firstOrNull()?.takeIf { it.day == today }?.toNight() }
     ScreenScaffold {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val high = maxHeight
@@ -506,14 +516,15 @@ private fun NightPage(library: Library) {
                     )
                     Spacer(Modifier.height(high * 0.09f))
                     Dive(night, Modifier.width(wide * 0.76f).height(high * 0.3f))
-                    Small(
-                        stringResource(
-                            R.string.deep_dream,
-                            night.minutes(Phase.DEEP) / 60,
-                            night.minutes(Phase.DEEP) % 60,
-                        ),
-                        Modifier.padding(top = 6.dp),
-                    )
+                    if (night.hasPhases)
+                        Small(
+                            stringResource(
+                                R.string.deep_dream,
+                                night.minutes(Phase.DEEP) / 60,
+                                night.minutes(Phase.DEEP) % 60,
+                            ),
+                            Modifier.padding(top = 6.dp),
+                        )
                 }
             }
         }
@@ -523,7 +534,7 @@ private fun NightPage(library: Library) {
 @Composable
 private fun Dive(night: Night, modifier: Modifier) {
     Canvas(modifier.clearAndSetSemantics {}) {
-        if (night.phases.isEmpty()) return@Canvas
+        if (!night.hasPhases) return@Canvas
         val length = (night.to - night.from).toFloat()
         val path = Path().apply { moveTo(0f, 0f) }
         var before = 0f
@@ -581,6 +592,11 @@ fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) ->
         }
     }
     val max = settings.profile.maxHeartRateOr(LocalDate.now().year) ?: 190
+    val mode = LocalAmbientModeManager.current
+    if (mode?.currentAmbientMode is AmbientMode.Ambient) {
+        mode.AmbientTickEffect { active = recorder.live.value.activeMs() }
+        return Fixed { RestingPage(live, active) }
+    }
     HorizontalPagerScaffold(pager) {
         HorizontalPager(
             pager,
@@ -606,6 +622,32 @@ fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) ->
         }
     }
 }
+
+/**
+ * What stays on while the wrist is down: few pixels, once a minute. No seconds, which would be
+ * wrong most of the time.
+ */
+@Composable
+internal fun RestingPage(live: LiveState, active: Long) =
+    Column(
+        Modifier.fillMaxSize().background(Color.Black),
+        Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        Alignment.CenterHorizontally,
+    ) {
+        val dim = Color(0xFF9DB6B4)
+        Text(
+            stringResource(R.string.minutes_short, (active / 60_000).toInt()),
+            color = dim,
+            style = type(38.sp),
+        )
+        if (live.located)
+            Text(
+                stringResource(R.string.km_value, Format.kilometres(live.distance)),
+                color = dim,
+                style = type(26.sp),
+            )
+        live.heartRate?.let { Fact(Icons.Body, dim, "$it") }
+    }
 
 @Composable
 internal fun LiveContent(
@@ -903,7 +945,8 @@ private fun Controls(
         Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        if (live.paused) {
+        if (ending) Text(stringResource(R.string.saving), color = palette.text, style = type(22.sp))
+        else if (live.paused) {
             Wide(stringResource(R.string.go_on), back = palette.lake, ink = palette.onLake) {
                 recorder.resume()
                 back()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -118,7 +119,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
             StatusIcons(shore.sky.dark)
             val ink = if (shore.sky.dark) Color(0xFFE6F0EE) else Color(0xFF17302F)
             Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Column(Modifier.padding(horizontal = 32.dp).height(150.dp)) {
+                Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
                     Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
                     Text(
                         bodySentence(resting, variability),

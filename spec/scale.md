@@ -6,6 +6,7 @@ without their app, an account or the network. The code is `Renpho` in `android/c
 
 The scale is only awake while somebody stands on it, so the phone searches until it appears. **Not tested with
 a real scale yet.** Which of the three protocols a scale speaks depends on its model.
+The one we have is an ES-CS20M, going by its product page; the project below was made for the same model.
 
 What the messages mean was learned from [renpho-escs20m](https://github.com/ronnnnnnnnnnnnn/renpho-escs20m) (MIT
 licence). This is our own implementation.

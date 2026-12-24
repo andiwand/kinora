@@ -7,6 +7,9 @@
         <item quantity="other">Kilometre %1$d. %2$d minutes %3$d.</item>
     </plurals>
     <string name="recording">Recording</string>
+    <string name="cut_off">Recording interrupted</string>
+    <string name="cut_off_hint">Tap to go on with your workout</string>
+    <string name="storage_full">The storage is full. The end of this workout may be missing.</string>
     <string name="back">Back</string>
     <string name="tab_day">Day</string>
     <string name="tab_training">Training</string>
@@ -198,7 +201,8 @@
     <string name="source_import">an imported file</string>
     <string name="title">Title</string>
     <string name="imported">Workouts read: %1$d</string>
-    <string name="import_failed">This file could not be read.</string>
+    <string name="imported_some">Workouts read: %1$d. Files Kinora can\'t read: %2$d</string>
+    <string name="import_failed">Kinora can read GPX and TCX files. There were none, or they are damaged.</string>
     <string name="backup_done">Backup saved.</string>
     <string name="backup_failed">The backup could not be written.</string>
     <string name="goals">Goals</string>
@@ -218,12 +222,12 @@
     <string name="health_connect">Health Connect</string>
     <string name="health_connect_hint">Reads weight, sleep and variability from other apps, and gives them your workouts.</string>
     <string name="your_data">Your data</string>
-    <string name="your_data_hint">Everything stays on your devices. A backup is a normal ZIP file with all of it, not encrypted, so keep it somewhere safe.</string>
+    <string name="your_data_hint">Kinora has no cloud. A backup is a normal ZIP file with all of it, not encrypted, so keep it somewhere safe.</string>
     <string name="backup_save">Save a backup</string>
     <string name="backup_save_hint">To a place you choose</string>
     <string name="backup_load">Restore a backup</string>
     <string name="backup_load_hint">Replaces everything in the app</string>
-    <string name="import_hint">GPX and TCX files, or a whole export of Strava or Google Takeout as ZIP</string>
+    <string name="import_hint">GPX and TCX files, also many in one ZIP, such as an export of Strava or Google. FIT files can\'t be read yet</string>
     <string name="bring_back">Bring back deleted workouts</string>
     <string name="brought_back">Workouts brought back: %1$d</string>
     <string name="working">Working…</string>
@@ -250,10 +254,10 @@
     <string name="why_activity">Physical activity</string>
     <string name="why_activity_hint">to count your steps</string>
     <string name="why_location">Location</string>
-    <string name="why_location_hint">for the route, only while you record a workout</string>
+    <string name="why_location_hint">for the route while you record a workout, and to find the satellites just before</string>
     <string name="why_notify">Notifications</string>
     <string name="why_notify_hint">to show that a workout is running</string>
-    <string name="why_private">Your data stays on your devices. No account, no ads, no tracking.</string>
+    <string name="why_private">No account, no ads, no tracking. Your data stays on your devices. Only the map behind a route comes from the internet.</string>
     <string name="welcome_go">Allow and begin</string>
     <string name="welcome_later">Decide later</string>
     <plurals name="widget_line">
@@ -277,4 +281,33 @@
     <string name="rest_after">Rest after set %1$d</string>
     <string name="set_number">Set %1$d</string>
     <string name="rest">%1$s rest</string>
+    <string name="gear">Shoes and bikes</string>
+    <string name="gear_hint">Add your shoes or your bike, and Kinora adds up their kilometres.</string>
+    <string name="add_shoes">Add shoes</string>
+    <string name="add_bike">Add a bike</string>
+    <string name="gear_shoes">Shoes</string>
+    <string name="gear_running">Running shoes</string>
+    <string name="gear_racing">Racing shoes</string>
+    <string name="gear_hiking">Hiking shoes</string>
+    <string name="gear_bike">Bike</string>
+    <string name="gear_name">Name</string>
+    <string name="gear_used_for">Used by default for</string>
+    <string name="gear_since">In use since %1$s</string>
+    <string name="gear_before">Kilometres before that</string>
+    <string name="gear_replace">Replace after (km)</string>
+    <string name="gear_no_longer">No longer in use</string>
+    <string name="gear_remove">Remove</string>
+    <string name="gear_choose">What did you use?</string>
+    <string name="gear_none">None of these</string>
+    <string name="gear_retired">No longer in use.</string>
+    <string name="gear_worn">Past their usual life. Time for new ones?</string>
+    <string name="gear_look">Have a look at sole and cushioning: many are worn by now.</string>
+    <string name="gear_limit">To be replaced after %1$s km.</string>
+    <string name="gear_lasts">Shoes like these usually last %1$s to %2$s km.</string>
+    <string name="gear_guide">The usual life of shoes is what makers and shops say; you can set your own. Your weight, your style and the ground change it.</string>
+    <plurals name="gear_rides">
+        <item quantity="one">%1$d ride</item>
+        <item quantity="other">%1$d rides</item>
+    </plurals>
+    <string name="km_whole">%1$s km</string>
 </resources>

@@ -12,6 +12,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import at.stefl.kinora.core.GearKind
 import at.stefl.kinora.core.Minute
 import at.stefl.kinora.core.Night
 import at.stefl.kinora.core.Phase
@@ -83,6 +84,8 @@ data class WorkoutRow(
     val title: String? = null,
     val sportEdited: Boolean = false,
     val deleted: Boolean = false,
+    /** The ID of the shoes or the bike. Empty: none, said by the user. Null: none was known. */
+    val gear: String? = null,
     // Calculated.
     val durationMs: Long = 0,
     val movingMs: Long = 0,
@@ -161,12 +164,56 @@ data class DetectedRow(
     val sport: String,
     val steps: Int,
     val metres: Double,
-    /** 0: not answered, 1: kept, 2: not a workout. */
+    /** 0: not answered, 1: kept, 2: not a workout, 3: it was recorded after all. */
     val answer: Int = 0,
 )
 
+/** Shoes or a bike. The distance is the sum of its workouts, and is never stored. */
+@Entity(tableName = "gear")
+data class GearRow(
+    @PrimaryKey val id: String,
+    val kind: String,
+    val name: String,
+    /** Days since 1970. Workouts from then on get it by themselves. */
+    val since: Long,
+    /** What it had done before Kinora knew it. */
+    val metresBefore: Double = 0.0,
+    /** When to replace it, if the user knows better than what is usual. */
+    val limitKm: Int? = null,
+    /** The sports it is used for by default, with a space between. A sport has one at most. */
+    val sports: String = "",
+    val retired: Boolean = false,
+) {
+    val type: GearKind
+        get() = GearKind.valueOf(kind)
+
+    val defaults: Set<Sport>
+        get() = sports.split(' ').filter { it.isNotEmpty() }.map(Sport::valueOf).toSet()
+}
+
+data class GearUse(val gear: String, val metres: Double, val workouts: Int)
+
 @Dao
 interface Store {
+    @Upsert suspend fun putGear(row: GearRow)
+
+    @Query("SELECT * FROM gear") suspend fun gear(): List<GearRow>
+
+    @Query("SELECT * FROM gear ORDER BY retired, since DESC") fun watchGear(): Flow<List<GearRow>>
+
+    @Query("DELETE FROM gear WHERE id = :id") suspend fun removeGear(id: String)
+
+    @Query(
+        "SELECT gear, SUM(metres) AS metres, COUNT(*) AS workouts FROM workout " +
+            "WHERE deleted = 0 AND gear != '' GROUP BY gear"
+    )
+    fun watchGearUse(): Flow<List<GearUse>>
+
+    @Query("UPDATE workout SET gear = '' WHERE gear = :id") suspend fun clearGear(id: String)
+
+    @Query("UPDATE workout SET gear = :gear WHERE id = :id")
+    suspend fun setGear(id: String, gear: String?)
+
     @Upsert suspend fun putMinutes(rows: List<MinuteRow>)
 
     @Query("SELECT * FROM minute WHERE minute >= :from AND minute < :to")
@@ -201,6 +248,19 @@ interface Store {
     @Query("SELECT * FROM recording WHERE delivered = 0 ORDER BY startedAt")
     suspend fun undelivered(): List<RecordingRow>
 
+    @Query("UPDATE recording SET workout = :to WHERE workout = :from")
+    suspend fun moveRecordings(from: String, to: String)
+
+    @Query("DELETE FROM workout WHERE id = :id") suspend fun removeWorkout(id: String)
+
+    @Query("UPDATE workout SET method = 0") suspend fun outdateWorkouts()
+
+    @Query("SELECT MAX(minute) FROM minute WHERE source = :source")
+    suspend fun lastMinute(source: String): Long?
+
+    @Query("UPDATE detected SET answer = 3 WHERE answer = 0 AND start < :to AND stop > :from")
+    suspend fun withdrawDetected(from: Long, to: Long)
+
     @Query("UPDATE recording SET delivered = 1 WHERE id = :id") suspend fun setDelivered(id: String)
 
     @Upsert suspend fun putWorkout(row: WorkoutRow)
@@ -215,7 +275,14 @@ interface Store {
     @Query("SELECT * FROM workout WHERE deleted = 0 ORDER BY startedAt DESC")
     suspend fun workouts(): List<WorkoutRow>
 
+    @Query("UPDATE workout SET deleted = 1 WHERE id = :id") suspend fun deleteWorkout(id: String)
+
+    @Query("SELECT id FROM workout WHERE deleted = 1") suspend fun deletedWorkouts(): List<String>
+
     @Query("UPDATE workout SET deleted = 0 WHERE deleted = 1") suspend fun restoreWorkouts(): Int
+
+    @Query("UPDATE workout SET metres = :metres WHERE id = :id AND metres = 0")
+    suspend fun setMetresIfNone(id: String, metres: Double)
 
     @Upsert suspend fun putNight(row: NightRow)
 
@@ -257,17 +324,19 @@ interface Store {
             NightRow::class,
             BodyRow::class,
             DetectedRow::class,
+            GearRow::class,
         ],
-    version = 1,
+    version = KinoraDatabase.VERSION,
 )
 abstract class KinoraDatabase : RoomDatabase() {
     abstract fun store(): Store
 
     companion object {
         const val NAME = "kinora.db"
+        const val VERSION = 1
 
-        fun open(context: Context): KinoraDatabase =
-            Room.databaseBuilder(context.applicationContext, KinoraDatabase::class.java, NAME)
+        fun open(context: Context, name: String = NAME): KinoraDatabase =
+            Room.databaseBuilder(context.applicationContext, KinoraDatabase::class.java, name)
                 .build()
     }
 }

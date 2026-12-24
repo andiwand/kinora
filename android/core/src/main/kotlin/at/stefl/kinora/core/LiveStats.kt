@@ -91,6 +91,15 @@ class LiveStats(private val profile: Profile, private val year: Int) {
         stats = stats.copy(cadence = cadence)
     }
 
+    /** Nobody steps any more, or the counter fell silent: an old cadence is no cadence. */
+    fun expire(timeMs: Long) {
+        val last = steps.lastOrNull() ?: return
+        if (stats.cadence != null && timeMs - last.first > 15_000) {
+            steps.clear()
+            stats = stats.copy(cadence = null)
+        }
+    }
+
     /** [speed] over the last half minute, so a single bad position is no record. */
     fun position(latitude: Double, longitude: Double, height: Double?, speed: Double?) {
         if (height != null) {

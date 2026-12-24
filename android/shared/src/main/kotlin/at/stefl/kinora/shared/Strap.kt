@@ -1,6 +1,7 @@
 package at.stefl.kinora.shared
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
@@ -12,7 +13,10 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.ParcelUuid
 import at.stefl.kinora.core.HeartBeat
@@ -138,7 +142,29 @@ class Straps(private val context: Context) {
                     parseHeartRate(value)?.let { trySend(StrapEvent.Beat(it)) }
                 }
             }
-        val gatt = device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
-        awaitClose { gatt?.close() }
+        var gatt: BluetoothGatt? = null
+        fun connect() {
+            gatt?.close()
+            gatt = device.connectGatt(context, true, callback, BluetoothDevice.TRANSPORT_LE)
+        }
+        // Switching Bluetooth off ends every connection for good, so a new one is needed after.
+        val switch =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)
+                    if (state == BluetoothAdapter.STATE_ON) connect()
+                    else if (state == BluetoothAdapter.STATE_TURNING_OFF) trySend(StrapEvent.Lost)
+                }
+            }
+        context.registerReceiver(
+            switch,
+            IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+            Context.RECEIVER_NOT_EXPORTED,
+        )
+        connect()
+        awaitClose {
+            context.unregisterReceiver(switch)
+            gatt?.close()
+        }
     }
 }

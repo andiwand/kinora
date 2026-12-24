@@ -21,9 +21,12 @@ data class Night(
 ) {
     fun minutes(phase: Phase): Long = phases.filter { it.phase == phase }.sumOf { it.minutes }
 
+    /** Whether more is known than when somebody was awake. */
+    val hasPhases: Boolean
+        get() = phases.any { it.phase != Phase.AWAKE }
+
     val asleep: Long
-        get() =
-            if (phases.isEmpty()) to - from else phases.sumOf { it.minutes } - minutes(Phase.AWAKE)
+        get() = (if (hasPhases) phases.sumOf { it.minutes } else to - from) - minutes(Phase.AWAKE)
 }
 
 /** Joins stretches of sleep with short interruptions. Keeps what is long enough to be a sleep. */
@@ -38,6 +41,18 @@ fun joinSleep(asleep: List<LongRange>, interruption: Int = 45, atLeast: Int = 20
     return joined.filter { it.last - it.first >= atLeast }
 }
 
+/** The times awake within a [night], between the stretches of sleep. */
+fun awakeWithin(night: LongRange, asleep: List<LongRange>): List<LongRange> {
+    val awake = mutableListOf<LongRange>()
+    var until = night.first
+    for (span in asleep.filter { it.last > it.first }.sortedBy { it.first }) {
+        if (span.last <= night.first || span.first >= night.last) continue
+        if (span.first > until) awake += until..span.first
+        until = maxOf(until, span.last)
+    }
+    return awake
+}
+
 private const val EPOCH = 5
 
 /**
@@ -45,15 +60,27 @@ private const val EPOCH = 5
  * and calmest heart, mostly early in the night; dreams have a faster, restless one, mostly late.
  * Studies reach about 60 to 70 % agreement with a sleep laboratory this way, so the app always
  * calls it an estimate.
+ *
+ * @param awake when the watch itself said that its wearer was awake.
  */
-fun night(from: Long, to: Long, minutes: List<Minute>): Night {
+fun night(
+    from: Long,
+    to: Long,
+    minutes: List<Minute>,
+    awake: List<LongRange> = emptyList(),
+): Night {
     val own = minutes.filter { it.minute in from until to }
     val beats = own.filter { it.heartRate != null }
     val lowest = beats.minOfOrNull { it.heartRate!! }
     val epochs = ((to - from) / EPOCH).toInt()
     // Less than a value in half of the epochs is not enough for phases.
     if (epochs < 6 || beats.map { (it.minute - from) / EPOCH }.toSet().size < epochs / 2)
-        return Night(from, to, emptyList(), lowest)
+        return Night(
+            from,
+            to,
+            awake.map { PhaseSpan(it.first, it.last, Phase.AWAKE) },
+            lowest,
+        )
 
     val means = DoubleArray(epochs) { Double.NaN }
     val restless = DoubleArray(epochs)
@@ -65,7 +92,10 @@ fun night(from: Long, to: Long, minutes: List<Minute>): Night {
         if (values.isNotEmpty()) means[e] = values.average()
         restless[e] = deviation(values)
         moved[e] =
-            own.filter { it.minute >= start && it.minute < start + EPOCH }.sumOf { it.steps } > 5
+            own.filter { it.minute >= start && it.minute < start + EPOCH }.sumOf { it.steps } > 5 ||
+                awake.sumOf {
+                    (minOf(it.last, start + EPOCH) - maxOf(it.first, start)).coerceAtLeast(0)
+                } * 2 > EPOCH
     }
     for (e in 1 until epochs) if (means[e].isNaN()) means[e] = means[e - 1]
     val known = means.filter { !it.isNaN() }.sorted()

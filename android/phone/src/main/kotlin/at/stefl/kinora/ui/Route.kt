@@ -10,4 +10,6 @@ sealed interface Route {
     data object Strap : Route
 
     data object Vo2max : Route
+
+    data object Gear : Route
 }

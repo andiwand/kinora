@@ -3,6 +3,7 @@ package at.stefl.kinora
 import android.content.Context
 import android.os.RemoteException
 import android.util.Log
+import androidx.core.content.edit
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.BodyFatRecord
@@ -75,11 +76,7 @@ class HealthDoor(private val context: Context) {
                 )
             }
             if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since))
-            if (WRITE_EXERCISE in allowed)
-                library.store
-                    .workouts()
-                    .filter { it.startedAt >= since.toEpochMilli() }
-                    .forEach { write(it, allowed) }
+            if (WRITE_EXERCISE in allowed) give(since, allowed)
         } catch (e: RemoteException) {
             Log.w("Kinora", "Health Connect", e)
         } catch (e: IOException) {
@@ -87,6 +84,31 @@ class HealthDoor(private val context: Context) {
         } catch (e: IllegalStateException) {
             // Too many requests in a short time. The next round gets the rest.
             Log.w("Kinora", "Health Connect", e)
+        }
+    }
+
+    /**
+     * Health Connect only takes a record again when its version is higher. So we remember what we
+     * gave, and give it again with a new version when it changed. What was deleted here goes there
+     * too.
+     */
+    private suspend fun give(since: Instant, allowed: Set<String>) {
+        val given = context.getSharedPreferences("health", Context.MODE_PRIVATE)
+        val workouts = library.store.workouts()
+        for (row in workouts.filter { it.startedAt >= since.toEpochMilli() }) {
+            // The way of calculating may change without changing a number.
+            val content = "${row.copy(method = 0)} ${allowed.sorted()}".hashCode()
+            if (given.contains(row.id) && given.getInt(row.id, 0) == content) continue
+            write(row, allowed, System.currentTimeMillis())
+            given.edit { putInt(row.id, content) }
+        }
+        for (id in given.all.keys - workouts.map { it.id }.toSet()) {
+            client.deleteRecords(ExerciseSessionRecord::class, emptyList(), listOf("$id-session"))
+            if (WRITE_DISTANCE in allowed)
+                client.deleteRecords(DistanceRecord::class, emptyList(), listOf("$id-distance"))
+            if (WRITE_HEART in allowed)
+                client.deleteRecords(HeartRateRecord::class, emptyList(), listOf("$id-heart"))
+            given.edit { remove(id) }
         }
     }
 
@@ -163,13 +185,12 @@ class HealthDoor(private val context: Context) {
         )
     }
 
-    /** The same ID replaces what is there, so a changed title or sport arrives too. */
-    private suspend fun write(row: WorkoutRow, allowed: Set<String>) {
+    private suspend fun write(row: WorkoutRow, allowed: Set<String>, version: Long) {
         val start = Instant.ofEpochMilli(row.startedAt)
         val end = start.plusMillis(row.durationMs.coerceAtLeast(1000))
         val offset = ZoneId.systemDefault().rules.getOffset(start)
         fun metadata(part: String) =
-            Metadata.unknownRecordingMethod("${row.id}-$part", clientRecordVersion = VERSION)
+            Metadata.unknownRecordingMethod("${row.id}-$part", clientRecordVersion = version)
         val records =
             mutableListOf<Record>(
                 ExerciseSessionRecord(
@@ -224,7 +245,6 @@ class HealthDoor(private val context: Context) {
         }
 
     companion object {
-        private const val VERSION = 1L
         private val READ_WEIGHT = HealthPermission.getReadPermission(WeightRecord::class)
         private val READ_FAT = HealthPermission.getReadPermission(BodyFatRecord::class)
         private val READ_SLEEP = HealthPermission.getReadPermission(SleepSessionRecord::class)

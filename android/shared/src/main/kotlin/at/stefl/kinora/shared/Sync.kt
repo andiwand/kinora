@@ -3,6 +3,7 @@ package at.stefl.kinora.shared
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.Asset
 import com.google.android.gms.wearable.DataEvent
@@ -12,6 +13,7 @@ import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.time.LocalDate
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -38,7 +40,7 @@ suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation -
  * Exchanges data between watch and phone over the Wearable Data Layer. It keeps what it is given
  * until the other device has it, so nothing here has to try again. See "Sync" in spec/data.md.
  */
-class Sync(context: Context) {
+class Sync(private val context: Context) {
     private val library = Library.of(context)
     private val client = Wearable.getDataClient(context)
 
@@ -51,7 +53,7 @@ class Sync(context: Context) {
     private suspend fun quietly(what: String, block: suspend () -> Unit) {
         try {
             block()
-        } catch (e: com.google.android.gms.common.api.ApiException) {
+        } catch (e: ApiException) {
             Log.w("Kinora", "$what: ${e.statusCode}")
         }
     }
@@ -80,7 +82,8 @@ class Sync(context: Context) {
             val today = LocalDate.now()
             for (back in 0..days) {
                 val from = today.minusDays(back).firstMinute()
-                val rows = library.store.minutes(from, from + 24 * 60).filter { it.source == "w" }
+                val to = today.minusDays(back - 1).firstMinute()
+                val rows = library.store.minutes(from, to).filter { it.source == "w" }
                 if (rows.isEmpty()) continue
                 put(DAY + today.minusDays(back).toEpochDay(), urgent = false) {
                     dataMap.putLongArray("minute", rows.map { it.minute }.toLongArray())
@@ -111,20 +114,56 @@ class Sync(context: Context) {
             }
         }
 
+    private suspend fun done(id: String) =
+        put(DONE + id, urgent = false) { dataMap.putBoolean("done", true) }
+
     // Both
 
-    suspend fun receive(item: DataMapItem) {
+    /**
+     * Takes in what is still lying there: the system reports each change once, and that time
+     * something may have gone wrong.
+     */
+    suspend fun catchUp() =
+        quietly("catching up") {
+            val buffer = client.dataItems.wait()
+            val items =
+                try {
+                    buffer.map { DataMapItem.fromDataItem(it.freeze()) }
+                } finally {
+                    buffer.release()
+                }
+            receive(items)
+        }
+
+    /** One bad item doesn't keep the others out. */
+    suspend fun receive(items: List<DataMapItem>) {
+        val own = Wearable.getNodeClient(context).localNode.wait().id
+        var days = false
+        for (item in items) if (item.uri.host != own)
+            try {
+                receive(item)
+                val path = item.uri.path.orEmpty()
+                days = days || path == ASLEEP || path.startsWith(DAY)
+            } catch (e: ApiException) {
+                Log.w("Kinora", "${item.uri.path}: ${e.statusCode}")
+            } catch (e: IOException) {
+                Log.w("Kinora", "${item.uri.path}", e)
+            }
+        if (days) library.review()
+    }
+
+    private suspend fun receive(item: DataMapItem) {
         val path = item.uri.path ?: return
         val map = item.dataMap
         when {
             path.startsWith(RECORDING) -> {
                 val id = path.removePrefix(RECORDING)
+                if (library.store.recording(id) != null) return done(id)
                 val asset = map.getAsset("file") ?: return
                 val stream = client.getFdForAsset(asset).wait().inputStream
                 val workout = GZIPInputStream(stream).use { library.receive(id, it) }
                 // Only now may the watch let go of it.
-                if (workout != null)
-                    put(DONE + id, urgent = false) { dataMap.putBoolean("done", true) }
+                if (workout != null) done(id)
             }
             path.startsWith(DONE) -> {
                 val id = path.removePrefix(DONE)
@@ -132,6 +171,7 @@ class Sync(context: Context) {
                 client
                     .deleteDataItems(Uri.Builder().scheme("wear").path(RECORDING + id).build())
                     .wait()
+                client.deleteDataItems(item.uri).wait()
             }
             path.startsWith(DAY) -> {
                 val minutes = map.getLongArray("minute") ?: return
@@ -154,13 +194,14 @@ class Sync(context: Context) {
                         )
                     }
                 )
-                library.review()
+                // The watch may still send these days again. Older ones have said everything.
+                val day = path.removePrefix(DAY).toLongOrNull() ?: return
+                if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
             }
             path == ASLEEP -> {
                 val start = map.getLongArray("start") ?: return
                 val stop = map.getLongArray("stop") ?: return
                 library.store.putAsleep(start.indices.map { AsleepRow(start[it], stop[it]) })
-                library.review()
             }
             path == SETTINGS ->
                 library.settings.fromPhone(
@@ -179,12 +220,11 @@ class SyncService : WearableListenerService() {
                 .filter { it.type == DataEvent.TYPE_CHANGED }
                 .map { DataMapItem.fromDataItem(it.dataItem.freeze()) }
         runBlocking {
-            val own = runCatching {
-                Wearable.getNodeClient(this@SyncService).localNode.wait().id
+            try {
+                Sync(this@SyncService).receive(items)
+            } catch (e: ApiException) {
+                Log.w("Kinora", "sync: ${e.statusCode}")
             }
-                .getOrNull()
-            val sync = Sync(this@SyncService)
-            for (item in items) if (item.uri.host != own) sync.receive(item)
         }
     }
 }

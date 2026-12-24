@@ -1,5 +1,8 @@
 package at.stefl.kinora.core
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -97,5 +100,41 @@ class DayTest {
         assertEquals(101, parts.sumOf { it.second })
         assertEquals(listOf(1L to 7), spread(60_000L, 60_000L, 7))
         assertEquals(1.0, spread(0L, 120_000L, 2.0).first().second, 1e-9)
+    }
+
+    @Test
+    fun energyAndFloorsComeFromWhereTheyWereMeasured() {
+        val watch = walk(480, 15, 100).map { it.copy(energy = 5.0, floors = 0.2) }
+        val day = day(watch + walk(480, 15, 102, Source.PHONE), start, start + 1440, profile, 2026)
+        assertEquals(15 * 102, day.steps)
+        assertEquals(3, day.floors)
+        assertEquals(75 - 15 * profile.restingEnergy(2026)!! / 1440, day.activeEnergy!!, 0.01)
+    }
+
+    @Test
+    fun aDayWithTwentyFiveHours() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val date = LocalDate.of(2026, 10, 25)
+        val from = date.atStartOfDay(zone).toEpochSecond() / 60
+        val to = date.plusDays(1).atStartOfDay(zone).toEpochSecond() / 60
+        val late = Minute(to - 30, Source.WATCH, 100, heartRate = 60)
+        val day =
+            day(listOf(late), from, to, profile, 2026, to) {
+                val time = Instant.ofEpochSecond(it * 60).atZone(zone)
+                time.hour * 60 + time.minute
+            }
+        assertEquals(100, day.stepsByHour[23])
+        assertEquals(60, day.heartRate[23 * 12 + 6])
+    }
+
+    @Test
+    fun lyingAwakeIsNoSleep() {
+        val asleep = listOf(0L..240L, 280L..480L)
+        val awake = awakeWithin(0L..480L, asleep)
+        assertEquals(listOf(240L..280L), awake)
+        assertEquals(440, night(0, 480, emptyList(), awake).asleep)
+        val beats =
+            (0L until 480).map { Minute(it, Source.WATCH, heartRate = 50 + (it % 7).toInt()) }
+        assertEquals(440, night(0, 480, beats, awake).asleep)
     }
 }

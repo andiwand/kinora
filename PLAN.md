@@ -19,8 +19,10 @@ Everything here was tested **on emulators only**, with made-up data.
   phases as an estimate
 - Straps over the standard Bluetooth service, RENPHO scales, Health Connect, import of GPX and TCX, export of GPX,
   backup and restore
-- A recording survives a crash: tried by killing the app. It also starts with every permission refused
-- Import of a GPX file, backup and restore: tried on the emulator
+- A recording survives a crash and goes on: tried by killing the app on both devices. It also starts with every
+  permission refused
+- Shoes and bikes with their distance, and the usual life of shoes
+- Import, backup and restore: tried on the emulator, with damaged and foreign files too
 - The website in `website/`
 
 ## What the devices give us
@@ -73,9 +75,9 @@ What follows from it:
 - Which data types arrive, at which intervals? What does an hour of GPS and heart rate cost in battery, and the watch
   face in a day?
 - Phone and watch together: sync, and one workout out of two recordings
-- The Verity Sense on the phone and on the watch; the RENPHO scale (its model decides the protocol, see
-  [spec/scale.md](spec/scale.md))
+- The Verity Sense on the phone and on the watch; the RENPHO scale (ES-CS20M, see [spec/scale.md](spec/scale.md))
 - A measured road or a running track, to see how good the corrected distance is
+- Running and sleep first: they are used most
 - One night with the watch: does "asleep" arrive, and how often the heart rate?
 - Health Connect: what does Google Health write, and how late? Above all night values
 - Then correct the table above
@@ -96,6 +98,8 @@ What follows from it:
 - Editing: cut a workout, split and join
 - Auto-pause, spoken splits on the watch, choosing the pages while training
 - Week, month and year for everything; streaks
+- The parts of a bike: chain, tyres, brake pads, each with its own distance
+- The licences of the libraries and the font, on a page in the apps
 - Encrypted backups, and one by itself now and then
 - A release: signing, CI, Google Play or only a file
 
@@ -112,14 +116,11 @@ advance. Export Fit with Google Takeout now, and again before the move.
 ### 5. The rest of Strava, without the social side
 
 Own segments and records on them, a heatmap of everywhere one has been, routes to plan and follow on the
-watch, matched runs, a training calendar and plans, gear with its mileage, structured workouts with
+watch, matched runs, a training calendar and plans, structured workouts with
 intervals on the watch, photos, a year in review, cycling power and other Bluetooth sensors.
 
 ## Open questions
 
-- **Which RENPHO scale is it?** The model number (HVIN) on its back tells the protocol.
-- **Is the watch worn at night?** Sleep needs it.
-- **Which features of Google Fit are missed most?** They come first.
 - **Offline maps** for the phone, and a map on the watch?
 - **Google Health API:** it has the night values, but all its permissions are restricted and need a review by
   Google. Is it usable for one's own account without one?

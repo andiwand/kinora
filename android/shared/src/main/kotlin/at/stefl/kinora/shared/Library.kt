@@ -2,6 +2,9 @@ package at.stefl.kinora.shared
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings.Global
+import androidx.core.content.edit
+import androidx.room.withTransaction
 import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
@@ -16,6 +19,7 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Stream
 import at.stefl.kinora.core.WorkoutResult
 import at.stefl.kinora.core.analyse
+import at.stefl.kinora.core.awakeWithin
 import at.stefl.kinora.core.bestEffort
 import at.stefl.kinora.core.day
 import at.stefl.kinora.core.detect
@@ -27,13 +31,18 @@ import at.stefl.kinora.core.restingHeartRate
 import at.stefl.kinora.core.sameWorkout
 import at.stefl.kinora.core.vo2maxOf
 import java.io.File
+import java.io.FileWriter
+import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -48,6 +57,9 @@ fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
 
 fun nowMinute(): Long = System.currentTimeMillis() / 60_000
+
+/** A recording that was cut off, and where its clock began. */
+data class Interrupted(val id: String, val started: Long)
 
 /**
  * Everything Kinora knows on this device: the raw files, the database and what is calculated from
@@ -73,14 +85,64 @@ class Library private constructor(context: Context) {
 
     // Recording
 
+    /** The recordings being written by this process. Nobody else may touch their files. */
+    private val active = ConcurrentHashMap.newKeySet<String>()
+    private val memory = context.getSharedPreferences("running", Context.MODE_PRIVATE)
+    private val boot
+        get() = Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0)
+
+    /** Remembers what is running on the disk, at once, in case the app is cut off. */
+    fun began(id: String, started: Long) =
+        memory.edit(commit = true) {
+            putString("id", id)
+            putLong("started", started)
+            putInt("boot", boot)
+            putInt("times", 0)
+        }
+
+    fun repeated() = memory.edit(commit = true) { putInt("times", memory.getInt("times", 0) + 1) }
+
+    fun ended(id: String) {
+        active -= id
+        if (memory.getString("id", null) == id) memory.edit(commit = true) { clear() }
+    }
+
+    /** A recording that was cut off a moment ago and can go on, if there is one. */
+    fun interrupted(): Interrupted? {
+        val id = memory.getString("id", null) ?: return null
+        val file = file(id)
+        // If going on fails again and again, it is better to keep what there is.
+        if (id in active || !file.exists() || memory.getInt("times", 0) >= 3) return null
+        if (memory.getInt("boot", -1) != boot) return null
+        if (System.currentTimeMillis() - file.lastModified() !in 0..RESUME_WITHIN_MS) return null
+        return Interrupted(id, memory.getLong("started", 0))
+    }
+
+    /** Opens the file of a recording to go on with it, after its last whole line. */
+    fun reopen(info: RecordingInfo): RecordingWriter {
+        active += info.id
+        val file = file(info.id)
+        RandomAccessFile(file, "rw").use { raw ->
+            var end = raw.length()
+            while (end > 0) {
+                raw.seek(end - 1)
+                if (raw.read() == '\n'.code) break
+                end--
+            }
+            raw.setLength(end)
+        }
+        return RecordingWriter(FileWriter(file, true).buffered(), info, append = true)
+    }
+
     fun newRecording(sport: Sport, source: Source): RecordingInfo =
         RecordingInfo(
-            UUID.randomUUID().toString(),
-            source,
-            sport,
-            System.currentTimeMillis(),
-            ZoneId.systemDefault().id,
-        )
+                UUID.randomUUID().toString(),
+                source,
+                sport,
+                System.currentTimeMillis(),
+                ZoneId.systemDefault().id,
+            )
+            .also { active += it.id }
 
     fun writer(info: RecordingInfo): RecordingWriter =
         RecordingWriter(file(info.id).bufferedWriter(), info)
@@ -96,47 +158,80 @@ class Library private constructor(context: Context) {
      * Takes in a file that ended, came from the other device or was imported. Doing it twice
      * changes nothing.
      */
-    suspend fun add(id: String): String? = lock.withLock {
+    suspend fun add(id: String): String? = lock.withLock { takeIn(id) }
+
+    private suspend fun takeIn(id: String): String? {
         store.recording(id)?.let {
-            return@withLock it.workout
+            if (store.workout(it.workout) == null) calculate(it.workout)
+            return it.workout
         }
-        val recording = read(id) ?: return@withLock null
+        val recording = read(id) ?: return null
         val info = recording.info
         val duration = recording.durationMs
         val day = 24 * 3_600_000L
-        val partner =
-            store.recordingsBetween(info.startedAt - day, info.startedAt + day).firstOrNull {
-                sameWorkout(info, duration, it.info(), it.durationMs)
-            }
-        val workout = partner?.workout ?: id
-        store.putRecording(
-            RecordingRow(
-                id,
-                info.source.key.toString(),
-                info.sport.name,
-                info.startedAt,
-                duration,
-                info.zone,
-                workout,
+        // A workout the user deleted takes in nothing: the new recording would be gone with it.
+        val same =
+            store
+                .recordingsBetween(info.startedAt - day, info.startedAt + day)
+                .filter { sameWorkout(info, duration, it.info(), it.durationMs) }
+                .map { it.workout }
+                .distinct()
+                .filter { store.workout(it)?.deleted != true }
+        val workout = same.firstOrNull() ?: id
+        // All or nothing: a recording without its workout would never be seen.
+        database.withTransaction {
+            store.putRecording(
+                RecordingRow(
+                    id,
+                    info.source.key.toString(),
+                    info.sport.name,
+                    info.startedAt,
+                    duration,
+                    info.zone,
+                    workout,
+                )
             )
-        )
-        calculate(workout)
-        workout
-    }
-
-    /** Stores a file received or imported and takes it in. */
-    suspend fun receive(id: String, input: InputStream): String? {
-        withContext(Dispatchers.IO) {
-            val temporary = File(folder, "$id.part")
-            temporary.outputStream().use { input.copyTo(it) }
-            temporary.renameTo(file(id))
+            // One device had two parts, and this recording shows that they belong together.
+            same.drop(1).forEach { unite(workout, it) }
+            calculate(workout)
+            store.withdrawDetected(
+                info.startedAt / 60_000,
+                (info.startedAt + duration) / 60_000,
+            )
         }
-        return add(id)
+        return workout
     }
 
-    suspend fun import(recording: Recording): String? {
+    /** Moves the recordings of [other] to [workout], with what the user said about them. */
+    private suspend fun unite(workout: String, other: String) {
+        val said = store.workout(other)
+        val kept = store.workout(workout)
+        if (said != null && kept != null) {
+            val sport = if (!kept.sportEdited && said.sportEdited) said else kept
+            store.putWorkout(
+                kept.copy(
+                    title = kept.title ?: said.title,
+                    gear = kept.gear ?: said.gear,
+                    sport = sport.sport,
+                    sportEdited = sport.sportEdited,
+                )
+            )
+        }
+        store.moveRecordings(other, workout)
+        store.removeWorkout(other)
+    }
+
+    /** Puts a whole file in its place at once, so that a crash leaves no half one. */
+    private suspend fun place(id: String, write: (File) -> Unit) =
         withContext(Dispatchers.IO) {
-            writer(recording.info).use { out ->
+            val temporary = File(folder, "${file(id).name}.part")
+            write(temporary)
+            if (!temporary.renameTo(file(id))) throw IOException("rename $id")
+        }
+
+    private suspend fun place(recording: Recording) =
+        place(recording.info.id) { file ->
+            RecordingWriter(file.bufferedWriter(), recording.info).use { out ->
                 recording.track.forEach(out::point)
                 recording.streams.forEach { (stream, samples) ->
                     samples.forEach { out.sample(stream, it) }
@@ -144,18 +239,43 @@ class Library private constructor(context: Context) {
                 recording.marks.forEach(out::mark)
             }
         }
-        return add(recording.info.id)
+
+    /** Stores a file received and takes it in. What is there already is never written again. */
+    suspend fun receive(id: String, input: InputStream): String? = lock.withLock {
+        if (store.recording(id) == null)
+            place(id) { file -> file.outputStream().use { input.copyTo(it) } }
+        takeIn(id)
+    }
+
+    suspend fun import(recording: Recording): String? = lock.withLock {
+        if (store.recording(recording.info.id) == null) place(recording)
+        takeIn(recording.info.id)
     }
 
     /**
-     * Files nobody took in belong to a recording that was cut off, by a crash or an empty battery.
-     * [running] is the one that is still being written.
+     * What the user says is written whole, even when they leave the screen meanwhile, and never at
+     * the same time as a calculation, which would write the old row back.
      */
-    suspend fun adopt(running: String? = null) {
+    private suspend fun <T> said(write: suspend () -> T): T =
+        withContext(NonCancellable) { lock.withLock { write() } }
+
+    /**
+     * Files nobody took in belong to a recording that was cut off, by a crash or an empty battery.
+     * One that can still go on is left alone.
+     */
+    suspend fun adopt() {
         val known = store.recordings().map { file(it.id).name }.toSet()
-        withContext(Dispatchers.IO) { folder.listFiles { f -> f.extension == "txt" }.orEmpty() }
-            .filter { it.name !in known && it.nameWithoutExtension != running }
-            .forEach { if (add(it.nameWithoutExtension) == null) it.delete() }
+        val files =
+            withContext(Dispatchers.IO) { folder.listFiles { f -> f.extension == "txt" }.orEmpty() }
+        val waiting = interrupted()?.id
+        for (file in files) {
+            val id = file.nameWithoutExtension
+            if (file.name in known || id in active || id == waiting) continue
+            // Not even the first line was written: nothing is lost with it.
+            if (add(id) == null && file.length() < 100) file.delete()
+        }
+        for (row in store.recordings()) if (store.workout(row.workout) == null)
+            lock.withLock { calculate(row.workout) }
         for (workout in store.workouts()) if (workout.method < METHOD)
             lock.withLock { calculate(workout.id) }
     }
@@ -179,6 +299,8 @@ class Library private constructor(context: Context) {
     private suspend fun calculate(id: String) {
         val recording = merged(id) ?: return
         val old = store.workout(id)
+        val usual =
+            if (old == null) gearFor(recording.info.sport, recording.info.startedAt) else null
         val profile = profile()
         val year = yearOf(recording.info.startedAt)
         val row =
@@ -187,7 +309,7 @@ class Library private constructor(context: Context) {
                 val sport = recording.info.sport
                 val max = profile.maxHeartRateOr(year)
                 val resting = profile.restingHeartRate
-                (old ?: WorkoutRow(id, recording.info.startedAt, sport.name)).copy(
+                (old ?: WorkoutRow(id, recording.info.startedAt, sport.name, gear = usual)).copy(
                     startedAt = recording.info.startedAt,
                     sport = sport.name,
                     durationMs = result.durationMs,
@@ -213,26 +335,113 @@ class Library private constructor(context: Context) {
 
     suspend fun recalculate(id: String) = lock.withLock { calculate(id) }
 
-    suspend fun recalculateAll() = store.workouts().forEach { recalculate(it.id) }
+    /** If it is cut off, [adopt] does the rest at the next start. */
+    suspend fun recalculateAll() {
+        store.outdateWorkouts()
+        store.workouts().forEach { recalculate(it.id) }
+    }
 
-    suspend fun rename(id: String, title: String?, sport: Sport) {
-        val row = store.workout(id) ?: return
+    suspend fun rename(id: String, title: String?, sport: Sport) = said {
+        val row = store.workout(id) ?: return@said
         store.putWorkout(
             row.copy(
                 title = title?.trim()?.ifEmpty { null },
                 sport = sport.name,
                 sportEdited = row.sportEdited || row.sport != sport.name,
+                gear = if (stillFits(row.gear, sport)) row.gear else gearFor(sport, row.startedAt),
             )
         )
-        if (row.sport != sport.name) recalculate(id)
+        if (row.sport != sport.name) calculate(id)
+    }
+
+    // Shoes and bikes
+
+    /** Nobody runs in a bike. What the user chose stays if it can. */
+    private suspend fun stillFits(gear: String?, sport: Sport): Boolean =
+        when (gear) {
+            null -> false
+            "" -> true
+            else ->
+                store.gear().firstOrNull { it.id == gear }?.let { sport in it.type.sports } == true
+        }
+
+    /** Null for none. */
+    suspend fun chooseGear(workout: String, gear: String?) = said {
+        store.setGear(workout, gear.orEmpty())
+    }
+
+    private suspend fun gearFor(sport: Sport, startedAt: Long): String? {
+        val day = dayOf(startedAt)
+        return store
+            .gear()
+            .firstOrNull { !it.retired && it.since <= day && sport in it.defaults }
+            ?.id
+    }
+
+    private fun dayOf(time: Long) =
+        Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
+    /**
+     * Keeps shoes or a bike. When it is new, or its first day or its sports change, the workouts
+     * since that day that have none yet get it.
+     */
+    suspend fun saveGear(row: GearRow) = said {
+        database.withTransaction {
+            val old = store.gear().firstOrNull { it.id == row.id }
+            val reaches = old?.since != row.since || old.defaults != row.defaults
+            // One sport, one default.
+            if (!row.retired)
+                for (other in store.gear()) if (other.id != row.id && !other.retired) {
+                    val left = other.defaults - row.defaults
+                    if (left != other.defaults)
+                        store.putGear(other.copy(sports = left.joinToString(" ") { it.name }))
+                }
+            store.putGear(row)
+            if (!row.retired && reaches)
+                for (workout in store.workouts()) if (
+                    workout.gear == null &&
+                        workout.kind in row.defaults &&
+                        dayOf(workout.startedAt) >= row.since
+                )
+                    store.setGear(workout.id, row.id)
+        }
+    }
+
+    /** Forgets it. Its workouts stay, without it. */
+    suspend fun removeGear(id: String) = said {
+        database.withTransaction {
+            store.clearGear(id)
+            store.removeGear(id)
+        }
     }
 
     /** Hides a workout. Its raw files stay, so it can come back. */
-    suspend fun setDeleted(id: String, deleted: Boolean) {
-        store.workout(id)?.let { store.putWorkout(it.copy(deleted = deleted)) }
-    }
+    suspend fun delete(id: String) = said { store.deleteWorkout(id) }
 
-    suspend fun restoreDeleted(): Int = store.restoreWorkouts()
+    /** Brings back what was deleted, and returns how many. */
+    suspend fun restoreDeleted(): Int = said {
+        val back = store.deletedWorkouts()
+        store.restoreWorkouts()
+        // The other device may have brought the same workout meanwhile.
+        val day = 24 * 3_600_000L
+        for (workout in back) for (row in store.recordingsOf(workout)) {
+            val same =
+                store
+                    .recordingsBetween(row.startedAt - day, row.startedAt + day)
+                    .filter {
+                        it.workout != workout &&
+                            sameWorkout(row.info(), row.durationMs, it.info(), it.durationMs)
+                    }
+                    .map { it.workout }
+                    .distinct()
+            if (same.isEmpty()) continue
+            database.withTransaction {
+                same.forEach { unite(workout, it) }
+                calculate(workout)
+            }
+        }
+        back.size
+    }
 
     /** Removes a recording that was thrown away right after it ended. */
     suspend fun discard(id: String) = withContext(Dispatchers.IO) { file(id).delete() }
@@ -270,20 +479,33 @@ class Library private constructor(context: Context) {
 
     fun watchDay(date: LocalDate): Flow<DayResult> {
         val from = date.firstMinute()
+        val to = date.plusDays(1).firstMinute()
         return store
-            .watchMinutes(from, from + 24 * 60)
+            .watchMinutes(from, to)
             .combine(settings.data) { rows, _ -> rows }
             .combine(minuteTicks()) { rows, now ->
-                day(rows.map { it.toMinute() }, from, now, profile(), date.year)
+                calculated(rows, date, now)
             }
             .flowOn(Dispatchers.Default)
     }
 
     suspend fun day(date: LocalDate): DayResult {
-        val from = date.firstMinute()
-        val rows = store.minutes(from, from + 24 * 60).map { it.toMinute() }
-        return withContext(Dispatchers.Default) {
-            day(rows, from, nowMinute(), profile(), date.year)
+        val rows = store.minutes(date.firstMinute(), date.plusDays(1).firstMinute())
+        return withContext(Dispatchers.Default) { calculated(rows, date, nowMinute()) }
+    }
+
+    private suspend fun calculated(rows: List<MinuteRow>, date: LocalDate, now: Long): DayResult {
+        val zone = ZoneId.systemDefault()
+        return day(
+            rows.map { it.toMinute() },
+            date.firstMinute(),
+            now,
+            profile(),
+            date.year,
+            date.plusDays(1).firstMinute(),
+        ) { minute ->
+            val time = Instant.ofEpochSecond(minute * 60).atZone(zone)
+            time.hour * 60 + time.minute
         }
     }
 
@@ -313,22 +535,26 @@ class Library private constructor(context: Context) {
         for (back in days downTo 0) {
             val date = today.minusDays(back)
             val start = date.firstMinute()
-            val rows = store.minutes(start - 12 * 60, start + 24 * 60).map { it.toMinute() }
+            val end = date.plusDays(1).firstMinute()
+            val rows = store.minutes(start - 12 * 60, end).map { it.toMinute() }
 
             // The night that ends on this day, between noon and noon.
             val known = store.night(date.toEpochDay())
-            val sleep =
-                joinSleep(
-                        store
-                            .asleep(start - 12 * 60)
-                            .map { it.start..it.stop }
-                            .filter { it.last > start - 6 * 60 && it.last <= start + 14 * 60 }
-                    )
-                    .maxByOrNull { it.last - it.first }
+            val asleep =
+                store
+                    .asleep(start - 12 * 60)
+                    .map { it.start..it.stop }
+                    .filter { it.last > start - 6 * 60 && it.last <= start + 14 * 60 }
+                    // Nobody sleeps that long: the watch was lying around.
+                    .filter { it.last - it.first <= 16 * 60 }
+            val sleep = joinSleep(asleep).maxByOrNull { it.last - it.first }
             if (sleep != null && (known == null || known.source == "w"))
-                store.putNight(night(sleep.first, sleep.last, rows).toRow(date.toEpochDay(), "w"))
+                store.putNight(
+                    night(sleep.first, sleep.last, rows, awakeWithin(sleep, asleep))
+                        .toRow(date.toEpochDay(), "w")
+                )
 
-            val resting = restingHeartRate(rows)
+            val resting = restingHeartRate(rows.filter { it.minute >= start })
             if (resting != null)
                 store.putBody(
                     listOf(
@@ -341,8 +567,7 @@ class Library private constructor(context: Context) {
                     )
                 )
 
-            val workouts =
-                store.recordingsBetween((start - 24 * 60) * 60_000, (start + 24 * 60) * 60_000)
+            val workouts = store.recordingsBetween((start - 24 * 60) * 60_000, end * 60_000)
             for (found in detect(rows.filter { it.minute >= start })) {
                 // Not while it still goes on, and not what was recorded anyway.
                 if (found.to > nowMinute() - 5) continue
@@ -358,65 +583,64 @@ class Library private constructor(context: Context) {
         }
     }
 
-    /** Turns a walk nobody recorded into a workout, from the minutes. It has no route. */
+    /**
+     * Turns a walk nobody recorded into a workout, from the minutes. It has no route. When a
+     * recording of it arrived in the meantime, that one is the workout.
+     */
     suspend fun keep(detected: DetectedRow): String? {
+        val start = detected.start * 60_000
+        val stop = detected.stop * 60_000
+        val recorded =
+            store.recordingsBetween(start - 24 * 3_600_000L, stop).firstOrNull {
+                it.startedAt + it.durationMs > start && store.workout(it.workout)?.deleted == false
+            }
+        if (recorded != null) {
+            store.answer(detected.start, WITHDRAWN)
+            return recorded.workout
+        }
         val minutes = store.minutes(detected.start, detected.stop).map { it.toMinute() }
-        val id = "detected-${detected.start}"
-        withContext(Dispatchers.IO) {
-            writer(
-                    RecordingInfo(
-                        id,
-                        Source.WATCH,
-                        Sport.valueOf(detected.sport),
-                        detected.start * 60_000,
-                        ZoneId.systemDefault().id,
-                    )
-                )
-                .use { out ->
-                    var steps = 0
-                    for ((time, group) in
-                        minutes.groupBy { (it.minute - detected.start) * 60_000 }.toSortedMap()) {
-                        group
-                            .minBy { it.source.ordinal }
-                            .heartRate
-                            ?.let { rate ->
-                                out.sample(
-                                    Stream.HEART_RATE,
-                                    Sample(
-                                        time,
-                                        rate.toDouble(),
-                                        Source.WATCH,
-                                    ),
-                                )
-                            }
-                        steps += group.maxOf { it.steps }
-                        out.sample(
-                            Stream.STEPS,
-                            Sample(
-                                time + 60_000,
-                                steps.toDouble(),
-                                Source.WATCH,
-                            ),
-                        )
-                    }
-                    out.mark(
-                        Mark(
-                            (detected.stop - detected.start) * 60_000,
-                            MarkType.END,
-                        )
-                    )
+        val heart = mutableListOf<Sample>()
+        val steps = mutableListOf<Sample>()
+        var sum = 0
+        for ((time, group) in
+            minutes.groupBy { (it.minute - detected.start) * 60_000 }.toSortedMap()) {
+            group
+                .filter { it.heartRate != null }
+                .minByOrNull { it.source.ordinal }
+                ?.heartRate
+                ?.let {
+                    heart += Sample(time, it.toDouble(), Source.WATCH)
                 }
+            sum += group.maxOf { it.steps }
+            steps += Sample(time + 60_000, sum.toDouble(), Source.WATCH)
         }
+        val info =
+            RecordingInfo(
+                "detected-${detected.start}",
+                Source.WATCH,
+                Sport.valueOf(detected.sport),
+                start,
+                ZoneId.systemDefault().id,
+            )
+        val workout =
+            import(
+                Recording(
+                    info,
+                    emptyList(),
+                    mapOf(Stream.HEART_RATE to heart, Stream.STEPS to steps),
+                    listOf(Mark(stop - start, MarkType.END)),
+                )
+            ) ?: return null
         store.answer(detected.start, 1)
-        val workout = add(id) ?: return null
-        store.workout(workout)?.let {
-            if (it.metres == 0.0) store.putWorkout(it.copy(metres = detected.metres))
-        }
+        store.setMetresIfNone(workout, detected.metres)
         return workout
     }
 
     companion object {
         const val FOLDER = "recordings"
+        private const val WITHDRAWN = 3
+        /** Longer than that, and nobody is still running. */
+        private const val RESUME_WITHIN_MS = 30 * 60_000L
         // It only holds the context of the application, which lives as long.
         @SuppressLint("StaticFieldLeak") @Volatile private var instance: Library? = null
 

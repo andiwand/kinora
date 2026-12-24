@@ -46,8 +46,9 @@ object PhoneSteps {
             client.subscribe(LocalDataType.TYPE_STEP_COUNT_DELTA).wait()
             client.subscribe(LocalDataType.TYPE_DISTANCE_DELTA).wait()
             for (back in 0..days) {
-                val from = LocalDate.now().minusDays(back).firstMinute()
-                val to = minOf(from + 24 * 60, System.currentTimeMillis() / 60_000)
+                val date = LocalDate.now().minusDays(back)
+                val from = date.firstMinute()
+                val to = minOf(date.plusDays(1).firstMinute(), System.currentTimeMillis() / 60_000)
                 if (to <= from) continue
                 val request =
                     LocalDataReadRequest.Builder()

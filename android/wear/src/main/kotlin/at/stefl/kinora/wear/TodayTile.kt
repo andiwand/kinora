@@ -127,12 +127,20 @@ class TodayTile : TileService() {
             .apply { if (part > 0) addContent(arc(360f * part, 0xFF63B3B1)) }
             .addContent(
                 Column.Builder()
-                    .addContent(text(Format.count(day.steps), 38f, 0xFFE6F0EE))
+                    .addContent(
+                        text(
+                            if (day.measured) Format.count(day.steps) else Format.NONE,
+                            38f,
+                            0xFFE6F0EE,
+                        )
+                    )
                     .addContent(text(context.getString(R.string.steps), 15f, 0xFF9DB6B4))
                     .addContent(Spacer.Builder().setHeight(dp(4f)).build())
                     .addContent(
                         text(
-                            context.getString(R.string.minutes_moving, day.movingMinutes),
+                            if (day.measured)
+                                context.getString(R.string.minutes_moving, day.movingMinutes)
+                            else context.getString(R.string.nothing_yet),
                             15f,
                             0xFF9DB6B4,
                         )

@@ -53,6 +53,7 @@ import androidx.health.connect.client.PermissionController
 import at.stefl.kinora.BuildConfig
 import at.stefl.kinora.Files
 import at.stefl.kinora.HealthDoor
+import at.stefl.kinora.KinoraApp
 import at.stefl.kinora.PhoneSteps
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Profile
@@ -92,10 +93,12 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             busy = true
             scope.launch {
                 say(
-                    try {
-                        resources.getString(R.string.imported, Files.import(context, uris))
-                    } catch (_: IOException) {
-                        resources.getString(R.string.import_failed)
+                    Files.import(context, uris).let {
+                        when {
+                            it.failed == 0 -> resources.getString(R.string.imported, it.read)
+                            it.read == 0 -> resources.getString(R.string.import_failed)
+                            else -> resources.getString(R.string.imported_some, it.read, it.failed)
+                        }
                     }
                 )
                 busy = false
@@ -122,7 +125,8 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     Page(stringResource(R.string.settings), onBack) {
         ProfileCard(settings.profile) { profile ->
             library.settings.change { it.copy(profile = profile) }
-            scope.launch { library.recalculateAll() }
+            // Goes on when this page is left.
+            (context.applicationContext as KinoraApp).scope.launch { library.recalculateAll() }
         }
         Card(Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.goals), style = Type.title)
@@ -318,14 +322,14 @@ private fun Choice(title: String, text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Toggle(title: String, text: String, on: Boolean, change: (Boolean) -> Unit) {
+internal fun Toggle(title: String, text: String, on: Boolean, change: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title)
-            Quiet(text)
+            if (text.isNotEmpty()) Quiet(text)
         }
         Switch(on, change)
     }

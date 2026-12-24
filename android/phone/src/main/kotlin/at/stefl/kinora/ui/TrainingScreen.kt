@@ -68,6 +68,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
             if (rows.any { it.load != null }) item { FormCard(rows) }
             item { MonthCard(rows) }
             if (rows.any { it.best1k != null }) item { BestCard(rows) }
+            item { GearCard(library) { open(Route.Gear) } }
             items(rows, key = { it.id }) {
                 WorkoutCard(it, date = true) { open(Route.Workout(it.id)) }
             }

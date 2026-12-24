@@ -110,6 +110,7 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
                         if (r.splits.size > 1) Splits(r, workout.kind)
                         Curves(r, workout.kind)
                         if (r.zonesMs.sum() > 0) Zones(r)
+                        WorkoutGear(library, workout)
                         Origin(r, parts)
                     }
                     Spacer(Modifier.height(20.dp))
@@ -167,7 +168,7 @@ fun WorkoutScreen(library: Library, id: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton({
                     scope.launch {
-                        library.setDeleted(id, true)
+                        library.delete(id)
                         onBack()
                     }
                 }) {

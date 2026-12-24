@@ -47,7 +47,8 @@ object Passive {
 
     suspend fun register(context: Context) {
         val active = context.may(Manifest.permission.ACTIVITY_RECOGNITION)
-        val heart = context.may(PERMISSION_HEART)
+        // Asking for more than is allowed all the time would lose everything, the steps too.
+        val heart = context.may(PERMISSION_HEART) && context.may(PERMISSION_BACKGROUND)
         if (!active && !heart) return
         val client = HealthServices.getClient(context).passiveMonitoringClient
         try {
@@ -69,7 +70,25 @@ object Passive {
             Log.w("Kinora", "passive listening", e)
         }
     }
+
+    /**
+     * The watch went off while its wearer slept. Nobody knows when they woke up, so the sleep ends
+     * with the last thing that was measured.
+     */
+    suspend fun closeSleep(context: Context) {
+        val memory = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE)
+        val since = memory.getLong(ASLEEP_SINCE, 0)
+        if (since == 0L) return
+        val store = Library.of(context).store
+        val last = store.lastMinute("w") ?: 0
+        if (last > since) store.putAsleep(listOf(AsleepRow(since, last)))
+        memory.edit { remove(ASLEEP_SINCE) }
+    }
 }
+
+/** What has to outlive the process. */
+private const val MEMORY = "passive"
+private const val ASLEEP_SINCE = "asleepSince"
 
 class PassiveService : PassiveListenerService() {
     override fun onNewDataPointsReceived(dataPoints: DataPointContainer) {
@@ -188,8 +207,6 @@ class PassiveService : PassiveListenerService() {
     }
 
     private companion object {
-        const val MEMORY = "passive"
-        const val ASLEEP_SINCE = "asleepSince"
         const val SHARED_AT = "sharedAt"
         const val NOTICED_AT = "noticedAt"
         const val SHARE_EVERY_MS = 15 * 60_000L

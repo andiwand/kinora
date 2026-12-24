@@ -111,17 +111,23 @@ private const val VERSION = 1
  * Writes a recording line by line while it happens. See "File" in spec/data.md: a file that was cut
  * off anywhere can still be read up to its last whole line.
  */
-class RecordingWriter(private val out: Writer, info: RecordingInfo) : Closeable {
+class RecordingWriter(
+    private val out: Writer,
+    info: RecordingInfo,
+    /** Goes on with a file that has its first line already. */
+    append: Boolean = false,
+) : Closeable {
     init {
-        line(
-            MAGIC,
-            VERSION,
-            info.id,
-            info.source.key,
-            info.sport.name,
-            info.startedAt,
-            info.zone.filter { !it.isWhitespace() }.ifEmpty { "Z" },
-        )
+        if (!append)
+            line(
+                MAGIC,
+                VERSION,
+                info.id,
+                info.source.key,
+                info.sport.name,
+                info.startedAt,
+                info.zone.filter { !it.isWhitespace() }.ifEmpty { "Z" },
+            )
         flush()
     }
 

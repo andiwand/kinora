@@ -35,6 +35,12 @@
     <string name="slower">%1$d s slower</string>
     <string name="go_on">Go on</string>
     <string name="finish">Finish</string>
+    <string name="saving">Saving…</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="nothing_yet">Nothing counted yet</string>
+    <string name="cut_off">Recording interrupted</string>
+    <string name="cut_off_hint">Tap to go on</string>
+    <string name="storage_full">The storage is full. The end of this workout may be missing.</string>
     <string name="throw_away">Throw away</string>
     <string name="pause">Pause</string>
     <string name="lap">Lap</string>

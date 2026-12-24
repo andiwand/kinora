@@ -5,6 +5,7 @@ import java.io.StringReader
 import java.time.Instant
 import java.time.OffsetDateTime
 import javax.xml.parsers.SAXParserFactory
+import kotlin.math.abs
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.helpers.DefaultHandler
@@ -20,6 +21,14 @@ fun writeGpx(title: String, info: RecordingInfo, result: WorkoutResult): String 
     append("<trk><name>").append(escape(title)).append("</name><type>")
     append(info.sport.name.lowercase()).append("</type><trkseg>\n")
     val beats = result.moments.filter { it.heartRate != null }
+    // One moment stands for the time until the next. Farther away nobody measured anything.
+    val reach =
+        result.moments
+            .zipWithNext { a, b -> b.timeMs - a.timeMs }
+            .firstOrNull()
+            .let {
+                maxOf(15_000, it ?: 0)
+            }
     var i = 0
     for (p in result.track) {
         append("<trkpt lat=\"")
@@ -30,7 +39,8 @@ fun writeGpx(title: String, info: RecordingInfo, result: WorkoutResult): String 
         p.altitude?.let { append("<ele>").append(it).append("</ele>") }
         append("<time>").append(Instant.ofEpochMilli(info.startedAt + p.timeMs)).append("</time>")
         while (i + 1 < beats.size && beats[i + 1].timeMs <= p.timeMs) i++
-        beats.getOrNull(i)?.heartRate?.let {
+        val near = beats.getOrNull(i)?.takeIf { abs(it.timeMs - p.timeMs) <= reach }
+        near?.heartRate?.let {
             append("<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>").append(it.toInt())
             append("</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>")
         }

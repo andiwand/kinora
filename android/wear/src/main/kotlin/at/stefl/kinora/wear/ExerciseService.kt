@@ -2,6 +2,7 @@ package at.stefl.kinora.wear
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -18,6 +19,7 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.health.services.client.ExerciseUpdateCallback
@@ -32,6 +34,7 @@ import androidx.health.services.client.data.DataTypeCondition
 import androidx.health.services.client.data.ExerciseConfig
 import androidx.health.services.client.data.ExerciseGoal
 import androidx.health.services.client.data.ExerciseLapSummary
+import androidx.health.services.client.data.ExerciseTrackedStatus
 import androidx.health.services.client.data.ExerciseType
 import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.LocationAccuracy
@@ -39,6 +42,7 @@ import androidx.health.services.client.data.LocationData
 import androidx.health.services.client.endExercise
 import androidx.health.services.client.flush
 import androidx.health.services.client.getCapabilities
+import androidx.health.services.client.getCurrentExerciseInfo
 import androidx.health.services.client.startExercise
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
@@ -54,12 +58,21 @@ import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.mayUseBluetooth
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Records a workout on the watch. The sensors come from Health Services, which saves battery while
@@ -74,25 +87,93 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
     private var steps = 0L
     private var plain = false
     private var outdoors = false
+    private var starting: Job? = null
+    /** From here on the end of the exercise is wanted, and no reason to go on in another way. */
+    private var ending = false
+    private val ended = CompletableDeferred<Unit>()
+    private var counterStart: Long? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (recorder != null || starting != null) return START_STICKY
+        // Without an intent the system brings the service back after a crash.
         val sport = intent?.getStringExtra(SPORT)?.let(Sport::valueOf)
-        if (sport == null || recorder != null) return START_NOT_STICKY
+        val library = Library.of(this)
+        val cut = if (sport == null) library.interrupted() else null
+        if (sport == null && cut == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         outdoors = sport != Sport.STRENGTH && may(Manifest.permission.ACCESS_FINE_LOCATION)
         // Without any permission it still keeps the time, the laps and the sets.
         val types =
             ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH or
                 (if (outdoors) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
-        ServiceCompat.startForeground(this, NOTIFICATION, notification(sport), types)
-        val recorder = Recorder(Library.of(this), sport, Source.WATCH)
-        this.recorder = recorder
-        active.value = recorder
-        lifecycleScope.launch { startExercise(sport) }
-        listen(recorder)
+        val started = cut?.started ?: SystemClock.elapsedRealtime()
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION, notification(sport, started), types)
+        } catch (e: SecurityException) {
+            return cutOff(e)
+        } catch (e: IllegalStateException) {
+            return cutOff(e)
+        }
+        val fresh = if (cut == null) Recorder.start(library, sport!!, Source.WATCH) else null
+        if (fresh != null) begin(fresh)
+        starting = lifecycleScope.launch {
+            val recorder = fresh ?: Recorder.resume(library, cut!!)
+            if (recorder == null) {
+                stopSelf()
+                return@launch
+            }
+            if (fresh == null) {
+                outdoors = outdoors && recorder.info.sport != Sport.STRENGTH
+                begin(recorder)
+            }
+            startExercise(recorder.info.sport)
+        }
+        return START_STICKY
+    }
+
+    /** The system doesn't let us go on from the background. Opening the app does. */
+    private fun cutOff(e: Exception): Int {
+        Log.w("Kinora", "going on", e)
+        if (may(Manifest.permission.POST_NOTIFICATIONS))
+            getSystemService(NotificationManager::class.java)
+                .notify(
+                    CUT_OFF,
+                    NotificationCompat.Builder(this, CHANNEL_NOTICED)
+                        .setSmallIcon(R.drawable.ic_launcher_monochrome)
+                        .setContentTitle(context.getString(R.string.cut_off))
+                        .setContentText(context.getString(R.string.cut_off_hint))
+                        .setContentIntent(Sources.open(this))
+                        .setAutoCancel(true)
+                        .build(),
+                )
+        stopSelf()
         return START_NOT_STICKY
     }
 
+    private fun begin(recorder: Recorder) {
+        this.recorder = recorder
+        active.value = recorder
+        getSystemService(NotificationManager::class.java).cancel(CUT_OFF)
+        // One that was cut off before and not gone on with is a workout of its own.
+        lifecycleScope.launch { Library.of(context).adopt() }
+        listen(recorder)
+        lifecycleScope.launch {
+            while (true) {
+                delay(5000)
+                recorder.expire()
+            }
+        }
+        lifecycleScope.launch {
+            recorder.live.first { it.failing }
+            Toast.makeText(context, R.string.storage_full, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // The status is public in the documentation, but lint takes its companion for internal.
+    @SuppressLint("RestrictedApi")
     private suspend fun startExercise(sport: Sport) {
         try {
             val type = sport.exercise
@@ -130,7 +211,12 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
                     )
                 )
             client.setUpdateCallback(callback)
-            client.startExercise(config.build())
+            // After a crash of the app the exercise itself is still running.
+            if (
+                client.getCurrentExerciseInfo().exerciseTrackedStatus !=
+                    ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS
+            )
+                client.startExercise(config.build())
         } catch (e: HealthServicesException) {
             Log.w("Kinora", "Health Services", e)
             listenPlainly()
@@ -157,7 +243,10 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
                             Log.w("Kinora", "flush", e)
                         }
                     }
-                if (update.exerciseStateInfo.state.isEnded) listenPlainly()
+                if (update.exerciseStateInfo.state.isEnded) {
+                    ended.complete(Unit)
+                    listenPlainly()
+                }
             }
 
             override fun onLapSummaryReceived(lapSummary: ExerciseLapSummary) = Unit
@@ -201,9 +290,11 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
 
     private fun listen(recorder: Recorder) {
         val sensors = getSystemService(SensorManager::class.java)
-        sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)?.let {
-            sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL, 10_000_000)
-        }
+        // One that wakes the watch before its memory is full, or values are lost while it sleeps.
+        val pressure =
+            sensors.getDefaultSensor(Sensor.TYPE_PRESSURE, true)
+                ?: sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
+        if (pressure != null) sensors.registerListener(this, pressure, 1_000_000, 10_000_000)
         val settings = Library.of(this).settings.data.value
         val strap = settings.strapAddress
         if (strap != null && mayUseBluetooth())
@@ -230,7 +321,7 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
      */
     @SuppressLint("MissingPermission")
     private fun listenPlainly() {
-        if (plain || recorder == null) return
+        if (plain || ending || recorder == null) return
         plain = true
         lock =
             getSystemService(PowerManager::class.java)
@@ -242,9 +333,7 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
         val sensors = getSystemService(SensorManager::class.java)
         val types = buildList {
             if (may(PERMISSION_HEART)) add(Sensor.TYPE_HEART_RATE)
-            // Two counters with different starts don't mix.
-            if (may(Manifest.permission.ACTIVITY_RECOGNITION) && steps == 0L)
-                add(Sensor.TYPE_STEP_COUNTER)
+            if (may(Manifest.permission.ACTIVITY_RECOGNITION)) add(Sensor.TYPE_STEP_COUNTER)
         }
         for (type in types) sensors.getDefaultSensor(type)?.let {
             sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
@@ -267,7 +356,12 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
             Sensor.TYPE_HEART_RATE ->
                 if (event.accuracy > SensorManager.SENSOR_STATUS_UNRELIABLE)
                     recorder?.heartRate(event.values[0].roundToInt(), Source.WATCH, at = at)
-            Sensor.TYPE_STEP_COUNTER -> recorder?.steps(event.values[0].toLong(), at)
+            Sensor.TYPE_STEP_COUNTER -> {
+                // This counter began somewhere else. Go on from what Health Services counted.
+                val total = event.values[0].toLong()
+                val start = counterStart ?: total.also { counterStart = it }
+                recorder?.steps(steps + total - start, at)
+            }
         }
     }
 
@@ -281,19 +375,31 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
         super.onDestroy()
     }
 
-    /** Gets what Health Services still holds, then lets go of it. */
+    /** Gets what Health Services still holds, then lets go of it, even when a step fails. */
     private suspend fun release() {
+        ending = true
+        starting?.cancelAndJoin()
+        // Another app or the system ended it already, or it never began.
         if (plain) return
-        try {
-            client.flush()
-            client.endExercise()
-            client.clearUpdateCallback(callback)
-        } catch (e: HealthServicesException) {
-            Log.w("Kinora", "end", e)
+        suspend fun attempt(what: String, block: suspend () -> Unit) {
+            try {
+                block()
+            } catch (e: HealthServicesException) {
+                Log.w("Kinora", what, e)
+            } catch (e: SecurityException) {
+                Log.w("Kinora", what, e)
+            }
         }
+        attempt("flush") { client.flush() }
+        attempt("end") {
+            client.endExercise()
+            // The last values come before this state.
+            withTimeoutOrNull(3000) { ended.await() }
+        }
+        attempt("callback") { client.clearUpdateCallback(callback) }
     }
 
-    private fun notification(sport: Sport): android.app.Notification {
+    private fun notification(sport: Sport?, started: Long): android.app.Notification {
         val open =
             PendingIntent.getActivity(
                 this,
@@ -304,7 +410,7 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
         val builder =
             NotificationCompat.Builder(this, CHANNEL_RECORDING)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(getString(sport.label))
+                .setContentTitle(getString(sport?.label ?: R.string.app_name))
                 .setCategory(NotificationCompat.CATEGORY_WORKOUT)
                 .setOngoing(true)
                 .setContentIntent(open)
@@ -315,7 +421,7 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
             .setStatus(
                 Status.Builder()
                     .addTemplate("#time#")
-                    .addPart("time", Status.StopwatchPart(SystemClock.elapsedRealtime()))
+                    .addPart("time", Status.StopwatchPart(started))
                     .build()
             )
             .build()
@@ -331,6 +437,7 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
     companion object {
         private const val SPORT = "sport"
         private const val NOTIFICATION = 1
+        private const val CUT_OFF = 3
         private const val LONGEST_MS = 24 * 3_600_000L
         private val active = MutableStateFlow<Recorder?>(null)
         val current: StateFlow<Recorder?> = active
@@ -344,16 +451,35 @@ class ExerciseService : LifecycleService(), SensorEventListener, LocationListene
             )
         }
 
+        /** Goes on with a workout that a crash cut off a moment ago. */
+        fun goOn(context: Context) {
+            if (active.value == null && Library.of(context).interrupted() != null)
+                context.startForegroundService(Intent(context, ExerciseService::class.java))
+        }
+
         /** Ends the workout and returns it, or null when it was thrown away. */
         suspend fun stop(context: Context, keep: Boolean): String? {
             val recorder = current.value ?: return null
-            running?.release()
-            running = null
-            val workout = if (keep) recorder.finish() else null
-            if (!keep) recorder.discard()
-            context.stopService(Intent(context, ExerciseService::class.java))
-            if (keep) WearApp.scope.launch { Sync(context.applicationContext).sendRecordings() }
-            return workout
+            // In the scope of the app: leaving the screen must not stop it half-way.
+            return WearApp.scope
+                .async {
+                    try {
+                        running?.let { withContext(Dispatchers.Main) { it.release() } }
+                        if (keep) recorder.finish()
+                        else {
+                            recorder.discard()
+                            null
+                        }
+                    } finally {
+                        running = null
+                        context.stopService(Intent(context, ExerciseService::class.java))
+                        if (keep)
+                            WearApp.scope.launch {
+                                Sync(context.applicationContext).sendRecordings()
+                            }
+                    }
+                }
+                .await()
         }
     }
 }

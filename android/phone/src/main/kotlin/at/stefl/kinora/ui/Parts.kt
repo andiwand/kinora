@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -483,8 +485,13 @@ fun PhaseBars(night: Night, modifier: Modifier = Modifier) {
 /** A labelled bar with its value, for kilometres and zones. */
 @Composable
 fun BarRow(label: String, value: String, part: Float, color: Color, labelWidth: Dp) {
-    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-        Quiet(label, Modifier.padding(end = 8.dp).then(Modifier.size(labelWidth, 22.dp)))
+    // Grows with the font of the system.
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 34.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Quiet(label, Modifier.padding(end = 8.dp).width(labelWidth * scale))
         Canvas(Modifier.weight(1f).height(18.dp)) {
             if (part > 0)
                 drawRoundRect(

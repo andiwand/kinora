@@ -123,8 +123,17 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             }
         }
 
-    fun fromPhone(values: Map<String, String>) = change { d ->
-        d.copy(
+    /** The same message again changes nothing: the watch may have a strap of its own since. */
+    fun fromPhone(values: Map<String, String>) {
+        val message = values.toSortedMap().toString().hashCode()
+        if (preferences.contains(MESSAGE) && preferences.getInt(MESSAGE, 0) == message) return
+        change { d -> d.with(values) }
+        preferences.edit { putInt(MESSAGE, message) }
+    }
+
+    private fun SettingsData.with(values: Map<String, String>): SettingsData {
+        val d = this
+        return copy(
             profile =
                 Profile(
                     values["sex"]?.let { s -> Sex.entries.firstOrNull { it.name == s } },
@@ -147,6 +156,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
 
     companion object {
         const val FILE = "settings"
+        private const val MESSAGE = "message"
         @Volatile private var instance: Settings? = null
 
         fun of(context: Context): Settings =

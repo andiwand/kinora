@@ -94,7 +94,7 @@ class CaloriesSource :
 }
 
 class FloorsSource : TextSource(R.drawable.ic_floors, R.string.source_floors, "12") {
-    override fun value(day: DayResult) = "${day.floors}"
+    override fun value(day: DayResult) = if (day.measured) "${day.floors}" else Format.NONE
 }
 
 /** The hills of the day as a picture, for the horizon of the watch face. See spec/watchface.md. */

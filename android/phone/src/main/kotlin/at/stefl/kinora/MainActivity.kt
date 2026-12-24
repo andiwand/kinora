@@ -36,6 +36,7 @@ import at.stefl.kinora.shared.palette
 import at.stefl.kinora.ui.BodyScreen
 import at.stefl.kinora.ui.DayScreen
 import at.stefl.kinora.ui.Dock
+import at.stefl.kinora.ui.GearScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LiveScreen
 import at.stefl.kinora.ui.Route
@@ -70,7 +71,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch { refresh(this@MainActivity) }
+        RecordService.goOn(this)
+        lifecycleScope.launch {
+            Library.of(this@MainActivity).adopt()
+            refresh(this@MainActivity)
+        }
     }
 
     companion object {
@@ -96,6 +101,7 @@ private fun Kinora(library: Library, start: Tab) {
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
             Route.Vo2max -> navigation.navigate("vo2max")
+            Route.Gear -> navigation.navigate("gear")
         }
     }
 
@@ -156,6 +162,7 @@ private fun Pages(
         }
         composable("settings") { SettingsScreen(library, open, back) }
         composable("strap") { StrapScreen(library, back) }
+        composable("gear") { GearScreen(library, back) }
         composable("vo2max") { Vo2maxScreen(library, back) }
     }
 }

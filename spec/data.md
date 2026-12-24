@@ -29,6 +29,9 @@ recorded the same run, that is one workout with two recordings.
 - Recordings from two devices belong together when they overlap for more than half of the shorter one and their
   sports don't contradict each other (all sports on foot fit together, and "other" fits everything).
 - Importing or syncing the same recording twice changes nothing: the ID decides.
+- Two parts of one device, because it was started again, also become one workout when a recording of the other
+  device joins them.
+- A deleted workout is hidden. Its raw files stay, and nothing new is added to it.
 
 ## Time
 
@@ -48,8 +51,9 @@ recorded the same run, that is one workout with two recordings.
 - **Positions are the exception.** Two GPS tracks have independent errors, so all their points go into one
   correction, each weighted by its accuracy.
 - **Counts are never added across devices.** Phone and watch count the same steps. In a workout the steps of
-  the watch count. In everyday life the source with more steps counts, for each quarter of an hour: the
+  the watch count, and parts of one device add up. In everyday life the source with more steps counts, for each quarter of an hour: the
   other one lay on a table.
+- **Height** comes from the barometer of one device, never of two mixed.
 - **Pauses and laps** come from the watch when both recorded.
 - **A gap is a gap.** Distance over a short loss of GPS may be estimated and is marked so. Heart rate
   is never invented.
@@ -91,7 +95,13 @@ m <ms> PAUSE | RESUME | LAP | END
 
 `<ms>` counts from the start. Sources are `s` strap, `w` watch, `p` phone, `i` imported. Samples are not
 always in order: a watch with its screen off delivers them in bundles, each with its own time. A
-recording without `END` was cut off and ends with its last sample; the app takes it in at its next start.
+recording without `END` was cut off.
+
+**After a crash** the app goes on with the same file when Android starts it again or the user opens it, if the last
+sample is less than 30 minutes old. The time in between counts, what happened in it is missing. A cut-off
+recording that is older ends with its last sample and is taken in.
+
+A live value is shown only while it is fresh. When the sensor falls silent, it becomes a dash.
 
 ## Everyday life
 
@@ -99,9 +109,10 @@ Stored by the minute and source: steps, floors, metres, energy and heart rate. A
 nobody measured.
 
 - **Moving minutes** have 60 steps or more, or a heart rate from 60 % of the maximum on.
+- **A day** ends at the next local midnight, so it has 23 or 25 hours when the clocks change.
 - **Energy** is the resting energy (Mifflin–St Jeor) for the day so far, and what the watch measured above it.
   Without a watch: half a kilocalorie per kilogram and kilometre on foot.
-- **Resting heart rate** is the calmest half hour of a day without steps.
+- **Resting heart rate** is the calmest half hour without steps, of that day only.
 - **Unnoticed walks and runs:** ten minutes and more of moving, with stops of up to two minutes. From 140 steps
   per minute on it is a run. The app asks; it never adds a workout by itself.
 
@@ -110,7 +121,7 @@ Before any device has counted something, the day is shown as a dash, not as zero
 ## Sleep
 
 When and how long comes from the watch, which tells asleep from awake; interruptions of up to 45 minutes belong
-to the night. The user's correction wins over everything. The phases are **our own estimate**, in steps of
+to the night, and count as awake. Nothing longer than 16 hours is taken for a night. The user's correction wins over everything. The phases are **our own estimate**, in steps of
 five minutes: awake with movement, deep with a slow and calm heart in the first three quarters, dream with a
 fast or restless one after the first part, light otherwise. Heart rate in fewer than half of the
 steps gives no phases at all. Studies reach about 60 to 70 % agreement with a sleep laboratory this
@@ -128,6 +139,21 @@ way.
 | Race times | From VO2max (Daniels and Gilbert) |
 | Variability | RMSSD of the beat-to-beat intervals of a strap, or the nightly value from Health Connect |
 
+## Shoes and bikes
+
+The distance of shoes or a bike is what the user entered for the time before, plus the corrected distance of its workouts
+that aren't deleted. It is added up when shown, never stored.
+
+- A new workout gets the shoes or bike that is the default for its sport, if it was in use on that day. A sport has one
+  default at most. The user can choose another one, or none, for each workout.
+- Adding shoes, or changing their first day or their sports, gives them the workouts since that day that have none yet.
+  Workouts of shoes that were removed have none, and stay so.
+- Shoes have a usual life: running shoes 500 to 800 km, racing shoes 250 to 500 km, hiking shoes 800 to 1600 km. From
+  the lower end on the app says to have a look, from the upper end on that they are past it. The ranges are what makers and
+  shops commonly say, and they disagree; weight, style and ground matter more. With a limit of the user's own, the
+  look begins at 80 % of it.
+- A bike has no such number, because its parts wear out one by one.
+
 ## Sync
 
 Phone and watch talk over the Wearable Data Layer, which keeps everything until the other one has it.
@@ -137,9 +163,12 @@ Phone and watch talk over the Wearable Data Layer, which keeps everything until 
 - **The day** goes to the phone at most every 15 minutes, as whole columns that replace the old ones.
 - **The settings** (profile, goals, strap) go from the phone to the watch.
 
-Receiving anything twice changes nothing.
+Receiving anything twice changes nothing. At every start the phone also looks for what arrived while it wasn't
+running. What has been taken in is cleared away, days after three days. One damaged item doesn't hold up the others.
 
 ## Backup
 
 A ZIP file with the database, the settings and all raw files, not encrypted. Restoring replaces everything,
-after the whole file has been unpacked and checked.
+after the whole file has been unpacked and checked: the app's own database must be able to open it, and the
+recordings its workouts need must be there. The swap happens at the next start, before anything is open, so a
+crash in between leaves either the old data or the new.

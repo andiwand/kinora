@@ -37,8 +37,9 @@ class WearApp : Application() {
             )
         scope.launch {
             // A workout that was cut off is still on the disk.
-            Library.of(context).adopt(ExerciseService.current.value?.info?.id)
+            Library.of(context).adopt()
             Passive.register(context)
+            Sync(context).catchUp()
             Sync(context).sendRecordings()
         }
     }
@@ -59,6 +60,7 @@ class BootReceiver : BroadcastReceiver() {
             return
         val pending = goAsync()
         WearApp.scope.launch {
+            if (intent.action == Intent.ACTION_BOOT_COMPLETED) Passive.closeSleep(context)
             Passive.register(context)
             pending.finish()
         }

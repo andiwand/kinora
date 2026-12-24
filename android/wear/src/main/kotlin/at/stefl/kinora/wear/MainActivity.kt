@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.lifecycleScope
+import androidx.wear.compose.foundation.LocalAmbientModeManager
+import androidx.wear.compose.foundation.rememberAmbientModeManager
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.LocalContentColor
@@ -49,7 +51,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ExerciseService.goOn(this)
         lifecycleScope.launch {
+            Library.of(this@MainActivity).adopt()
+            Sync(this@MainActivity).sendRecordings()
             Passive.register(this@MainActivity)
             Library.of(this@MainActivity).review()
             Sync(this@MainActivity).sendDays()
@@ -78,7 +83,11 @@ private fun WatchTheme(content: @Composable () -> Unit) {
                 onSurfaceVariant = p.quiet,
             )
     ) {
-        CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.text) {
+        CompositionLocalProvider(
+            LocalPalette provides p,
+            LocalContentColor provides p.text,
+            LocalAmbientModeManager provides rememberAmbientModeManager(),
+        ) {
             AppScaffold { content() }
         }
     }

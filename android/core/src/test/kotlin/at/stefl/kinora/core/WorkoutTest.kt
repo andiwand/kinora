@@ -210,4 +210,48 @@ class WorkoutTest {
         assertNull(readExchange("not xml".byteInputStream()))
         assertNull(readExchange("<gpx/>".byteInputStream()))
     }
+
+    private fun part(id: String, source: Source, minute: Int, minutes: Int, hectopascal: Double) =
+        Recording(
+            RecordingInfo(id, source, Sport.RUN, minute * 60_000L, "Z"),
+            emptyList(),
+            mapOf(
+                Stream.STEPS to (0..minutes).map { Sample(it * 60_000L, it * 160.0, source) },
+                Stream.PRESSURE to
+                    (0..minutes * 60).map { Sample(it * 1000L, hectopascal, source) },
+            ),
+            listOf(Mark(minutes * 60_000L, MarkType.END)),
+        )
+
+    @Test
+    fun aWatchThatStartedAgainCountsOn() {
+        val merged =
+            merge(
+                listOf(
+                    part("b", Source.WATCH, 27, 33, 1000.0),
+                    part("p", Source.PHONE, 0, 60, 1001.0),
+                    part("a", Source.WATCH, 1, 24, 1000.0),
+                )
+            )
+        val result = analyse(merged, profile, 2026)
+        assertEquals((24 + 33) * 160, result.steps)
+        assertEquals(60 * 60_000L, result.durationMs)
+        // Two barometers never agree, and that is no climb.
+        assertEquals(0.0, result.climbed!!, 0.01)
+    }
+
+    @Test
+    fun gpxInventsNoHeartRate() {
+        val heart = (0..200).map { Sample(it * 1000L, 150.0, Source.STRAP) }
+        val recording =
+            Recording(
+                RecordingInfo("x", Source.PHONE, Sport.RUN, 0, "Z"),
+                line(900, 3.0),
+                mapOf(Stream.HEART_RATE to heart),
+                listOf(Mark(900_000, MarkType.END)),
+            )
+        val gpx = writeGpx("x", recording.info, analyse(recording, profile, 2026))
+        val beats = Regex("<gpxtpx:hr>").findAll(gpx).count()
+        assertTrue("$beats", beats in 195..235)
+    }
 }

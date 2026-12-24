@@ -4,6 +4,10 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+Not tried with real devices yet: everything below was tested on emulators, with made-up data.
+
+- Shoes and bikes: add yours, and Kinora adds up the kilometres. For shoes it says when they are near
+  the end of their usual life.
 - A website, with a page about privacy.
 - A workout can be recorded even when you refuse every permission. What is missing shows as a dash.
 - The watch face: the time, the date, weather, heart rate, steps with the goal as a ring, calories,
@@ -16,7 +20,10 @@ What changed for people who use Kinora, newest first.
 - Workouts open with a map, curves for pace, heart rate and height, kilometres and zones. The GPS
   track is corrected, and the original is kept.
 - Heart rate straps like the Polar Verity Sense, RENPHO scales read directly over Bluetooth, Health
-  Connect, import of GPX and TCX files (whole exports of Strava and Google too), backups, and a widget.
+  Connect, import of GPX and TCX files, one by one or many in a ZIP, backups, and a widget. FIT files
+  can't be read yet.
+- A workout goes on by itself when the app crashes. If it can't, a message says so, and opening the app
+  continues it.
 - The watch app records workouts all by itself, with GPS, heart rate and a strap of its own if you
   like, and with the same screens for each sport. It counts the day, notices walks and runs,
   estimates sleep, and has a tile.
