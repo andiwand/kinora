@@ -6,6 +6,8 @@ What changed for people who use Kinora, newest first.
 
 Not tried with real devices yet: everything below was tested on emulators, with made-up data.
 
+- Walks, runs and rides of ten minutes and more become workouts even when you didn't press start,
+  without a route. For a ride you can enter the distance. Delete what you don't want, or switch it off in the settings to be asked first.
 - Shoes and bikes: add yours, and Kinora adds up the kilometres. For shoes it says when they are near
   the end of their usual life.
 - A website, with a page about privacy.

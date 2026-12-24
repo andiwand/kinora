@@ -18,6 +18,8 @@ data class SettingsData(
     val splitBuzz: Boolean = true,
     val splitVoice: Boolean = false,
     val onlineMap: Boolean = true,
+    /** Walks and runs nobody recorded become workouts without a question. */
+    val addNoticed: Boolean = true,
     val strapAddress: String? = null,
     val strapName: String? = null,
     val scaleAddress: String? = null,
@@ -68,6 +70,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 flag("splitBuzz", d.splitBuzz),
                 flag("splitVoice", d.splitVoice),
                 flag("onlineMap", d.onlineMap),
+                flag("addNoticed", d.addNoticed),
                 preferences.getString("strapAddress", null),
                 preferences.getString("strapName", null),
                 preferences.getString("scaleAddress", null),
@@ -93,6 +96,7 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putBoolean("splitBuzz", d.splitBuzz)
             putBoolean("splitVoice", d.splitVoice)
             putBoolean("onlineMap", d.onlineMap)
+            putBoolean("addNoticed", d.addNoticed)
             putString("strapAddress", d.strapAddress)
             putString("strapName", d.strapName)
             putString("scaleAddress", d.scaleAddress)

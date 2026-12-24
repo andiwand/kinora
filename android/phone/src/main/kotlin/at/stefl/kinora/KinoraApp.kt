@@ -73,8 +73,10 @@ class KinoraApp : Application() {
 suspend fun refresh(context: Context) {
     val library = Library.of(context)
     PhoneSteps.read(context)
+    Rides.listen(context)
     if (library.settings.data.value.healthConnect) HealthDoor(context).exchange()
     library.review()
+    library.addNoticed()
     TodayWidget().updateAll(context)
 }
 

@@ -281,7 +281,9 @@ class Library private constructor(context: Context) {
     }
 
     suspend fun merged(workout: String): Recording? {
-        val parts = store.recordingsOf(workout).mapNotNull { read(it.id) }
+        val all = store.recordingsOf(workout).mapNotNull { read(it.id) }
+        // What was recorded knows better than what was only noticed.
+        val parts = all.filter { !it.info.noticed }.ifEmpty { all }
         if (parts.isEmpty()) return null
         val merged = merge(parts)
         val row = store.workout(workout)
@@ -341,11 +343,13 @@ class Library private constructor(context: Context) {
         store.workouts().forEach { recalculate(it.id) }
     }
 
-    suspend fun rename(id: String, title: String?, sport: Sport) = said {
+    /** @param metres only counts where no distance was measured. */
+    suspend fun rename(id: String, title: String?, sport: Sport, metres: Double? = null) = said {
         val row = store.workout(id) ?: return@said
         store.putWorkout(
             row.copy(
                 title = title?.trim()?.ifEmpty { null },
+                metres = metres ?: row.metres,
                 sport = sport.name,
                 sportEdited = row.sportEdited || row.sport != sport.name,
                 gear = if (stillFits(row.gear, sport)) row.gear else gearFor(sport, row.startedAt),
@@ -583,6 +587,24 @@ class Library private constructor(context: Context) {
         }
     }
 
+    /** A ride somebody noticed. A stop of up to ten minutes doesn't end it. */
+    suspend fun noticeRide(from: Long, to: Long) = lock.withLock {
+        val before = store.openRide(from - 10)?.takeIf { it.start <= from }
+        // Rough ground looks like steps.
+        store.withdrawDetected(from, to, Sport.RIDE.name)
+        if (before != null) store.extendDetected(before.start, maxOf(before.stop, to))
+        else store.addDetected(DetectedRow(from, to, Sport.RIDE.name, 0, 0.0))
+    }
+
+    /**
+     * Makes workouts of the walks and runs that were noticed, unless the user wants to be asked. It
+     * waits half an hour for a recording, or for the heart rate from the watch.
+     */
+    suspend fun addNoticed() {
+        if (!settings.data.value.addNoticed) return
+        for (row in store.openDetected(nowMinute() - 2 * 24 * 60, nowMinute() - 30)) keep(row)
+    }
+
     /**
      * Turns a walk nobody recorded into a workout, from the minutes. It has no route. When a
      * recording of it arrived in the meantime, that one is the workout.
@@ -611,12 +633,13 @@ class Library private constructor(context: Context) {
                 ?.let {
                     heart += Sample(time, it.toDouble(), Source.WATCH)
                 }
+            if (detected.sport == Sport.RIDE.name) continue
             sum += group.maxOf { it.steps }
             steps += Sample(time + 60_000, sum.toDouble(), Source.WATCH)
         }
         val info =
             RecordingInfo(
-                "detected-${detected.start}",
+                RecordingInfo.NOTICED + detected.start,
                 Source.WATCH,
                 Sport.valueOf(detected.sport),
                 start,

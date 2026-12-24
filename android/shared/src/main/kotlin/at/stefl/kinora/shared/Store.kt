@@ -258,8 +258,11 @@ interface Store {
     @Query("SELECT MAX(minute) FROM minute WHERE source = :source")
     suspend fun lastMinute(source: String): Long?
 
-    @Query("UPDATE detected SET answer = 3 WHERE answer = 0 AND start < :to AND stop > :from")
-    suspend fun withdrawDetected(from: Long, to: Long)
+    @Query(
+        "UPDATE detected SET answer = 3 WHERE answer = 0 AND start < :to AND stop > :from " +
+            "AND sport != :except"
+    )
+    suspend fun withdrawDetected(from: Long, to: Long, except: String = "")
 
     @Query("UPDATE recording SET delivered = 1 WHERE id = :id") suspend fun setDelivered(id: String)
 
@@ -304,11 +307,30 @@ interface Store {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addDetected(row: DetectedRow)
 
-    @Query("SELECT * FROM detected WHERE start < :to AND stop > :from")
+    // A ride shorter than ten minutes may still go on after a stop, and is no workout yet.
+    @Query("SELECT * FROM detected WHERE start < :to AND stop > :from AND stop - start >= 10")
     suspend fun detectedBetween(from: Long, to: Long): List<DetectedRow>
 
-    @Query("SELECT * FROM detected WHERE answer = 0 AND start >= :from ORDER BY start DESC")
+    @Query(
+        "SELECT * FROM detected WHERE answer = 0 AND start >= :from AND stop - start >= 10 " +
+            "ORDER BY start DESC"
+    )
     fun watchOpenDetected(from: Long): Flow<List<DetectedRow>>
+
+    @Query(
+        "SELECT * FROM detected WHERE answer = 0 AND start >= :from AND stop <= :to " +
+            "AND stop - start >= 10"
+    )
+    suspend fun openDetected(from: Long, to: Long): List<DetectedRow>
+
+    @Query(
+        "SELECT * FROM detected WHERE sport = 'RIDE' AND answer = 0 AND stop >= :after " +
+            "ORDER BY start DESC LIMIT 1"
+    )
+    suspend fun openRide(after: Long): DetectedRow?
+
+    @Query("UPDATE detected SET stop = :stop WHERE start = :start")
+    suspend fun extendDetected(start: Long, stop: Long)
 
     @Query("UPDATE detected SET answer = :answer WHERE start = :start")
     suspend fun answer(start: Long, answer: Int)

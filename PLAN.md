@@ -87,7 +87,10 @@ What follows from it:
 - Steps and GPS together: steps carry the pace through tunnels and for the live display, GPS calibrates the stride
 - Align the clocks of two recordings by what both saw
 - Elevation from a terrain model. almucantar already reads Copernicus tiles
-- Detect rides too. Correct start and end of what was detected
+- A route and a distance for walks, runs and rides nobody started: begin with GPS on the watch when it notices one. It needs the location in
+  the background, and battery; to be measured
+- Heart rate that arrives after a noticed workout was made should still get into it
+- Correct start and end of what was detected
 - Recovery from resting heart rate, variability and sleep against one's own normal
 - Running form: stride, pace corrected for slope, drift of heart rate against pace
 - If Google's sleep phases can be read, show them beside ours
@@ -96,6 +99,8 @@ What follows from it:
 ### 3. Use it every day
 
 - Editing: cut a workout, split and join
+- One device shows what the other records, with pause, lap and stop on both. The one that was started records and
+  decides; when the connection breaks it just goes on. To be measured: what it costs in battery
 - Auto-pause, spoken splits on the watch, choosing the pages while training
 - Week, month and year for everything; streaks
 - The parts of a bike: chain, tyres, brake pads, each with its own distance

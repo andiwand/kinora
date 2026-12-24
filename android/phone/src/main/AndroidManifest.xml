@@ -91,6 +91,10 @@
         </service>
 
         <receiver
+            android:name=".RideReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".TodayWidgetReceiver"
             android:exported="false"
             android:label="@string/widget">

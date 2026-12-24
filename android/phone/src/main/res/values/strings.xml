@@ -310,4 +310,10 @@
         <item quantity="other">%1$d rides</item>
     </plurals>
     <string name="km_whole">%1$s km</string>
+    <string name="add_noticed">Add workouts by itself</string>
+    <string name="add_noticed_hint">Walks, runs and rides of ten minutes and more, even when you didn\'t press start. You can delete them. Off: Kinora asks.</string>
+    <string name="origin_noticed">Nobody pressed start: Kinora noticed it from how you moved, so it has no route. You can enter the distance under Edit, or delete it if it was no workout.</string>
+    <string name="distance_km">Distance (km)</string>
+    <string name="was_ride">Was that a ride?</string>
+    <string name="detected_ride">%1$s, %2$d min</string>
 </resources>

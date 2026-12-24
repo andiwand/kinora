@@ -396,21 +396,31 @@ private fun DetectedCards(library: Library, open: (Route) -> Unit) {
         library.store.watchOpenDetected(nowMinute() - 2 * 24 * 60)
     }
         .collectAsState(emptyList())
+    val settings by library.settings.data.collectAsState()
+    if (settings.addNoticed) return
     val scope = rememberCoroutineScope()
     found.firstOrNull()?.let { row ->
         Card(Modifier.fillMaxWidth()) {
             Text(
-                if (row.sport == Sport.RUN.name) stringResource(R.string.was_run)
+                if (row.sport == Sport.RIDE.name) stringResource(R.string.was_ride)
+                else if (row.sport == Sport.RUN.name) stringResource(R.string.was_run)
                 else stringResource(R.string.was_walk),
                 style = Type.title,
             )
             Quiet(
-                stringResource(
-                    R.string.detected_detail,
-                    clockOf(row.start),
-                    (row.stop - row.start).toInt(),
-                    Format.count(row.steps),
-                )
+                if (row.steps == 0)
+                    stringResource(
+                        R.string.detected_ride,
+                        clockOf(row.start),
+                        (row.stop - row.start).toInt(),
+                    )
+                else
+                    stringResource(
+                        R.string.detected_detail,
+                        clockOf(row.start),
+                        (row.stop - row.start).toInt(),
+                        Format.count(row.steps),
+                    )
             )
             FlowRow(
                 Modifier.padding(top = 14.dp),

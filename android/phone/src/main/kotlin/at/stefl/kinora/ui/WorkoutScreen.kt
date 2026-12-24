@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
@@ -377,6 +379,11 @@ private fun Zones(result: WorkoutResult) {
 /** Every number says which sensor it came from. */
 @Composable
 private fun Origin(result: WorkoutResult, parts: List<RecordingRow>) {
+    if (parts.isNotEmpty() && parts.all { it.info().noticed })
+        return Quiet(
+            stringResource(R.string.origin_noticed),
+            Modifier.padding(horizontal = 12.dp),
+        )
     val names = parts.mapNotNull { Source.of(it.source[0]) }.distinct().map { sourceName(it) }
     val heart =
         result.heartRateSource?.let { stringResource(R.string.origin_heart, sourceName(it)) }
@@ -412,6 +419,11 @@ private fun sourceName(source: Source) =
 private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () -> Unit) {
     var name by remember { mutableStateOf(row.title.orEmpty()) }
     var sport by remember { mutableStateOf(row.kind) }
+    // Without a route the user may know the distance better.
+    val typed = row.shape.isEmpty()
+    var far by remember {
+        mutableStateOf(if (row.metres > 0) "${(row.metres / 10).roundToInt() / 100.0}" else "")
+    }
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = onDone,
@@ -425,6 +437,15 @@ private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () ->
                     label = { Text(stringResource(R.string.title)) },
                     singleLine = true,
                 )
+                if (typed)
+                    OutlinedTextField(
+                        far,
+                        { far = it },
+                        Modifier.padding(top = 8.dp),
+                        label = { Text(stringResource(R.string.distance_km)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    )
                 Row(
                     Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()),
                     Arrangement.spacedBy(8.dp),
@@ -440,7 +461,13 @@ private fun Edit(library: Library, row: WorkoutRow, title: String, onDone: () ->
         confirmButton = {
             TextButton({
                 scope.launch {
-                    library.rename(row.id, name, sport)
+                    val km = far.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..2000.0 }
+                    library.rename(
+                        row.id,
+                        name,
+                        sport,
+                        if (typed && km != null) km * 1000 else null,
+                    )
                     onDone()
                 }
             }) {

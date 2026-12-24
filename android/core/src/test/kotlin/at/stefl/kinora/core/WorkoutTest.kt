@@ -4,6 +4,7 @@ import java.util.Random
 import kotlin.math.abs
 import kotlin.math.cos
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -253,5 +254,16 @@ class WorkoutTest {
         val gpx = writeGpx("x", recording.info, analyse(recording, profile, 2026))
         val beats = Regex("<gpxtpx:hr>").findAll(gpx).count()
         assertTrue("$beats", beats in 195..235)
+    }
+
+    @Test
+    fun aRecordingBelongsToTheWalkThatWasNoticed() {
+        val start = 1_800_000_000_000
+        val noticed = RecordingInfo("detected-30000000", Source.WATCH, Sport.WALK, start, "UTC")
+        val recorded = RecordingInfo("a", Source.WATCH, Sport.RUN, start + 60_000, "UTC")
+        assertTrue(noticed.noticed)
+        assertTrue(sameWorkout(noticed, 1_800_000, recorded, 1_700_000))
+        assertFalse(sameWorkout(recorded.copy(id = "b"), 1_800_000, recorded, 1_700_000))
+        assertFalse(sameWorkout(noticed, 1_800_000, recorded.copy(sport = Sport.RIDE), 1_700_000))
     }
 }

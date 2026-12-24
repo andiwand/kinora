@@ -134,6 +134,10 @@ class DemoReceiver : BroadcastReceiver() {
         library.saveGear(
             GearRow("g3", "BIKE", "Gravel bike", day - 900, 4_260_000.0, sports = "RIDE")
         )
+        // Nobody pressed start, and there was a stop on the way.
+        val ride = LocalDate.now().minusDays(1).firstMinute() + 17 * 60 + 5
+        library.noticeRide(ride, ride + 14)
+        library.noticeRide(ride + 19, ride + 41)
         library.recalculateAll()
     }
 

@@ -176,7 +176,7 @@ fun merge(recordings: List<Recording>): Recording {
 fun sameWorkout(a: RecordingInfo, aMs: Long, b: RecordingInfo, bMs: Long): Boolean {
     if (a.id == b.id) return true
     // The same device can't do two workouts at once, but it can be restarted.
-    if (a.source == b.source) return false
+    if (a.source == b.source && !a.noticed && !b.noticed) return false
     val foot = setOf(Sport.RUN, Sport.WALK, Sport.HIKE)
     val fits =
         a.sport == b.sport ||

@@ -65,7 +65,15 @@ data class RecordingInfo(
     /** UTC in milliseconds. All other times count from here. */
     val startedAt: Long,
     val zone: String,
-)
+) {
+    /** Nobody pressed record: it was put together from the steps of the day. */
+    val noticed: Boolean
+        get() = id.startsWith(NOTICED)
+
+    companion object {
+        const val NOTICED = "detected-"
+    }
+}
 
 /** What one device captured in one workout. Never changed after the end. */
 data class Recording(

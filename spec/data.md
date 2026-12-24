@@ -113,8 +113,13 @@ nobody measured.
 - **Energy** is the resting energy (Mifflin–St Jeor) for the day so far, and what the watch measured above it.
   Without a watch: half a kilocalorie per kilogram and kilometre on foot.
 - **Resting heart rate** is the calmest half hour without steps, of that day only.
+- **Rides nobody recorded** are recognised by Google Play services on the phone, from its motion. A stop of up to ten
+  minutes doesn't end one. They have a time and the heart rate of the watch, but no distance: the user can enter it.
+  From ten minutes on they are treated like the walks below.
 - **Unnoticed walks and runs:** ten minutes and more of moving, with stops of up to two minutes. From 140 steps
-  per minute on it is a run. The app asks; it never adds a workout by itself.
+  per minute on it is a run. Half an hour after the end the phone makes a workout of it, without a route, and says so on
+  its page. The user can delete it, and it doesn't come back; or have the app ask first. When a recording of the
+  same time arrives later, it takes over the workout, and what was noticed no longer counts.
 
 Before any device has counted something, the day is shown as a dash, not as zero steps.
 

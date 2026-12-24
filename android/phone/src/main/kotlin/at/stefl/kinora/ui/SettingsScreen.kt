@@ -166,6 +166,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
         }
         Card(Modifier.fillMaxWidth()) {
             Toggle(
+                stringResource(R.string.add_noticed),
+                stringResource(R.string.add_noticed_hint),
+                settings.addNoticed,
+            ) { on ->
+                library.settings.change { it.copy(addNoticed = on) }
+            }
+            Toggle(
                 stringResource(R.string.online_map),
                 if (BuildConfig.GOOGLE_MAPS) stringResource(R.string.map_google)
                 else stringResource(R.string.map_open),
