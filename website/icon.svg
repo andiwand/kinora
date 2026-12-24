@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="18" y2="66"><stop stop-color="#BFDDDC"/><stop offset="1" stop-color="#F3F7F1"/></linearGradient>
+    <linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="66" y2="96"><stop stop-color="#3E8E92"/><stop offset="1" stop-color="#1A545D"/></linearGradient>
+    <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="37" y2="66"><stop stop-color="#2F7F84"/><stop offset="1" stop-color="#17505A"/></linearGradient>
+    <clipPath id="r"><rect x="18" y="18" width="72" height="72" rx="17"/></clipPath>
+  </defs>
+  <g clip-path="url(#r)">
+    <path fill="url(#a)" d="M0,0H108V66H0Z"/>
+    <path fill="url(#b)" d="M0,66H108V108H0Z"/>
+    <circle cx="67" cy="42" r="9" fill="#F6A85F"/>
+    <path fill="url(#c)" d="M0,66C10,66 18,65 26,56C32,49 36,37 43,37C50,37 53,50 59,55C63,58 66,53 71,53C78,53 82,65 92,66H108V66.5H0Z"/>
+    <path d="M59,72H75M63,77.5H71" stroke="#FFE0B4" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

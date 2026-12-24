@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy · Kinora</title>
+<meta name="description" content="Kinora collects nothing. Your health data stays on your devices until you send it somewhere.">
+<meta name="theme-color" content="#FBFCF8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#071A1E" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:title" content="Privacy · Kinora">
+<meta property="og:description" content="Kinora collects nothing. Your health data stays on your devices until you send it somewhere.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://andiwand.github.io/kinora/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<nav class="top"><a class="brand" href="../"><img src="../icon.svg" width="30" height="30" alt="">Kinora</a>
+<div class="links"><a href="../#train">Training</a><a href="../#watch">Watch</a><a href="../privacy/">Privacy</a><a href="https://github.com/andiwand/kinora">Source</a></div></nav>
+<main id="main" class="wrap doc">
+<h1>Kinora collects nothing.</h1>
+<p class="lead">Last changed on 24 December 2026.</p>
+<p>Kinora is an open-source fitness and health app for Android phones and Wear OS watches. It has no server, no account, no analytics, no advertising and no crash reporting.</p>
+<h2>What stays on your devices</h2>
+<ul><li>Everything Kinora records: position, heart rate, steps, floors, sleep and workouts.</li>
+<li>What you enter: sex, year of birth, height, weight and your goals. They are used for calculating energy, zones and fitness, and all of them can stay empty.</li>
+<li>Kinora is excluded from Android's cloud backup.</li></ul>
+<h2>What leaves them, and where to</h2>
+<ul><li><b>Between your phone and your watch:</b> workouts, the day and your settings, through Google's Wearable Data Layer.</li>
+<li><b>The map behind a route</b> is loaded from OpenFreeMap, or from Google when the app was built for Google Maps. They see the area you look at and your internet address, not the route itself. You can switch the map off in the settings; then only the path is drawn, and nothing is loaded.</li>
+<li><b>Health Connect,</b> only if you switch it on: your workouts and weights go into it, and other apps you allow there can read them. Kinora reads weight, body fat, sleep and heart rate variability from it.</li>
+<li><b>Files</b> you export or back up go where you choose. A backup is not encrypted, so keep it somewhere safe.</li></ul>
+<p>The weather on the watch face comes from the watch's own weather service. Kinora doesn't ask for it.</p>
+<h2>Permissions</h2>
+<table><tr><th>Location</th><td>The route, distance and pace while you record.</td></tr>
+<tr><th>Physical activity</th><td>Steps and floors.</td></tr>
+<tr><th>Heart rate</th><td>On the watch, also in the background, for the day and the night.</td></tr>
+<tr><th>Nearby devices</th><td>Heart rate straps and scales over Bluetooth.</td></tr>
+<tr><th>Notifications</th><td>To show a workout under way, and to offer to record a walk.</td></tr>
+<tr><th>Internet</th><td>Only for the map.</td></tr></table>
+<p>Kinora works without any of them, just with less to show.</p>
+<h2>Deleting</h2><p>Removing the app deletes everything it stored on that device.</p>
+<h2>Questions</h2><p>Open an issue at <a href="https://github.com/andiwand/kinora/issues">github.com/andiwand/kinora</a>. The source code shows exactly what the app does.</p>
+</main>
+<footer><div class="wrap"><p><b>Kinora</b> is open source under the MIT licence. It is not a medical device.</p>
+<p><a href="../privacy/">Privacy</a><a href="https://github.com/andiwand/kinora/blob/main/CHANGELOG.md">Changes</a><a href="https://github.com/andiwand/kinora/blob/main/spec/data.md">How it calculates</a><a href="https://github.com/andiwand/kinora">GitHub</a></p>
+<p class="small">The pictures show made-up data. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, by <a href="https://openfreemap.org">OpenFreeMap</a>.</p></div></footer>
+</body>
+</html>

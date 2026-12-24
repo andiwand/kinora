@@ -1,0 +1,62 @@
+# The website (website/): plain HTML and CSS, no build step. On main, it goes to GitHub Pages
+# (source: GitHub Actions) at https://andiwand.github.io/kinora/.
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/website.yml"]
+  pull_request:
+    paths: ["website/**", ".github/workflows/website.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check the links
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      # Every local href and src of a page must name a file of the site.
+      - name: Check the local links
+        run: |
+          python3 - <<'EOF'
+          import pathlib, re, sys
+          site = pathlib.Path("website")
+          bad = []
+          for page in site.rglob("*.html"):
+              if page.name == "404.html":
+                  continue
+              for ref in re.findall(r'(?:href|src)="([^"#:]+)(?:#[^"]*)?"', page.read_text()):
+                  if ref.startswith("/"):
+                      continue
+                  target = (page.parent / ref).resolve()
+                  if target.is_dir():
+                      target = target / "index.html"
+                  if not target.exists():
+                      bad.append(f"{page}: {ref}")
+          print("\n".join(bad) or "all local links work")
+          sys.exit(1 if bad else 0)
+          EOF
+
+  pages:
+    name: GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: website
+      - id: deploy
+        uses: actions/deploy-pages@v4
