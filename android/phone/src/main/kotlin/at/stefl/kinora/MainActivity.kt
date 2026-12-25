@@ -4,8 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,7 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -163,7 +169,10 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
 
     val asked by wish.collectAsState()
     // The answer may be wanted before anything is allowed.
-    if (!settings.welcomed && asked == Route.Privacy) return PrivacyScreen { wish.value = null }
+    if (!settings.welcomed && asked == Route.Privacy) {
+        BackHandler { wish.value = null }
+        return PrivacyScreen { wish.value = null }
+    }
     if (!settings.welcomed) return WelcomeScreen(library)
     recorder?.let { running ->
         return LiveScreen(library, running) { finished = it }
@@ -184,6 +193,21 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
 
 private const val MAIN = "main"
 
+private typealias Turn = AnimatedContentTransitionScope<NavBackStackEntry>
+
+private val SLIDE = tween<IntOffset>(320)
+
+// A page comes in from the side and leaves to the same side, over the one below, which moves a
+// little. The swipe back, the button and the arrow all look the same. Without this the library
+// fades for the arrow and shrinks the page for the swipe, which looks like closing the app.
+private fun Turn.pageIn() = slideIntoContainer(SlideDirection.Start, SLIDE)
+
+private fun Turn.pageOut() = slideOutOfContainer(SlideDirection.End, SLIDE)
+
+private fun Turn.belowIn() = slideIntoContainer(SlideDirection.End, SLIDE) { it / 4 }
+
+private fun Turn.belowOut() = slideOutOfContainer(SlideDirection.Start, SLIDE) { it / 4 }
+
 @Composable
 private fun Pages(
     library: Library,
@@ -193,8 +217,20 @@ private fun Pages(
     open: (Route) -> Unit,
 ) {
     val back: () -> Unit = { navigation.popBackStack() }
-    NavHost(navigation, MAIN, Modifier.fillMaxSize().background(palette.background)) {
+    NavHost(
+        navigation,
+        MAIN,
+        Modifier.fillMaxSize().background(palette.background),
+        enterTransition = { pageIn() },
+        exitTransition = { belowOut() },
+        popEnterTransition = { belowIn() },
+        popExitTransition = { pageOut() },
+        predictivePopEnterTransition = { belowIn() },
+        predictivePopExitTransition = { pageOut() },
+    ) {
         composable(MAIN) {
+            // The first page is the day. Only from there back leaves the app.
+            BackHandler(tab != Tab.DAY) { open(Route.Main(Tab.DAY)) }
             // The pages scroll below the dock, and end above it.
             val bottom =
                 (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp)
