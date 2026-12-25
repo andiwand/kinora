@@ -126,9 +126,8 @@ What follows from it:
 - Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
 - Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
-- **Google Play:** signing, workflows, listings and store pictures are there (AGENTS.md, Releasing). Open: create the two apps in the
-  Play Console, fill in the forms (`android/fastlane/play-console.md`), record the videos for the foreground services, invite the
-  service account, then the first release. Then move the real devices over, with a backup first
+- **Google Play:** 0.1.1 of both apps was sent to Google for review on 2026-12-25, for everyone, and goes public by itself once
+  approved. Open: the answer of the review. Then move the real devices over, with a backup first (AGENTS.md, Releasing)
 
 ### 5. Import, backup and server
 

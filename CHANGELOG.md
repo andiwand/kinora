@@ -2,7 +2,7 @@
 
 What changed for people who use Kinora, newest first.
 
-## Unreleased
+## 0.1.1
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
