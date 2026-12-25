@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.HealthDoor
+import at.stefl.kinora.KinoraApp
 import at.stefl.kinora.R
 import at.stefl.kinora.Scale
 import at.stefl.kinora.ScaleEvent
@@ -242,7 +243,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
 /** What not everybody's devices measure. Without a value there is no tile. */
 @Composable
 private fun Measured(library: Library, open: (Route) -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val from = remember(today) { today.minusDays(89) }
     val known =
         listOf(
@@ -351,10 +352,12 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     var reading by remember { mutableStateOf<ScaleReading?>(null) }
     var found by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
     val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
+    val bluetooth = bluetoothOn()
 
-    LaunchedEffect(permission.granted) {
-        if (!permission.granted) return@LaunchedEffect
+    LaunchedEffect(permission.granted, bluetooth) {
+        if (!permission.granted || !bluetooth) return@LaunchedEffect
         Scale(context, library.profile()).weigh(settings.scaleAddress).collect { event ->
             when (event) {
                 is ScaleEvent.Found -> {
@@ -384,6 +387,7 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
                         Quiet(stringResource(R.string.scale_permission))
                         Pill(stringResource(R.string.connect_scale), onClick = permission.ask)
                     }
+                    !bluetooth -> Quiet(stringResource(R.string.scale_bluetooth_off))
                     reading?.final == true ->
                         Quiet(stringResource(R.string.scale_done, found ?: "RENPHO"))
                     reading != null -> Quiet(stringResource(R.string.scale_steady))
@@ -406,6 +410,7 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
         confirmButton = {
             TextButton(
                 {
+                    saving = true
                     scope.launch {
                         val now = System.currentTimeMillis()
                         val measured = reading?.takeIf {
@@ -423,11 +428,14 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
                         library.settings.change {
                             it.copy(profile = it.profile.copy(weightKg = value))
                         }
+                        // The scope of the dialog ends with it.
+                        (context.applicationContext as KinoraApp).scope.launch {
+                            HealthDoor(context).writeWeight(now, value)
+                        }
                         onDone()
-                        HealthDoor(context).writeWeight(now, value)
                     }
                 },
-                enabled = value != null,
+                enabled = value != null && !saving,
             ) {
                 Text(stringResource(R.string.save))
             }

@@ -24,7 +24,6 @@ import at.stefl.kinora.core.Readiness
 import at.stefl.kinora.core.Unusual
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.palette
-import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 /** What to do with the day, in one sentence. */
@@ -57,7 +56,7 @@ private fun colorOf(readiness: Readiness) =
 /** On the first page. Also without a value for today: it leads to where one says how one feels. */
 @Composable
 fun ReadinessCard(library: Library, onClick: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val all by remember(today) { library.watchReadiness(today) }.collectAsState(null)
     val known = all ?: return
     val now = known[today]
@@ -73,7 +72,7 @@ fun ReadinessCard(library: Library, onClick: () -> Unit) {
 
 @Composable
 fun ReadinessScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val scope = rememberCoroutineScope()
     val all by remember(today) { library.watchReadiness(today.minusDays(29)) }.collectAsState(null)
     val known = all

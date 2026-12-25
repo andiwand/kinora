@@ -84,7 +84,7 @@ fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
 
 @Composable
 private fun Week(rows: List<WorkoutRow>, goal: Int, onClick: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val monday = mondayOf(today)
     val metres =
         (0L..6L).map { i ->
@@ -130,8 +130,7 @@ private fun Week(rows: List<WorkoutRow>, goal: Int, onClick: () -> Unit) {
     }
 }
 
-private fun formOf(rows: List<WorkoutRow>): List<Form> {
-    val today = LocalDate.now()
+private fun formOf(rows: List<WorkoutRow>, today: LocalDate): List<Form> {
     val first = dateOf(rows.last().startedAt)
     val loads =
         rows.groupBy { dateOf(it.startedAt) }.mapValues { (_, all) -> all.sumOf { it.load ?: 0.0 } }
@@ -140,10 +139,10 @@ private fun formOf(rows: List<WorkoutRow>): List<Form> {
 
 @Composable
 private fun FormCard(library: Library, rows: List<WorkoutRow>, onClick: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val ready by remember(today) { library.watchReadiness(today) }.collectAsState(emptyMap())
     val rest = ready[today]?.takeIf { it.advice == Advice.EASY || it.advice == Advice.REST }
-    val all = remember(rows) { formOf(rows) }
+    val all = remember(rows, today) { formOf(rows, today) }
     val shown = all.takeLast(42)
     val p = palette
     Card(Modifier.fillMaxWidth(), onClick) {
@@ -193,13 +192,13 @@ private fun FormCard(library: Library, rows: List<WorkoutRow>, onClick: () -> Un
 fun FormScreen(library: Library, onBack: () -> Unit) {
     val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
     var marker by remember { mutableStateOf<Int?>(null) }
+    val today = today()
     Page(stringResource(R.string.fitness_fatigue), onBack) {
         if (workouts.none { it.load != null }) {
             Empty(stringResource(R.string.nothing_here), stringResource(R.string.what_form))
             return@Page
         }
-        val all = remember(workouts) { formOf(workouts).takeLast(182) }
-        val today = LocalDate.now()
+        val all = remember(workouts, today) { formOf(workouts, today).takeLast(182) }
         val days = all.indices.map { today.minusDays((all.lastIndex - it).toLong()) }
         val format = DateTimeFormatter.ofPattern("d MMM")
         Card(Modifier.fillMaxWidth()) {
@@ -250,7 +249,7 @@ private fun Named(color: Color, value: String, name: String) =
 
 @Composable
 private fun MonthCard(rows: List<WorkoutRow>) {
-    val today = LocalDate.now()
+    val today = today()
     val first = today.withDayOfMonth(1)
     val own = rows.filter { !dateOf(it.startedAt).isBefore(first) }
     val minutes =

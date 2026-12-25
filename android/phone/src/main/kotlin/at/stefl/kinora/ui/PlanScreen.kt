@@ -154,7 +154,7 @@ private fun Followed(
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val today = LocalDate.now()
+    val today = today()
     val first = LocalDate.ofEpochDay(row.start)
     val current = Math.floorDiv(today.toEpochDay() - row.start, 7L).toInt()
     var picked by rememberSaveable { mutableIntStateOf(current) }
@@ -321,7 +321,7 @@ private fun DayLine(day: String, title: String, text: String, done: Boolean, tod
 @Composable
 fun TodayPlan(library: Library, workouts: List<WorkoutRow>, onClick: () -> Unit) {
     val settings by library.settings.data.collectAsState()
-    val today = LocalDate.now()
+    val today = today()
     val left =
         remember(settings.agenda, today, workouts) {
             settings.leftOver(today, madeIn(mondayOf(today), workouts))
@@ -415,7 +415,8 @@ private val GOALS =
 fun MakePlanScreen(library: Library, onDone: () -> Unit, onBack: () -> Unit) {
     val workouts by remember { library.store.watchWorkouts() }.collectAsState(null)
     val runs = workouts?.filter { it.sport == Sport.RUN.name } ?: return
-    val today = LocalDate.now()
+    val today = today()
+    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val now =
         remember(runs) {
@@ -505,6 +506,8 @@ fun MakePlanScreen(library: Library, onDone: () -> Unit, onBack: () -> Unit) {
             Card(Modifier.fillMaxWidth()) { Quiet(stringResource(R.string.plan_short)) }
         Quiet(stringResource(R.string.plan_advice), Modifier.padding(horizontal = 12.dp))
         Pill(stringResource(R.string.follow_plan), Modifier.fillMaxWidth(), strong = true) {
+            if (saving) return@Pill
+            saving = true
             scope.launch {
                 library.putPlan(
                     PlanRow("${UUID.randomUUID()}", writePlan(plan), startOf(next), true)
@@ -525,6 +528,7 @@ fun PlanTextScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    var saving by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     var text by rememberSaveable { mutableStateOf(shared) }
@@ -639,6 +643,8 @@ fun PlanTextScreen(
                 Modifier.fillMaxWidth(),
                 strong = true,
             ) {
+                if (saving) return@Pill
+                saving = true
                 scope.launch {
                     library.putPlan(
                         PlanRow(

@@ -86,7 +86,7 @@ fun hoursText(minutes: Long): String {
 
 @Composable
 fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val day by remember(today) { library.watchDay(today) }.collectAsState(null)
     val settings by library.settings.data.collectAsState()
     val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
@@ -451,13 +451,14 @@ private fun WeekGoals(
     settings: SettingsData,
     onClick: () -> Unit,
 ) {
-    val monday = mondayOf(LocalDate.now())
+    val today = today()
+    val monday = mondayOf(today)
     val before by
         produceState(emptyList<Float>(), day?.steps, settings.stepGoal) {
             value =
                 (0L..6L).map { i ->
                     val date = monday.plusDays(i)
-                    if (date.isAfter(LocalDate.now())) 0f
+                    if (date.isAfter(today)) 0f
                     else library.day(date).steps.toFloat() / settings.stepGoal
                 }
         }
@@ -471,8 +472,8 @@ private fun WeekGoals(
                     Text(
                         date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
                         style = Type.label,
-                        color = if (date == LocalDate.now()) palette.text else palette.quiet,
-                        fontWeight = if (date == LocalDate.now()) FontWeight.Bold else null,
+                        color = if (date == today) palette.text else palette.quiet,
+                        fontWeight = if (date == today) FontWeight.Bold else null,
                     )
                 }
             }

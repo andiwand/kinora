@@ -127,6 +127,7 @@
     <string name="connect_scale">Connect the scale</string>
     <string name="scale_done">Measured by %1$s.</string>
     <string name="scale_steady">Stand still for a moment…</string>
+    <string name="scale_bluetooth_off">Bluetooth is off. Switch it on for the scale, or type your weight.</string>
     <string name="scale_step">Step on the scale with bare feet, or type your weight.</string>
     <string name="scale_fat">Body fat about %1$s %%</string>
     <string name="vo2max_missing">Not yet</string>
@@ -253,6 +254,7 @@
     <string name="strap_hint">Switch on your strap or armband and put it on. A Polar Verity Sense must be in heart rate mode: press its button until the light next to the heart is on.</string>
     <string name="allow_bluetooth">Allow Bluetooth</string>
     <string name="searching">Searching…</string>
+    <string name="bluetooth_off">Bluetooth is off. Switch it on to find a strap.</string>
     <string name="in_use">In use</string>
     <string name="tap_to_use">Tap to use it</string>
     <string name="strap_forget">Forget %1$s</string>

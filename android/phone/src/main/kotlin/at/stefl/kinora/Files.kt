@@ -59,6 +59,19 @@ object Files {
     /** What came of an import: workouts read, and files that Kinora can't read. */
     data class Imported(val read: Int, val failed: Int)
 
+    /** Whether an import, a backup or a restore is under way. One at a time. */
+    val busy: StateFlow<Boolean>
+        field = MutableStateFlow(false)
+
+    suspend fun whileBusy(block: suspend () -> Unit) {
+        if (!busy.compareAndSet(expect = false, update = true)) return
+        try {
+            block()
+        } finally {
+            busy.value = false
+        }
+    }
+
     /** How many workouts the import under way has read. Null when there is none. */
     val importing: StateFlow<Int?>
         field = MutableStateFlow<Int?>(null)

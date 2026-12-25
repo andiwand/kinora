@@ -81,6 +81,8 @@ suspend fun refresh(context: Context) {
     PhoneSteps.read(context)
     Around.of(context).look()
     Sync(context).sendAround()
+    // The weight may be new, from a scale or another app.
+    if (library.settings.data.value.welcomed) Sync(context).sendSettings()
     Rides.listen(context)
     if (library.settings.data.value.healthConnect) HealthDoor(context).exchange()
     library.review()

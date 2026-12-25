@@ -19,6 +19,13 @@ What changed for people who use Kinora, newest first.
 - Plans may write `10.000 m` and may have no title. `400 m x 6` is an error and no longer a single step.
 - The voice speaks English also on a phone in another language, because its texts are English.
 - A full storage no longer closes the app after a workout. It is taken in when there is room again.
+- Health Connect no longer replaces the values of a day a month ago with those of a part of it.
+- A weight you enter reaches Health Connect, and the watch also knows a weight that comes from there.
+- Tapping twice on Save, Delete or Follow no longer saves twice or leaves an empty screen.
+- What you chose at the start is still there after a look at another page, and what you typed about shoes or a bike after turning the phone.
+- A restore or backup goes on when you leave the settings or turn the phone.
+- Pages left open over midnight show the new day.
+- With Bluetooth off, the pages for strap and scale say so, and search as soon as it is on. "GPS ready" goes away when the signal does.
 
 ## 0.1.1
 

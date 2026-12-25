@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,8 +103,8 @@ private fun SleepContent(library: Library, bottom: Int) {
     val nights by remember { library.store.watchNights(14) }.collectAsState(null)
     val settings by library.settings.data.collectAsState()
     val rows = nights ?: return
-    var chosen by remember { mutableStateOf<Long?>(null) }
-    var editing by remember { mutableStateOf(false) }
+    var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by rememberSaveable { mutableStateOf(false) }
     val row = rows.firstOrNull { it.day == chosen } ?: rows.firstOrNull()
 
     StatusIcons(true)
@@ -330,7 +331,7 @@ private fun Phases(night: Night) {
 
 @Composable
 private fun Weeks(rows: List<NightRow>, selected: NightRow, goal: Int, choose: (Long) -> Unit) {
-    val today = LocalDate.now().toEpochDay()
+    val today = today().toEpochDay()
     val nights = remember(rows) { rows.associate { it.day to it.toNight().asleep } }
     val known = (today - 6..today).mapNotNull { nights[it] }
     Card(Modifier.fillMaxWidth()) {

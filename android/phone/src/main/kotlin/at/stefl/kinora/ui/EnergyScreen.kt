@@ -83,7 +83,7 @@ fun goalOf(
 /** Today's energy: used so far, and where the day will probably end. */
 @Composable
 fun EnergyScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     val day by remember(today) { library.watchDay(today) }.collectAsState(null)
     val expected = rememberExpected(library, day)
     Page(stringResource(R.string.burned), onBack) {
@@ -207,7 +207,7 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
 
 @Composable
 fun FoodCard(library: Library, day: DayResult?, settings: SettingsData, onClick: () -> Unit) {
-    val today = LocalDate.now().toEpochDay()
+    val today = today().toEpochDay()
     val rows by
         remember(today) { library.store.watchFood(today, today) }.collectAsState(emptyList())
     val goal =
@@ -258,7 +258,7 @@ private fun Nutrient(name: String, eaten: Double?, goal: Double?, color: Color) 
 /** What was eaten on a day, beside what the day needs. */
 @Composable
 fun FoodScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     var back by rememberSaveable { mutableLongStateOf(0) }
     val date = today.minusDays(back)
     val number = date.toEpochDay()
@@ -389,6 +389,8 @@ fun EatScreen(library: Library, day: Long, id: String?, onBack: () -> Unit) {
         if (name.isEmpty()) fill(row)
         old = row
     }
+    // A second tap must not write it down twice.
+    var saving by remember { mutableStateOf(false) }
     val p = numberOf(protein, GRAMS)
     val c = numberOf(carbs, GRAMS)
     val f = numberOf(fat, GRAMS)
@@ -472,7 +474,8 @@ fun EatScreen(library: Library, day: Long, id: String?, onBack: () -> Unit) {
             Modifier.fillMaxWidth(),
             strong = valid,
         ) {
-            if (!valid) return@Pill
+            if (!valid || saving) return@Pill
+            saving = true
             scope.launch {
                 library.store.putFood(
                     FoodRow(

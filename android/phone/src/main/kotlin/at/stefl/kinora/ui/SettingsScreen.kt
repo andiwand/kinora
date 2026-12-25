@@ -81,7 +81,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     val scope = rememberCoroutineScope()
     val settings by library.settings.data.collectAsState()
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-    var busy by remember { mutableStateOf(false) }
+    val busy by Files.busy.collectAsState()
+    // Goes on when this page is left or turned.
+    fun work(block: suspend () -> Unit) {
+        (context.applicationContext as KinoraApp).scope.launch(Dispatchers.Main) {
+            Files.whileBusy(block)
+        }
+    }
     val read by Files.importing.collectAsState()
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val door = remember { HealthDoor(context) }
@@ -99,9 +105,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     val importing =
         rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
             if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            busy = true
-            // Goes on when this page is left.
-            (context.applicationContext as KinoraApp).scope.launch(Dispatchers.Main) {
+            work {
                 say(
                     Files.import(context, uris).let {
                         when {
@@ -111,14 +115,12 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                         }
                     }
                 )
-                busy = false
             }
         }
     val saving =
         rememberLauncherForActivityResult(CreateDocument("application/zip")) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            busy = true
-            scope.launch {
+            work {
                 say(
                     try {
                         Files.backup(context, uri)
@@ -127,7 +129,6 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                         resources.getString(R.string.backup_failed)
                     }
                 )
-                busy = false
             }
         }
     val loading = rememberLauncherForActivityResult(OpenDocument()) { restoring = it }
@@ -289,11 +290,9 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
             confirmButton = {
                 TextButton({
                     restoring = null
-                    busy = true
-                    scope.launch {
-                        if (!Files.restore(context, uri))
+                    work {
+                        if (!Files.restore(context.applicationContext, uri))
                             say(resources.getString(R.string.restore_failed))
-                        busy = false
                     }
                 }) {
                     Text(stringResource(R.string.restore), color = palette.heart)
@@ -309,7 +308,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
 @Composable
 private fun ProfileCard(profile: Profile, change: (Profile) -> Unit) {
     var height by rememberSaveable {
-        mutableStateOf(profile.heightCm?.toInt()?.toString().orEmpty())
+        mutableStateOf(profile.heightCm?.let(::plain).orEmpty())
     }
     var weight by
         rememberSaveable(profile.weightKg) {
@@ -449,8 +448,9 @@ fun StrapScreen(library: Library, onBack: () -> Unit) {
     val settings by library.settings.data.collectAsState()
     val found = remember { mutableStateListOf<Nearby>() }
     val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
-    LaunchedEffect(permission.granted) {
-        if (permission.granted)
+    val bluetooth = bluetoothOn()
+    LaunchedEffect(permission.granted, bluetooth) {
+        if (permission.granted && bluetooth)
             Straps(context).nearby().collect { new ->
                 if (found.none { it.address == new.address }) found += new
             }
@@ -469,7 +469,8 @@ fun StrapScreen(library: Library, onBack: () -> Unit) {
         }
         if (permission.granted)
             Card(Modifier.fillMaxWidth()) {
-                if (found.isEmpty()) Quiet(stringResource(R.string.searching))
+                if (!bluetooth) Quiet(stringResource(R.string.bluetooth_off))
+                else if (found.isEmpty()) Quiet(stringResource(R.string.searching))
                 for (strap in found) Choice(
                     strap.name,
                     if (strap.address == settings.strapAddress) stringResource(R.string.in_use)
@@ -492,10 +493,10 @@ fun StrapScreen(library: Library, onBack: () -> Unit) {
 @Composable
 fun WelcomeScreen(library: Library) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     fun done() {
         library.settings.change { it.copy(welcomed = true) }
-        scope.launch { PhoneSteps.read(context, 9) }
+        // This page is gone at once, and its scope with it.
+        (context.applicationContext as KinoraApp).scope.launch { PhoneSteps.read(context, 9) }
     }
     val permission =
         rememberPermission(PERMISSIONS_STEPS + PERMISSIONS_LOCATION + PERMISSIONS_NOTIFY) { done() }

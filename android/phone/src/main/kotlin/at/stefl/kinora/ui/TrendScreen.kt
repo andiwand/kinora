@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -187,7 +186,7 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
     val settings by library.settings.data.collectAsState()
     // A week is a point, so a month would be four of them.
     var days by rememberSaveable { mutableIntStateOf(if (trend == Trend.WEEKS) 91 else 30) }
-    val today = LocalDate.now()
+    val today = today()
     val from = today.minusDays(days - 1L)
     val points by remember(trend, from) { trend.values(library, from) }.collectAsState(null)
     var marker by remember(trend, days) { mutableStateOf<Int?>(null) }
@@ -353,10 +352,10 @@ private fun Trend.axisText(value: Double) =
 /** The heart of one day, and the way to the days before. */
 @Composable
 fun HeartScreen(library: Library, onBack: () -> Unit) {
-    val today = LocalDate.now()
+    val today = today()
     var back by rememberSaveable { mutableLongStateOf(0) }
     val date = today.minusDays(back)
-    val day by produceState<DayResult?>(null, date) { value = library.day(date) }
+    val day by remember(date) { library.watchDay(date) }.collectAsState(null)
     var marker by remember(date) { mutableStateOf<Int?>(null) }
     Page(stringResource(R.string.heart_title), onBack) {
         DaySwitch(today, back) { back = it }

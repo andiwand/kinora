@@ -144,10 +144,14 @@ import kotlinx.coroutines.launch
 private fun gpsAccuracy(allowed: Boolean): Float? {
     val context = LocalContext.current
     var accuracy by remember { mutableStateOf<Float?>(null) }
+    var heard by remember { mutableLongStateOf(0) }
     // Only while somebody looks: the satellites cost battery.
     LifecycleStartEffect(allowed) {
         val manager = context.getSystemService(LocationManager::class.java)
-        val listener = LocationListener { accuracy = it.accuracy }
+        val listener = LocationListener {
+            accuracy = it.accuracy
+            heard = it.elapsedRealtimeNanos
+        }
         if (allowed)
             manager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
@@ -156,7 +160,15 @@ private fun gpsAccuracy(allowed: Boolean): Float? {
                 context.mainExecutor,
                 listener,
             )
-        onStopOrDispose { manager.removeUpdates(listener) }
+        onStopOrDispose {
+            manager.removeUpdates(listener)
+            accuracy = null
+        }
+    }
+    // What it said a while ago isn't true for ever: somebody may have gone inside.
+    LaunchedEffect(heard) {
+        delay(10_000)
+        accuracy = null
     }
     return accuracy
 }
@@ -167,7 +179,7 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val memory = remember { context.getSharedPreferences("choices", Context.MODE_PRIVATE) }
-    val today = LocalDate.now()
+    val today = today()
     val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
     val made = madeIn(mondayOf(today), workouts)
     // The one of the plan of today, else the one of the last time, until somebody chooses.

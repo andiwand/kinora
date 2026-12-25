@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,12 +55,43 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
+/** So that what was typed survives a turn of the screen. */
+private val GearSaver =
+    listSaver<GearRow?, Any?>(
+        {
+            if (it == null) emptyList()
+            else
+                listOf(
+                    it.id,
+                    it.kind,
+                    it.name,
+                    it.since,
+                    it.metresBefore,
+                    it.limitKm,
+                    it.sports,
+                    it.retired,
+                )
+        },
+        {
+            GearRow(
+                it[0] as String,
+                it[1] as String,
+                it[2] as String,
+                it[3] as Long,
+                it[4] as Double,
+                it[5] as Int?,
+                it[6] as String,
+                it[7] as Boolean,
+            )
+        },
+    )
+
 /** Shoes and bikes: how far each has come, and whether shoes are near their usual end. */
 @Composable
 fun GearScreen(library: Library, onBack: () -> Unit) {
     val rows by remember { library.store.watchGear() }.collectAsState(null)
     val use by remember { library.store.watchGearUse() }.collectAsState(emptyList())
-    var editing by remember { mutableStateOf<GearRow?>(null) }
+    var editing by rememberSaveable(stateSaver = GearSaver) { mutableStateOf<GearRow?>(null) }
     val all = rows ?: return
     fun new(kind: GearKind) {
         editing =
@@ -181,7 +213,8 @@ private val ANY_DISTANCE = 0.0..1_000_000.0
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone: () -> Unit) {
-    var row by remember { mutableStateOf(first) }
+    var edited by rememberSaveable(stateSaver = GearSaver) { mutableStateOf<GearRow?>(first) }
+    val row = edited ?: first
     var before by rememberSaveable {
         mutableStateOf(
             if (first.metresBefore > 0) "${(first.metresBefore / 1000).roundToInt()}" else ""
@@ -205,7 +238,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     row.name,
-                    { row = row.copy(name = it) },
+                    { edited = row.copy(name = it) },
                     Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.gear_name)) },
                     singleLine = true,
@@ -214,7 +247,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (kind in GearKind.entries - GearKind.BIKE) FilterChip(
                             kind == row.type,
-                            { row = row.copy(kind = kind.name) },
+                            { edited = row.copy(kind = kind.name) },
                             { Text(stringResource(kind.label)) },
                         )
                     }
@@ -226,7 +259,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
                             val next =
                                 if (sport in row.defaults) row.defaults - sport
                                 else row.defaults + sport
-                            row = row.copy(sports = next.joinToString(" ") { it.name })
+                            edited = row.copy(sports = next.joinToString(" ") { it.name })
                         },
                         { Text(stringResource(sport.label)) },
                     )
@@ -244,7 +277,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
                 if (shoes) Distance(stringResource(R.string.gear_replace), limit) { limit = it }
                 if (known) {
                     Toggle(stringResource(R.string.gear_no_longer), "", row.retired) {
-                        row = row.copy(retired = it)
+                        edited = row.copy(retired = it)
                     }
                     TextButton({ removing = true }) {
                         Text(stringResource(R.string.gear_remove), color = palette.heart)
@@ -303,7 +336,7 @@ private fun GearDialog(library: Library, first: GearRow, known: Boolean, onDone:
             onDismissRequest = { picking = false },
             confirmButton = {
                 TextButton({
-                    state.selectedDateMillis?.let { row = row.copy(since = it / day) }
+                    state.selectedDateMillis?.let { edited = row.copy(since = it / day) }
                     picking = false
                 }) {
                     Text(stringResource(R.string.save))

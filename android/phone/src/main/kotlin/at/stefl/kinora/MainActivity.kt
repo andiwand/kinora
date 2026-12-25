@@ -25,12 +25,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -208,6 +210,19 @@ private fun Turn.belowIn() = slideIntoContainer(SlideDirection.End, SLIDE) { it 
 
 private fun Turn.belowOut() = slideOutOfContainer(SlideDirection.Start, SLIDE) { it / 4 }
 
+/**
+ * A page that takes away only itself. Without this a second tap while it slides away would take the
+ * one below too, and leave an empty screen.
+ */
+private fun NavGraphBuilder.page(
+    navigation: NavHostController,
+    route: String,
+    content: @Composable (entry: NavBackStackEntry, back: () -> Unit) -> Unit,
+) =
+    composable(route) { entry ->
+        content(entry) { if (navigation.currentBackStackEntry == entry) navigation.popBackStack() }
+    }
+
 @Composable
 private fun Pages(
     library: Library,
@@ -216,7 +231,6 @@ private fun Pages(
     shared: String,
     open: (Route) -> Unit,
 ) {
-    val back: () -> Unit = { navigation.popBackStack() }
     NavHost(
         navigation,
         MAIN,
@@ -236,13 +250,17 @@ private fun Pages(
                 (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 104.dp)
                     .value
                     .toInt()
+            // What was chosen on one of them is still there after a look at another.
+            val memory = rememberSaveableStateHolder()
             Box(Modifier.fillMaxSize()) {
-                when (tab) {
-                    Tab.DAY -> DayScreen(library, bottom, open)
-                    Tab.TRAINING -> TrainingScreen(library, bottom, open)
-                    Tab.START -> SetupScreen(library, bottom, open)
-                    Tab.SLEEP -> SleepScreen(library, bottom)
-                    Tab.BODY -> BodyScreen(library, bottom, open)
+                memory.SaveableStateProvider(tab) {
+                    when (tab) {
+                        Tab.DAY -> DayScreen(library, bottom, open)
+                        Tab.TRAINING -> TrainingScreen(library, bottom, open)
+                        Tab.START -> SetupScreen(library, bottom, open)
+                        Tab.SLEEP -> SleepScreen(library, bottom)
+                        Tab.BODY -> BodyScreen(library, bottom, open)
+                    }
                 }
                 val colours = if (tab == Tab.SLEEP) Palette.Dark else palette
                 CompositionLocalProvider(LocalPalette provides colours) {
@@ -257,10 +275,10 @@ private fun Pages(
                 }
             }
         }
-        composable("workout/{id}") { entry ->
+        page(navigation, "workout/{id}") { entry, back ->
             WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), open, back)
         }
-        composable("curve/{id}/{metric}") { entry ->
+        page(navigation, "curve/{id}/{metric}") { entry, back ->
             MetricScreen(
                 library,
                 entry.arguments?.getString("id").orEmpty(),
@@ -268,16 +286,16 @@ private fun Pages(
                 back,
             )
         }
-        composable("trend/{trend}") { entry ->
+        page(navigation, "trend/{trend}") { entry, back ->
             TrendScreen(
                 library,
                 Trend.valueOf(entry.arguments?.getString("trend") ?: Trend.STEPS.name),
                 back,
             )
         }
-        composable("energy") { EnergyScreen(library, open, back) }
-        composable("food") { FoodScreen(library, open, back) }
-        composable("eat/{day}?id={id}") { entry ->
+        page(navigation, "energy") { _, back -> EnergyScreen(library, open, back) }
+        page(navigation, "food") { _, back -> FoodScreen(library, open, back) }
+        page(navigation, "eat/{day}?id={id}") { entry, back ->
             EatScreen(
                 library,
                 entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay(),
@@ -285,7 +303,7 @@ private fun Pages(
                 back,
             )
         }
-        composable("make/{sport}?line={line}") { entry ->
+        page(navigation, "make/{sport}?line={line}") { entry, back ->
             MakeScreen(
                 library,
                 Sport.valueOf(entry.arguments?.getString("sport") ?: Sport.RUN.name),
@@ -293,32 +311,32 @@ private fun Pages(
                 back,
             )
         }
-        composable("plan") { PlanScreen(library, open, back) }
+        page(navigation, "plan") { _, back -> PlanScreen(library, open, back) }
         // Back to the plan, or to the page it was opened from.
-        val taken: () -> Unit = {
+        fun taken(back: () -> Unit) {
             if (!navigation.popBackStack("plan", inclusive = false)) {
-                navigation.popBackStack()
+                back()
                 open(Route.Plan)
             }
         }
-        composable("make-plan") { MakePlanScreen(library, taken, back) }
-        composable("plan-text?id={id}") { entry ->
+        page(navigation, "make-plan") { _, back -> MakePlanScreen(library, { taken(back) }, back) }
+        page(navigation, "plan-text?id={id}") { entry, back ->
             PlanTextScreen(
                 library,
                 entry.arguments?.getString("id")?.takeIf { it.isNotEmpty() },
                 shared,
-                taken,
+                { taken(back) },
                 back,
             )
         }
-        composable("heart") { HeartScreen(library, back) }
-        composable("form") { FormScreen(library, back) }
-        composable("settings") { SettingsScreen(library, open, back) }
-        composable("strap") { StrapScreen(library, back) }
-        composable("gear") { GearScreen(library, back) }
-        composable("privacy") { PrivacyScreen(back) }
-        composable("licences") { LicencesScreen(back) }
-        composable("vo2max") { Vo2maxScreen(library, back) }
-        composable("readiness") { ReadinessScreen(library, open, back) }
+        page(navigation, "heart") { _, back -> HeartScreen(library, back) }
+        page(navigation, "form") { _, back -> FormScreen(library, back) }
+        page(navigation, "settings") { _, back -> SettingsScreen(library, open, back) }
+        page(navigation, "strap") { _, back -> StrapScreen(library, back) }
+        page(navigation, "gear") { _, back -> GearScreen(library, back) }
+        page(navigation, "privacy") { _, back -> PrivacyScreen(back) }
+        page(navigation, "licences") { _, back -> LicencesScreen(back) }
+        page(navigation, "vo2max") { _, back -> Vo2maxScreen(library, back) }
+        page(navigation, "readiness") { _, back -> ReadinessScreen(library, open, back) }
     }
 }

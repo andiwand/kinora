@@ -34,8 +34,8 @@ import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.toRow
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -94,7 +94,9 @@ class HealthDoor(private val context: Context) {
         if (!available) return
         quietly("exchange") {
             val allowed = allowed()
-            val since = Instant.now().minus(days, ChronoUnit.DAYS)
+            // Whole days, or the values of an evening would stand for all of the first one.
+            val since =
+                LocalDate.now().minusDays(days).atStartOfDay(ZoneId.systemDefault()).toInstant()
             if (READ_WEIGHT in allowed)
                 body(
                     BodyKind.WEIGHT,
@@ -111,13 +113,14 @@ class HealthDoor(private val context: Context) {
                     daily(
                         foreign<HeartRateVariabilityRmssdRecord>(since).map {
                             it.time to it.heartRateVariabilityMillis
-                        }
+                        },
+                        since,
                     ),
                 )
             if (READ_BREATHING in allowed)
                 body(
                     BodyKind.BREATHING,
-                    daily(foreign<RespiratoryRateRecord>(since).map { it.time to it.rate }),
+                    daily(foreign<RespiratoryRateRecord>(since).map { it.time to it.rate }, since),
                 )
             if (READ_OXYGEN in allowed)
                 body(
@@ -125,7 +128,8 @@ class HealthDoor(private val context: Context) {
                     daily(
                         foreign<OxygenSaturationRecord>(since).map {
                             it.time to it.percentage.value
-                        }
+                        },
+                        since,
                     ),
                 )
             if (READ_SKIN in allowed && measuresSkin)
@@ -138,10 +142,11 @@ class HealthDoor(private val context: Context) {
                             val change =
                                 record.deltas.map { it.delta.inCelsius }.ifEmpty { listOf(0.0) }
                             record.endTime to base + change.average()
-                        }
+                        },
+                        since,
                     ),
                 )
-            if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since))
+            if (READ_SLEEP in allowed) nights(foreign<SleepSessionRecord>(since), since)
             if (WRITE_EXERCISE in allowed) give(since, allowed)
         }
     }
@@ -208,11 +213,18 @@ class HealthDoor(private val context: Context) {
         return records
     }
 
-    /** Other apps write many values a night. One a day is enough. */
-    private fun daily(values: List<Pair<Instant, Double>>): List<Pair<Instant, Double>> {
+    /**
+     * Other apps write many values a night. One a day is enough. Of the first day asked for some
+     * may be missing, and half of them must not replace the value it already has.
+     */
+    private fun daily(
+        values: List<Pair<Instant, Double>>,
+        since: Instant,
+    ): List<Pair<Instant, Double>> {
         val zone = ZoneId.systemDefault()
         return values
             .groupBy { it.first.atZone(zone).toLocalDate() }
+            .filterKeys { it > since.atZone(zone).toLocalDate() }
             .map { (day, all) ->
                 day.atStartOfDay(zone).toInstant() to all.map { it.second }.average()
             }
@@ -223,11 +235,13 @@ class HealthDoor(private val context: Context) {
             values.map { (time, value) -> BodyRow(kind.name, time.toEpochMilli(), value, "health") }
         )
 
-    private suspend fun nights(sessions: List<SleepSessionRecord>) {
+    private suspend fun nights(sessions: List<SleepSessionRecord>, since: Instant) {
         val zone = ZoneId.systemDefault()
         fun minute(time: Instant) = time.epochSecond / 60
         for ((day, all) in
             sessions.groupBy { it.endTime.atZone(zone).toLocalDate().toEpochDay() }) {
+            // The night into the first day began before it, and only a nap may be left of it.
+            if (day <= since.atZone(zone).toLocalDate().toEpochDay()) continue
             val longest = all.maxBy { it.endTime.epochSecond - it.startTime.epochSecond }
             val known = library.store.night(day)
             // Phases of others are better than ours, but times the user corrected stay.

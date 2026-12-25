@@ -249,6 +249,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
             text = { Text(stringResource(R.string.delete_detail)) },
             confirmButton = {
                 TextButton({
+                    deleting = false
                     scope.launch {
                         library.delete(id)
                         onBack()

@@ -134,6 +134,7 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kinora:recording")
                 .apply { acquire(LONGEST_MS) }
         listen(recorder, outdoors)
+        lifecycleScope.launch { recorder.learnWeight() }
         lifecycleScope.launch {
             while (true) {
                 delay(5000)
