@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,12 +41,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Night
@@ -77,8 +82,20 @@ fun SleepScreen(library: Library, bottom: Int) =
         SleepContent(library, bottom)
     }
 
-/** The room for the names of the depths. */
-private val NAMES = 60.dp
+/** The room for the names of the depths, which grows with the font of the system. */
+@Composable
+private fun roomForNames(style: androidx.compose.ui.text.TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val widest =
+        Phase.entries.maxOf {
+            measurer.measure(stringResource(nameOf(it)), style, maxLines = 1).size.width
+        }
+    return maxOf(60.dp, with(LocalDensity.current) { widest.toDp() } + 12.dp)
+}
+
+/** Four short texts, or three longer ones, no longer fit side by side. */
+private val largeFont: Boolean
+    @Composable get() = LocalDensity.current.fontScale > 1.15f
 
 @Composable
 private fun SleepContent(library: Library, bottom: Int) {
@@ -100,56 +117,64 @@ private fun SleepContent(library: Library, bottom: Int) {
                 nightShore(0.873f, 0.76f, palette.background.toArgb(), PHONE_ZOOM),
                 Modifier.fillMaxWidth().aspectRatio(300f / 474).clearAndSetSemantics {},
             )
-            Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                Column(Modifier.padding(horizontal = 32.dp)) {
-                    if (night == null) {
-                        Text(
-                            stringResource(R.string.no_night),
-                            style = Type.headline,
-                            color = palette.text,
-                        )
-                        Quiet(
-                            stringResource(R.string.no_night_hint),
-                            Modifier.width(300.dp).padding(top = 6.dp),
-                        )
-                    } else {
-                        val date = LocalDate.ofEpochDay(row!!.day)
-                        Quiet(
-                            stringResource(
-                                R.string.night_to,
-                                date.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
-                            )
-                        )
-                        Text(hoursText(night.asleep), style = Type.hero, color = palette.text)
-                        Text(
-                            sleepSentence(night, settings.sleepGoalMinutes),
-                            style = Type.sentence,
-                            color = palette.text,
-                        )
-                    }
-                }
-            }
-            val at = marker
-            if (night != null && at != null)
-                Box(
-                    Modifier.padding(horizontal = 32.dp)
+            val depths = Type.label.copy(color = palette.quiet)
+            val names = roomForNames(depths)
+            Column {
+                // The dive starts where the water does, or below the texts when they need more
+                // room.
+                Column(
+                    Modifier.heightIn(min = width * 0.873f)
                         .fillMaxWidth()
-                        .height(width * 0.873f - 8.dp),
-                    Alignment.BottomStart,
+                        .statusBarsPadding()
+                        .padding(start = 32.dp, top = 26.dp, end = 32.dp, bottom = 8.dp),
+                    Arrangement.SpaceBetween,
                 ) {
-                    Reading(night, at)
+                    Column {
+                        if (night == null) {
+                            Text(
+                                stringResource(R.string.no_night),
+                                style = Type.headline,
+                                color = palette.text,
+                            )
+                            Quiet(
+                                stringResource(R.string.no_night_hint),
+                                Modifier.width(300.dp).padding(top = 6.dp),
+                            )
+                        } else {
+                            val date = LocalDate.ofEpochDay(row!!.day)
+                            Quiet(
+                                stringResource(
+                                    R.string.night_to,
+                                    date.dayOfWeek.getDisplayName(TextStyle.FULL, locale),
+                                )
+                            )
+                            Text(hoursText(night.asleep), style = Type.hero, color = palette.text)
+                            Text(
+                                sleepSentence(night, settings.sleepGoalMinutes),
+                                style = Type.sentence,
+                                color = palette.text,
+                            )
+                        }
+                    }
+                    // Its room is always kept, so that nothing moves under the finger.
+                    if (night?.hasPhases == true)
+                        Reading(
+                            night,
+                            marker ?: 0f,
+                            names,
+                            if (marker == null) Modifier.alpha(0f).clearAndSetSemantics {}
+                            else Modifier,
+                        )
                 }
-            // The dive starts where the water does.
-            Column(Modifier.padding(top = width * 0.873f)) {
                 if (night != null) {
-                    val left = with(LocalDensity.current) { NAMES.toPx() }
+                    val left = with(LocalDensity.current) { names.toPx() }
                     val read = rememberUpdatedState { x: Float, width: Int ->
                         marker = ((x - left) / (width - left)).coerceIn(0f, 1f)
                     }
                     Dive(
                         night,
-                        NAMES,
-                        Type.label.copy(color = palette.quiet),
+                        names,
+                        depths,
                         3.6.dp,
                         12.dp,
                         Modifier.padding(horizontal = 32.dp)
@@ -160,7 +185,7 @@ private fun SleepContent(library: Library, bottom: Int) {
                     )
                     Row(
                         Modifier.fillMaxWidth()
-                            .padding(start = 32.dp + NAMES, end = 32.dp, top = 6.dp),
+                            .padding(start = 32.dp + names, end = 32.dp, top = 6.dp),
                         Arrangement.SpaceBetween,
                     ) {
                         Quiet(clockOf(night.from))
@@ -200,13 +225,13 @@ private fun SleepContent(library: Library, bottom: Int) {
 
 /** The time and the phase at a place in the night, above the line that marks it. */
 @Composable
-private fun Reading(night: Night, at: Float) {
+private fun Reading(night: Night, at: Float, names: Dp, modifier: Modifier) {
     val minute = (night.from + (at * (night.to - night.from)).toLong()).coerceAtMost(night.to - 1)
     val phase = night.phaseAt(minute)
     Row(
-        Modifier.fillMaxWidth().layout { measurable, constraints ->
+        modifier.fillMaxWidth().padding(top = 8.dp).layout { measurable, constraints ->
             val text = measurable.measure(constraints.copy(minWidth = 0))
-            val left = NAMES.toPx()
+            val left = names.toPx()
             layout(constraints.maxWidth, text.height) {
                 val x = left + at * (constraints.maxWidth - left) - text.width / 2f
                 text.place(
@@ -248,8 +273,12 @@ private fun Measured(library: Library, day: Long) {
             }
     if (known.isEmpty()) return
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-            for ((trend, value) in known) Column(Modifier.weight(1f)) {
+        val lines = if (largeFont) known.chunked(1) else listOf(known)
+        for ((i, line) in lines.withIndex()) Row(
+            Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 12.dp),
+            Arrangement.spacedBy(12.dp),
+        ) {
+            for ((trend, value) in line) Column(Modifier.weight(1f)) {
                 Quiet(stringResource(trend.title))
                 Text(
                     "${trend.text(value)} ${stringResource(trend.unit)}",
@@ -279,17 +308,19 @@ private fun sleepSentence(night: Night, goal: Int): String {
 @Composable
 private fun Phases(night: Night) {
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            for ((phase, name) in
-                listOf(
-                    Phase.DREAM to stringResource(at.stefl.kinora.shared.R.string.phase_dream),
-                    Phase.LIGHT to stringResource(at.stefl.kinora.shared.R.string.phase_light),
-                    Phase.DEEP to stringResource(at.stefl.kinora.shared.R.string.phase_deep),
-                    Phase.AWAKE to stringResource(at.stefl.kinora.shared.R.string.phase_awake),
-                )) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        val large = largeFont
+        val phases = listOf(Phase.DREAM, Phase.LIGHT, Phase.DEEP, Phase.AWAKE)
+        for ((i, line) in phases.chunked(if (large) 2 else 4).withIndex()) Row(
+            Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else 12.dp),
+            Arrangement.SpaceBetween,
+        ) {
+            for (phase in line) Column(
+                if (large) Modifier.weight(1f) else Modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(11.dp).clip(CircleShape).background(palette.of(phase)))
-                    Quiet(name, Modifier.padding(start = 6.dp))
+                    Quiet(stringResource(nameOf(phase)), Modifier.padding(start = 6.dp))
                 }
                 Text(hoursText(night.minutes(phase)), style = Type.title, color = palette.text)
             }
@@ -303,20 +334,26 @@ private fun Weeks(rows: List<NightRow>, selected: NightRow, goal: Int, choose: (
     val nights = remember(rows) { rows.associate { it.day to it.toNight().asleep } }
     val known = (today - 6..today).mapNotNull { nights[it] }
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.last_week), style = Type.title, color = palette.text)
+        // The average goes below when both don't fit in a line.
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(
+                stringResource(R.string.last_week),
+                Modifier.padding(end = 12.dp),
+                style = Type.title,
+                color = palette.text,
+            )
             if (known.isNotEmpty())
                 Quiet(stringResource(R.string.average_of, hoursText(known.average().toLong())))
         }
         Row(
-            Modifier.fillMaxWidth().height(140.dp).padding(top = 12.dp),
-            Arrangement.SpaceBetween,
+            Modifier.fillMaxWidth().heightIn(min = 140.dp).padding(top = 12.dp),
+            Arrangement.spacedBy(9.dp),
             Alignment.Bottom,
         ) {
             for (day in today - 6..today) {
                 val asleep = nights[day]
                 Column(
-                    Modifier.width(40.dp).clickable(enabled = asleep != null) { choose(day) },
+                    Modifier.weight(1f).clickable(enabled = asleep != null) { choose(day) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(

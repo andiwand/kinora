@@ -6,6 +6,7 @@ What changed for people who use Kinora, newest first.
 
 - Touch the curve of the night, or hold and drag along it, to read the time and the depth of the sleep. The energy of the day can be read the same way.
 - Dragging along a large chart follows the finger. Before, it stopped at the first value.
+- On the sleep page the texts no longer run into each other with a large system font.
 
 ## 0.1.1
 
