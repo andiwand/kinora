@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Aim
 import at.stefl.kinora.core.Intervals
-import at.stefl.kinora.shared.Format
 
 /** Fine steps for short times, coarse ones for long times. */
 private fun stepOf(seconds: Int) = if (seconds >= 180) 60 else 15
@@ -48,7 +47,7 @@ fun IntervalSteppers(value: Intervals, change: (Intervals) -> Unit) {
             value.seconds,
             stepOf(value.seconds),
             15..7200,
-            Format.clock(value.seconds * 1000L),
+            Shape.CLOCK,
         ) {
             change(value.copy(seconds = it))
         }
@@ -57,7 +56,7 @@ fun IntervalSteppers(value: Intervals, change: (Intervals) -> Unit) {
         value.restSeconds,
         stepOf(value.restSeconds),
         0..1200,
-        Format.clock(value.restSeconds * 1000L),
+        Shape.CLOCK,
     ) {
         change(value.copy(restSeconds = it))
     }
@@ -88,7 +87,7 @@ fun AimParts(value: Intervals, change: (Intervals) -> Unit) {
             value.pace,
             5,
             150..900,
-            Format.clock(value.pace * 1000L),
+            Shape.CLOCK,
         ) {
             change(value.copy(pace = it))
         }

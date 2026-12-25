@@ -351,7 +351,8 @@ fun FoodScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
                 settings.foodDifference,
                 50,
                 -500..500,
-                settings.foodDifference.let { if (it > 0) "+$it" else "$it".replace('-', '−') },
+                text =
+                    settings.foodDifference.let { if (it > 0) "+$it" else "$it".replace('-', '−') },
             ) { v ->
                 library.settings.change { it.copy(foodDifference = v) }
             }

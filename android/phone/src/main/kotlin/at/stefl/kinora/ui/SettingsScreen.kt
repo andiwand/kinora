@@ -50,8 +50,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import at.stefl.kinora.BuildConfig
@@ -62,7 +60,6 @@ import at.stefl.kinora.PhoneSteps
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.Sex
-import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
 import at.stefl.kinora.shared.SKY_INK
@@ -161,7 +158,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 settings.sleepGoalMinutes,
                 15,
                 240..720,
-                hoursText(settings.sleepGoalMinutes.toLong()),
+                Shape.HOURS,
             ) { v ->
                 library.settings.change { it.copy(sleepGoalMinutes = v) }
             }
@@ -395,32 +392,6 @@ private fun ProfileCard(profile: Profile, change: (Profile) -> Unit) {
 private val HEIGHTS = 80.0..250.0
 private val WEIGHTS = 20.0..350.0
 private val RATES = 100.0..230.0
-
-@Composable
-internal fun Stepper(
-    label: String,
-    value: Int,
-    step: Int,
-    range: IntRange,
-    text: String = Format.count(value),
-    change: (Int) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f))
-        val less = stringResource(R.string.less, label)
-        val more = stringResource(R.string.more_of, label)
-        TextButton({ change((value - step).coerceIn(range)) }) {
-            Text("−", Modifier.semantics { contentDescription = less }, style = Type.sentence)
-        }
-        Text(text, style = Type.title)
-        TextButton({ change((value + step).coerceIn(range)) }) {
-            Text("+", Modifier.semantics { contentDescription = more }, style = Type.sentence)
-        }
-    }
-}
 
 @Composable
 private fun Choice(title: String, text: String, onClick: () -> Unit) {

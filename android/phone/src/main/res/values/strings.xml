@@ -98,6 +98,11 @@
     <string name="fell_asleep">Fell asleep</string>
     <string name="woke_up">Woke up</string>
     <string name="save">Save</string>
+    <string name="type_value">Type a number</string>
+    <string name="type_range">From %1$s to %2$s</string>
+    <string name="hours_field">Hours</string>
+    <string name="minutes_field">Minutes</string>
+    <string name="seconds_field">Seconds</string>
     <string name="cancel">Cancel</string>
     <string name="vo2max">VO₂max</string>
     <string name="vo2max_none">Needs 3 steady runs with heart rate</string>

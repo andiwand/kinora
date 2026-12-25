@@ -72,7 +72,7 @@ fun Resources.amount(step: Step): String {
             else
                 getString(
                     R.string.amount_km,
-                    Format.decimal(metres / 1000, 2).trimEnd('0').trimEnd('.', ','),
+                    Format.decimal(metres / 1000, 3).trimEnd('0').trimEnd('.', ','),
                 )
         time != null ->
             when {

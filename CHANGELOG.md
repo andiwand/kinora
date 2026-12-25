@@ -4,6 +4,7 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+- Tap a number between − and + to type it, for example a goal, the length of an interval or the pace.
 - Intervals right at the start: choose Intervals under "What today?" and set the warm-up, the repeats, their distance or time, the rest, the
   cool-down and a target. Kinora remembers them for each sport. "Save for next time" keeps them under a name, on the watch too.
 - Going back looks the same everywhere: the page slides away to the side, by swipe, button or arrow. From Training, Start, Sleep and Body
