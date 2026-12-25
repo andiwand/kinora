@@ -4,13 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,13 +46,11 @@ import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.NightRow
 import at.stefl.kinora.shared.SKY_INK
 import at.stefl.kinora.shared.SettingsData
-import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.minuteTicks
 import at.stefl.kinora.shared.nowMinute
 import at.stefl.kinora.shared.palette
-import at.stefl.kinora.shared.shoreAt
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -98,63 +93,67 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val own = workouts.filter { dateOf(it.startedAt) == today }
     val morning = hour < 11 && own.isEmpty() && night != null
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(palette.background)) {
-        val width = maxWidth
+    Box(Modifier.fillMaxSize().background(palette.background)) {
         val scroll = rememberScrollState()
-        // Until the first card reaches the clock.
-        val sky = with(LocalDensity.current) { (width * (250f / 300) - 50.dp).roundToPx() }
-        val shore = shoreAt(hour, 0.72f, palette.background.toArgb(), PHONE_ZOOM)
+        val shore = lake(hour)
         Column(Modifier.verticalScroll(scroll)) {
             Box {
-                ShoreView(
-                    shore,
-                    Modifier.fillMaxWidth().aspectRatio(300f / 330).clearAndSetSemantics {},
-                )
+                Lake(shore)
                 val ink = SKY_INK
-                Column(Modifier.statusBarsPadding().padding(start = 32.dp, top = 14.dp)) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Column(Modifier.weight(1f).padding(top = 12.dp)) {
-                            Quiet(
-                                today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
-                                color = ink.copy(alpha = 0.75f),
-                            )
-                            Text(
-                                headline(hour, day, night, own, settings),
-                                Modifier.padding(top = 4.dp).width(290.dp),
-                                style = Type.headline,
-                                color = ink,
-                            )
-                        }
-                        Box(Modifier.padding(end = 10.dp)) {
-                            IconButton(Icons.Gear, stringResource(R.string.settings), ink) {
-                                open(Route.Settings)
+                Column {
+                    InTheSky {
+                        Column(
+                            Modifier.statusBarsPadding()
+                                .padding(start = 32.dp, top = 14.dp, bottom = 14.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Column(Modifier.weight(1f).padding(top = 12.dp)) {
+                                    Quiet(
+                                        today.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
+                                        color = ink.copy(alpha = 0.75f),
+                                    )
+                                    Text(
+                                        headline(hour, day, night, own, settings),
+                                        Modifier.padding(top = 4.dp)
+                                            .width(290.dp * LocalDensity.current.fontScale),
+                                        style = Type.headline,
+                                        color = ink,
+                                    )
+                                }
+                                Box(Modifier.padding(end = 10.dp)) {
+                                    IconButton(Icons.Gear, stringResource(R.string.settings), ink) {
+                                        open(Route.Settings)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                Column(
-                    Modifier.padding(top = width * (250f / 300)).padding(horizontal = EDGE),
-                    verticalArrangement = Arrangement.spacedBy(GAP),
-                ) {
-                    if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
-                    ReadinessCard(library) { open(Route.Readiness) }
-                    TodayPlan(library, workouts) { open(Route.Main(Tab.START)) }
-                    RingsCard(day, settings, open)
-                    TwoCards(library, day, settings, open)
-                    if (settings.trackFood) FoodCard(library, day, settings) { open(Route.Food) }
-                    own.forEach { WorkoutCard(it) { open(Route.Workout(it.id)) } }
-                    DetectedCards(library, open)
-                    if (day?.measured == true)
-                        StepsCard(day!!, hour.toInt()) { open(Route.Follow(Trend.STEPS)) }
-                    if (day?.heartRate?.any { it != null } == true)
-                        HeartCard(day!!) { open(Route.Heart) }
-                    WeekGoals(library, day, settings) { open(Route.Follow(Trend.STEPS)) }
-                    if (!morning && night != null) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
-                    Spacer(Modifier.height(bottom.dp))
+                    Column(
+                        Modifier.padding(horizontal = EDGE),
+                        verticalArrangement = Arrangement.spacedBy(GAP),
+                    ) {
+                        if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
+                        ReadinessCard(library) { open(Route.Readiness) }
+                        TodayPlan(library, workouts) { open(Route.Main(Tab.START)) }
+                        RingsCard(day, settings, open)
+                        TwoCards(library, day, settings, open)
+                        if (settings.trackFood)
+                            FoodCard(library, day, settings) { open(Route.Food) }
+                        own.forEach { WorkoutCard(it) { open(Route.Workout(it.id)) } }
+                        DetectedCards(library, open)
+                        if (day?.measured == true)
+                            StepsCard(day!!, hour.toInt()) { open(Route.Follow(Trend.STEPS)) }
+                        if (day?.heartRate?.any { it != null } == true)
+                            HeartCard(day!!) { open(Route.Heart) }
+                        WeekGoals(library, day, settings) { open(Route.Follow(Trend.STEPS)) }
+                        if (!morning && night != null)
+                            NightCard(night) { open(Route.Main(Tab.SLEEP)) }
+                        Spacer(Modifier.height(bottom.dp))
+                    }
                 }
             }
         }
-        SkyFade(scroll, shore, sky)
+        SkyFade(scroll, shore, skyHeight())
     }
 }
 

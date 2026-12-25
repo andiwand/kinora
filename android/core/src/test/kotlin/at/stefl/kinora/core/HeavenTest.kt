@@ -54,4 +54,29 @@ class HeavenTest {
             assertTrue("$new $phase", phase < 0.02 || phase > 0.98)
         }
     }
+
+    @Test
+    fun theMoonIsUpWhenItIs() {
+        // Vienna, against the position of the moon from the Astronomical Almanac.
+        fun up(time: String): Boolean {
+            val now = Instant.parse(time)
+            val local = now.atZone(vienna)
+            return moonAt(now, 48.2, 16.4, vienna).way(local.hour + local.minute / 60.0) != null
+        }
+        // Just after the full moon of December 2026: up from 16:18 to 9:14.
+        assertTrue(!up("2026-12-24T14:15:00Z"))
+        assertTrue(up("2026-12-24T16:20:00Z"))
+        assertTrue(up("2026-12-24T23:00:00Z"))
+        assertTrue(up("2026-12-25T07:00:00Z"))
+        assertTrue(!up("2026-12-25T09:15:00Z"))
+        // At a new moon it is up with the sun.
+        assertTrue(up("2026-08-12T10:00:00Z"))
+        assertTrue(!up("2026-08-12T22:00:00Z"))
+    }
+
+    @Test
+    fun aMoonThatNeverRisesIsNeverUp() {
+        assertEquals(null, Moon(0.5, 24.0, 0.0).way(0.0))
+        assertEquals(0.5, moonAt(Instant.parse("2026-03-03T11:38:00Z")).way(0.0)!!, 0.05)
+    }
 }

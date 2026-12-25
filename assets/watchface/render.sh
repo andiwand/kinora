@@ -1,11 +1,14 @@
 #!/bin/sh
 # Renders the pictures of the watch face, because the Watch Face Format draws no vector drawables
-# and no light weight of a variable font. Needs rsvg-convert (librsvg) and Chrome.
+# and no light weight of a variable font. draw.py draws the lake and the moon. Needs rsvg-convert
+# (librsvg), Python 3 and Chrome.
 set -eu
 cd "$(dirname "$0")"
 out=../../android/watchface/src/main/res/drawable-nodpi
 chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 mkdir -p "$out"
+python3 draw.py
+rm -f "$out"/moon_*.png
 for svg in *.svg; do
     rsvg-convert "$svg" -o "$out/${svg%.svg}.png"
 done

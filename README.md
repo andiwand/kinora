@@ -6,7 +6,7 @@ Kinora is an open-source fitness and health app for Android phones and Wear OS w
 watch face. It records your workouts, days and nights. No account, no
 ads, no tracking.
 
-Above your day lies a lake in the mountains. The sun rises and sets there when the real one does, and at night the moon takes over.
+Above your day lies a lake in the mountains. The sun rises and sets there when the real one does, and so does the moon, in its real phase.
 
 - **Record** runs, walks, hikes, rides and strength training, on the phone or on the watch alone
 - **While you train**, pages made for the sport: pace or speed, heart rate zones, the route, kilometres, laps, sets

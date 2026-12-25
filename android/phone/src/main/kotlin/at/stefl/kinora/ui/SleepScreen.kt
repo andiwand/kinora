@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -62,8 +60,6 @@ import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.NightRow
 import at.stefl.kinora.shared.Palette
-import at.stefl.kinora.shared.ShoreView
-import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.toRow
 import java.time.Instant
@@ -114,17 +110,15 @@ private fun SleepContent(library: Library, bottom: Int) {
         Box(Modifier.verticalScroll(scroll)) {
             val night = remember(row) { row?.toNight() }
             var marker by remember(row) { mutableStateOf<Float?>(null) }
-            ShoreView(
-                nightShore(0.873f, 0.76f, palette.background.toArgb(), PHONE_ZOOM),
-                Modifier.fillMaxWidth().aspectRatio(300f / 474).clearAndSetSemantics {},
-            )
+            // Deeper water than elsewhere, for the dive.
+            Lake(lakeAtNight(), 1.43f)
             val depths = Type.label.copy(color = palette.quiet)
             val names = roomForNames(depths)
             Column {
                 // The dive starts where the water does, or below the texts when they need more
                 // room.
                 Column(
-                    Modifier.heightIn(min = width * 0.873f)
+                    Modifier.heightIn(min = width * HORIZON)
                         .fillMaxWidth()
                         .statusBarsPadding()
                         .padding(start = 32.dp, top = 26.dp, end = 32.dp, bottom = 8.dp),

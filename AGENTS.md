@@ -35,7 +35,7 @@ person. The devices it is made for: Pixel 9 Pro, Pixel Watch and Polar Verity Se
 | `android/watchface/` | The watch face in the Watch Face Format: only resources, no code. Application ID `at.stefl.kinora.watchface`. |
 | `spec/` | What the data means and how it is combined, one Markdown file per topic. Change the spec and the code together. |
 | `design/` | The design, as HTML pages that need no build. `2026-12-24-still-soft.html` is the chosen look: Still's shore above, Soft's cards below. Follow it. `2026-12-24-directions.html` is how we got there. |
-| `assets/` | The font (Hanken Grotesk, OFL) and the sources of the watch face's pictures, with `render.sh`. |
+| `assets/` | The font (Hanken Grotesk, OFL) and the sources of the watch face's pictures, with `render.sh`. `draw.py` draws the lake for the face and the apps. |
 | `website/` | The website, for GitHub Pages: plain HTML and CSS, no build step. Its pictures are screenshots with made-up data. |
 | `screenshots/`, `scripts/screenshots/` | The store pictures: how they are taken, framed and checked. `screenshots/README.md`. |
 | `android/fastlane/` | The lanes for Google Play, the store listings (`metadata/`), and the forms to fill in by hand (`play-console.md`). |

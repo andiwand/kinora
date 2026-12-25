@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,12 +55,15 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -75,15 +79,52 @@ import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Shore
+import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.curve
+import at.stefl.kinora.shared.nightShore
 import at.stefl.kinora.shared.palette
+import at.stefl.kinora.shared.shoreAt
 import java.util.Locale
 
 val EDGE = 20.dp
 
 /** The land is a little larger here than on the watch. */
-const val PHONE_ZOOM = 1.35f
+private const val ZOOM = 1.35f
+
+/**
+ * Every page with the lake has it at the same place, so that it stands still from page to page. The
+ * water starts at [HORIZON], and what lies on it at [ASHORE]. Both are parts of the width.
+ */
+const val HORIZON = 0.72f
+const val ASHORE = 250f / 300
 val GAP = 13.dp
+
+/** The lake at this [hour]. */
+@Composable fun lake(hour: Float): Shore = shoreAt(hour, HORIZON, palette.background.toArgb(), ZOOM)
+
+/** The lake at night, with the moon on the right, beside the words. */
+@Composable fun lakeAtNight(): Shore = nightShore(HORIZON, 0.91f, palette.background.toArgb(), ZOOM)
+
+/** The picture of it, at the top of a page. It fades out at [end], a part of the width. */
+@Composable
+fun Lake(shore: Shore, end: Float = 330f / 300) =
+    ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1 / end).clearAndSetSemantics {})
+
+/**
+ * The words in the sky. What follows starts on the water, or below them when they need more room.
+ */
+@Composable
+fun InTheSky(content: @Composable BoxScope.() -> Unit) =
+    Box(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.fillMaxWidth().aspectRatio(1 / ASHORE))
+        content()
+    }
+
+/** How far one can scroll until the first card reaches the clock, in pixels. */
+@Composable
+fun skyHeight(): Int =
+    (LocalWindowInfo.current.containerSize.width * ASHORE).toInt() -
+        with(LocalDensity.current) { 50.dp.roundToPx() }
 
 @Composable
 fun Card(

@@ -27,4 +27,5 @@ The script removes Kinora from the emulator first and sets its clock. It refuses
 **The watch face** takes steps, heart rate and weather from the watch, and an emulator has none. For
 its pictures the values were written into a temporary copy of `watchface.xml` (`[STEP_COUNT]`,
 `[HEART_RATE]`, `[WEATHER.…]`, the connection to the phone), built, and taken at 10:24, 16:05 and 21:47.
-Take them again when the face changes, and run `graphics/render.sh` afterwards.
+Give the emulator a place with `cmd location providers`, else there is no dusk, and uninstall the face first if sleep or calories stay
+empty. Take them again when the face changes, and run `graphics/render.sh` afterwards.

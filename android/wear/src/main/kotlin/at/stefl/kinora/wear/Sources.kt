@@ -23,7 +23,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Daylight
-import at.stefl.kinora.core.moonPhase
+import at.stefl.kinora.core.Moon
 import at.stefl.kinora.shared.Around
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -164,21 +164,30 @@ class StrapSource : SuspendingComplicationDataSourceService() {
  */
 class SunSource : SuspendingComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData? =
-        data(type, Daylight(6.5, 19.0), 0.4)
+        data(type, Daylight(6.5, 19.0), Moon(0.4, 22.35, 6.0))
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? =
-        data(request.complicationType, Around.of(this).daylight(), moonPhase(Instant.now()))
+        data(request.complicationType, Around.of(this).daylight(), Around.of(this).moon())
 
-    private fun data(type: ComplicationType, light: Daylight, moon: Double): ComplicationData? {
+    private fun data(type: ComplicationType, light: Daylight, moon: Moon): ComplicationData? {
         if (type != ComplicationType.RANGED_VALUE) return null
         val rise = light.rise.toFloat()
         // Without a day the two would be the same, which isn't allowed.
         val set = maxOf(light.set.toFloat(), rise + 0.01f)
-        val value = rise + (set - rise) * moon.toFloat().coerceIn(0f, 1f)
+        // One number says two things: the whole steps are the phase, and what is left of a step is
+        // for how long the moon is up.
+        val step = (moon.phase * MOON_STEPS).toInt().coerceIn(0, MOON_STEPS - 1)
+        val up = (moon.half / 12).coerceIn(0.02, 0.98)
+        val value = rise + (set - rise) * ((step + up) / MOON_STEPS).toFloat()
         val text = PlainComplicationText.Builder(getString(R.string.source_sun)).build()
         return RangedValueComplicationData.Builder(value.coerceIn(rise, set), rise, set, text)
             .setText(text)
             .build()
+    }
+
+    private companion object {
+        /** The same in watchface.xml. */
+        const val MOON_STEPS = 120
     }
 }
 

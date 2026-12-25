@@ -6,6 +6,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.math.acos
 import kotlin.math.cos
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /**
@@ -41,6 +42,37 @@ fun daylight(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId)
     val half = Math.toDegrees(acos(angle)) / 15
     return Daylight(noon - half, noon + half)
 }
+
+/**
+ * The moon of a day: its [phase], when it stands highest, and how many hours before and after that
+ * it is up. Hours are those of the local day, and can be over 24.
+ */
+data class Moon(val phase: Double, val top: Double, val half: Double) {
+    /**
+     * How far it is on its way over the sky, from 0 at its rise to 1 at its set. Null: it is down.
+     */
+    fun way(hour: Double): Double? {
+        val part = (hour - top + half).mod(24.0) / (2 * half)
+        return part.takeIf { half > 0 && it <= 1 }
+    }
+}
+
+/**
+ * Where the moon stands. It trails the sun by its phase, and is up for as long as the sun is in
+ * that season which is as far away: a full moon in winter is up like the sun in summer. That is
+ * half an hour off as a rule and an hour at most, two in the far north, which is enough for a
+ * picture.
+ */
+fun moonAt(now: Instant, latitude: Double, longitude: Double, zone: ZoneId): Moon {
+    val phase = moonPhase(now)
+    val date = now.atZone(zone).toLocalDate()
+    val sun = daylight(date, latitude, longitude, zone)
+    val away = daylight(date.plusDays((phase * 365.25).roundToLong()), latitude, longitude, zone)
+    return Moon(phase, (sun.rise + sun.set) / 2 + 24 * phase, (away.set - away.rise) / 2)
+}
+
+/** The same without a place, for a day of twelve hours. */
+fun moonAt(now: Instant): Moon = moonPhase(now).let { Moon(it, 12 + 24 * it, 6.0) }
 
 /**
  * The phase of the moon: 0 is new, a quarter is half and growing, 0.5 is full. Good to a few hours.

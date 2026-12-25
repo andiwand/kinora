@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -35,11 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.HealthDoor
@@ -59,10 +55,8 @@ import at.stefl.kinora.shared.BodyRow
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.SKY_INK
-import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.WorkoutRow
 import at.stefl.kinora.shared.palette
-import at.stefl.kinora.shared.shoreAt
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -103,26 +97,29 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
     val scroll = rememberScrollState()
-    // Until the first card reaches the clock.
-    val sky = with(LocalDensity.current) { 160.dp.roundToPx() }
-    val shore = shoreAt(hour, 0.553f, palette.background.toArgb(), PHONE_ZOOM, bodyX = 0.84f)
+    val shore = lake(hour)
     Box(Modifier.fillMaxSize().background(palette.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box {
-                ShoreView(
-                    shore,
-                    Modifier.fillMaxWidth().aspectRatio(300f / 250).clearAndSetSemantics {},
-                )
+                Lake(shore)
                 val ink = SKY_INK
-                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                    Column(Modifier.padding(horizontal = 32.dp).heightIn(min = 150.dp)) {
-                        Quiet(stringResource(R.string.tab_body), color = ink.copy(alpha = 0.75f))
-                        Text(
-                            bodySentence(resting, variability, breathing, skin),
-                            Modifier.width(270.dp),
-                            style = Type.headline,
-                            color = ink,
-                        )
+                Column {
+                    InTheSky {
+                        Column(
+                            Modifier.statusBarsPadding()
+                                .padding(horizontal = 32.dp, vertical = 26.dp)
+                        ) {
+                            Quiet(
+                                stringResource(R.string.tab_body),
+                                color = ink.copy(alpha = 0.75f),
+                            )
+                            Text(
+                                bodySentence(resting, variability, breathing, skin),
+                                Modifier.width(270.dp * LocalDensity.current.fontScale),
+                                style = Type.headline,
+                                color = ink,
+                            )
+                        }
                     }
                     Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
                         Pair2(
@@ -235,7 +232,7 @@ fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 }
             }
         }
-        SkyFade(scroll, shore, sky)
+        SkyFade(scroll, shore, skyHeight())
     }
     if (weighing) WeighDialog(library, weight.firstOrNull()) { weighing = false }
 }

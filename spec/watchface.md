@@ -15,7 +15,7 @@ canvas is 450 × 450; the horizon is at y = 265.
 | Last night's sleep | The watch app | Half an hour, and with every bundle of data |
 | Phone and Wi-Fi | The watch app: whether the phone is near, only reachable over the internet, or away, and whether there is a Wi-Fi | When Bluetooth or a Wi-Fi comes; a lost one within five minutes |
 | The next alarm, or the floors | The watch app: the alarm that rings first, of the watch or the phone | When an alarm changes |
-| Sunrise, sunset and the phase of the moon | The watch app, calculated from the date and the place (`Heaven.kt`) | An hour |
+| Sunrise, sunset, the phase of the moon and when it is up | The watch app, calculated from the date and the place (`Heaven.kt`) | An hour |
 
 The steps can therefore differ a little from the app, which takes the best source for each minute (see
 [data.md](data.md)). Weather that isn't there leaves its place empty, and no heart rate is a dash.
@@ -64,19 +64,28 @@ centred line with the weather, the temperature and the date. The weather is a pi
 ## What the picture means
 
 - **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. In the far north it can set after midnight. Behind clouds, rain and snow it is pale.
-- **The moon** goes the same way from sunset to sunrise, in one of eight phases as seen from the north. When the real moon rises isn't shown.
+- **The moon** goes the same way when the real one is up, by day too, but paler then. It trails the sun by its phase: a crescent sets soon after the sun, a full moon
+  rises when the sun goes down, and around the new moon the nights have none. Its times are usually within half an hour, at worst an hour, two in the far north. It has thirty
+  phases with its seas as seen from the north, and is turned to the left when it rises and to the right when it sets. By day the thinnest moons aren't drawn.
+- **One number for two things:** slot 4 has only one value to give. Its place between sunrise and sunset, times 120, is the phase in whole steps, and the rest of a step is for how long
+  the moon is up: 0 never, 1 always. `SunSource` writes it, and `watchface.xml` reads it.
+- **While the watch is locked** the moon has the eight phases of the format, on a day of twelve hours.
+- **The light in the hut** is on from dusk to dawn, and a few birds fly by day.
 - **The sky and the land** fade into each other: morning and evening colours within 1.3 hours of sunrise and sunset, day between them, else night.
 - **The place** is known to a tenth of a degree, from the last position the phone or the watch has; the newer one counts. Nothing switches a receiver on for it. Without a place
   the sun shines from 6:00 to 18:00.
-- **The apps** draw the same lake (`Shore.kt`, `Land.kt`), with the outlines from `land_day.svg`. Change both together.
+- **The apps** draw the same lake. `assets/watchface/draw.py` holds the outlines and writes both the pictures and `Land.kt`; run `spotlessApply` after it. The colours stand there and in
+  `Shore.kt`: change both together.
+- **The lake stands still in the apps:** the water starts at the same height on every page, 0.72 of the width on the phone and 0.44 on the watch, and what is to be read lies on the
+  water. Where buttons or lists must lie over it, on the watch, it is fainter and stays where it is.
 - Rain and snow are drawn into the sky when the weather says so.
 - **At rest** the picture is black, with few lit pixels: everything stands where it was, dimmed, without the button and the goal. Of the land only the
   ridge is left. The strap is an outline then.
 
 ## Pictures
 
-The format draws neither vector drawables nor the light weight of a variable font. The sources are SVG
-files and a page for the digits in `assets/watchface/`; `render.sh` there makes the PNG files.
+The format draws neither vector drawables nor the light weight of a variable font. The sources are in
+`assets/watchface/`: SVG files, those of the lake and the moon written by `draw.py`, and a page for the digits. `render.sh` runs `draw.py` and makes the PNG files.
 
 ## Room for text
 

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,7 +66,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -109,7 +107,6 @@ import at.stefl.kinora.shared.LocalPalette
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.Recorder
 import at.stefl.kinora.shared.SKY_INK
-import at.stefl.kinora.shared.ShoreView
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
 import at.stefl.kinora.shared.ZONE_NAMES
@@ -128,7 +125,6 @@ import at.stefl.kinora.shared.nameOf
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.resting
 import at.stefl.kinora.shared.set
-import at.stefl.kinora.shared.shoreAt
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.target
 import at.stefl.kinora.shared.usual
@@ -246,21 +242,21 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     }
 
     val scroll = rememberScrollState()
-    // Until the first card reaches the clock.
-    val sky = with(LocalDensity.current) { 200.dp.roundToPx() }
-    val shore = shoreAt(hour, 0.56f, palette.background.toArgb(), PHONE_ZOOM)
+    val shore = lake(hour)
     Box(Modifier.fillMaxSize().background(palette.background)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box {
-                ShoreView(shore, Modifier.fillMaxWidth().aspectRatio(1f).clearAndSetSemantics {})
-                val ink = SKY_INK
-                Column(Modifier.statusBarsPadding().padding(top = 26.dp)) {
-                    Text(
-                        stringResource(sport.label),
-                        Modifier.padding(horizontal = 32.dp).height(190.dp),
-                        style = Type.headline,
-                        color = ink,
-                    )
+                Lake(shore)
+                Column {
+                    InTheSky {
+                        Text(
+                            stringResource(sport.label),
+                            Modifier.statusBarsPadding()
+                                .padding(horizontal = 32.dp, vertical = 26.dp),
+                            style = Type.headline,
+                            color = SKY_INK,
+                        )
+                    }
                     Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
                         Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
                             for (line in Sport.entries.chunked(3)) Row {
@@ -385,7 +381,7 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 }
             }
         }
-        SkyFade(scroll, shore, sky)
+        SkyFade(scroll, shore, skyHeight())
     }
     if (naming)
         NameDialog(

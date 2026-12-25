@@ -9,7 +9,10 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import androidx.core.content.edit
 import at.stefl.kinora.core.Daylight
+import at.stefl.kinora.core.Moon
 import at.stefl.kinora.core.daylight
+import at.stefl.kinora.core.moonAt
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -74,6 +77,11 @@ class Around private constructor(private val context: Context) {
         place?.let { (latitude, longitude) ->
             daylight(date, latitude.toDouble(), longitude.toDouble(), ZoneId.systemDefault())
         } ?: Daylight(6.0, 18.0)
+
+    fun moon(now: Instant = Instant.now()): Moon =
+        place?.let { (latitude, longitude) ->
+            moonAt(now, latitude.toDouble(), longitude.toDouble(), ZoneId.systemDefault())
+        } ?: moonAt(now)
 
     companion object {
         @SuppressLint("StaticFieldLeak") // It is the one of the application.

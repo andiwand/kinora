@@ -4,6 +4,11 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+- The lake stands still: on the phone and on the watch it is at the same place on every page. Behind the buttons and lists of the watch it is fainter.
+- There is more to see at the lake, on the watch face too: a second range of mountains with snow, thin clouds, birds by day, the Milky Way at night, and a hut with a
+  boat, where the light goes on at dusk.
+- The moon looks like the moon, with its seas and thirty phases instead of eight on the watch face, and it is in the sky when the real one is: a crescent sets soon after the
+  sun, a full moon rises when the sun goes down, and sometimes you see it by day.
 - Tap a number between − and + to type it, for example a goal, the length of an interval or the pace.
 - Intervals right at the start: choose Intervals under "What today?" and set the warm-up, the repeats, their distance or time, the rest, the
   cool-down and a target. Kinora remembers them for each sport. "Save for next time" keeps them under a name, on the watch too.

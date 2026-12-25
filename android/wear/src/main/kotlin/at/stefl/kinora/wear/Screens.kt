@@ -314,14 +314,14 @@ private fun hour(): Float {
     return remember(now) { LocalTime.now().let { it.hour + it.minute / 60f } }
 }
 
-/**
- * The lake behind buttons and lists, seen from close to the shore and darker, so that they stand
- * out.
- */
+/** Where the water starts on every page, as a part of the width: the lake stands still. */
+private const val HORIZON = 0.44f
+
+/** The lake behind buttons and lists, fainter, so that they stand out. */
 @Composable
 private fun Water() {
-    ShoreView(shoreAt(hour(), 0.13f), Modifier.fillMaxSize().clearAndSetSemantics {})
-    Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.45f)))
+    ShoreView(shoreAt(hour(), HORIZON), Modifier.fillMaxSize().clearAndSetSemantics {})
+    Box(Modifier.fillMaxSize().background(palette.background.copy(alpha = 0.6f)))
 }
 
 @Composable
@@ -335,11 +335,11 @@ private fun DayPage(library: Library) {
     ScreenScaffold {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             ShoreView(
-                shoreAt(hour, 0.41f),
+                shoreAt(hour, HORIZON),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(
-                Modifier.fillMaxSize().padding(top = maxHeight * 0.415f),
+                Modifier.fillMaxSize().padding(top = maxHeight * 0.445f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val known = day?.measured == true
@@ -784,7 +784,7 @@ private fun NightPage(library: Library) {
             val high = maxHeight
             val wide = maxWidth
             ShoreView(
-                nightShore(0.46f, 0.78f),
+                nightShore(HORIZON, 0.85f),
                 Modifier.fillMaxSize().clearAndSetSemantics {},
             )
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
