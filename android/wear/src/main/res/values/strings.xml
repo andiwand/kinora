@@ -51,6 +51,8 @@
     <string name="keep_it">Keep it</string>
     <string name="allow_sensors">Allow sensors</string>
     <string name="allow_sensors_hint">Without them it knows less</string>
+    <string name="allow_always">Heart rate all day</string>
+    <string name="allow_always_hint">For nights and your resting heart rate</string>
     <string name="strap_searching">Searching…</string>
     <string name="strap_connected">Connected</string>
     <string name="strap_none">none yet</string>

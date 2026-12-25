@@ -189,6 +189,7 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
         // One that was cut off before and not gone on with is a workout of its own.
         lifecycleScope.launch { Library.of(context).adopt() }
         listen(recorder)
+        lifecycleScope.launch { recorder.learnWeight() }
         lifecycleScope.launch {
             while (true) {
                 delay(5000)
@@ -202,7 +203,7 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
     }
 
     private suspend fun pauseExercise() {
-        if (plain) return
+        if (plain) return restPlainly()
         try {
             client.pauseExercise()
             held = true
@@ -212,7 +213,8 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
     }
 
     private suspend fun resumeExercise() {
-        if (plain || !held) return
+        if (plain) return workPlainly()
+        if (!held) return
         held = false
         try {
             client.resumeExercise()
@@ -233,6 +235,7 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             val kilometres =
                 sport.onFoot &&
                     outdoors &&
+                    may(Manifest.permission.ACTIVITY_RECOGNITION) &&
                     DataType.DISTANCE_TOTAL in able.supportedDataTypes &&
                     ComparisonType.GREATER_THAN_OR_EQUAL in
                         able.supportedGoals[DataType.DISTANCE_TOTAL].orEmpty()
@@ -360,6 +363,7 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
             steps += p.value
             recorder.steps(steps, p.endDurationFromBoot.toMillis())
         }
+        recorder.flush()
     }
 
     private fun LocationData.toLocation(nanos: Long, accuracy: Double?) =
@@ -423,10 +427,19 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
     /**
      * Goes on without Health Services. Needs the processor all the time, so it is second choice.
      */
-    @SuppressLint("MissingPermission")
     private fun listenPlainly() {
-        if (plain || ending || recorder == null) return
+        val recorder = recorder ?: return
+        if (plain || ending) return
         plain = true
+        // Costs next to nothing, so it goes on in a pause.
+        if (may(Manifest.permission.ACTIVITY_RECOGNITION)) listenTo(Sensor.TYPE_STEP_COUNTER)
+        // The system ends an exercise that is paused for long.
+        if (!recorder.live.value.paused) workPlainly()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun workPlainly() {
+        if (ending || lock?.isHeld == true) return
         lock =
             getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kinora:recording")
@@ -434,12 +447,22 @@ class ExerciseService : LifecycleService(), SensorEventListener2, LocationListen
         if (outdoors)
             getSystemService(LocationManager::class.java)
                 .requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0f, mainExecutor, this)
+        if (may(PERMISSION_HEART)) listenTo(Sensor.TYPE_HEART_RATE)
+    }
+
+    /** A pause saves battery: only the button wakes the watch again. */
+    private fun restPlainly() {
+        getSystemService(LocationManager::class.java).removeUpdates(this)
         val sensors = getSystemService(SensorManager::class.java)
-        val types = buildList {
-            if (may(PERMISSION_HEART)) add(Sensor.TYPE_HEART_RATE)
-            if (may(Manifest.permission.ACTIVITY_RECOGNITION)) add(Sensor.TYPE_STEP_COUNTER)
+        sensors.getDefaultSensor(Sensor.TYPE_HEART_RATE)?.let {
+            sensors.unregisterListener(this, it)
         }
-        for (type in types) sensors.getDefaultSensor(type)?.let {
+        lock?.takeIf { it.isHeld }?.release()
+    }
+
+    private fun listenTo(type: Int) {
+        val sensors = getSystemService(SensorManager::class.java)
+        sensors.getDefaultSensor(type)?.let {
             sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
     }

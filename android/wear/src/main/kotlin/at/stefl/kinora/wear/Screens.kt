@@ -76,9 +76,11 @@ import androidx.wear.compose.foundation.AmbientMode
 import androidx.wear.compose.foundation.AmbientTickEffect
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.PagerState
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.HorizontalPagerScaffold
@@ -140,6 +142,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -229,11 +232,11 @@ fun WhyScreen(onDone: () -> Unit) {
 @Composable
 fun WelcomeScreen(library: Library) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var second by remember { mutableStateOf(false) }
     fun done() {
         library.settings.change { it.copy(welcomed = true) }
-        scope.launch { Passive.register(context) }
+        // This page is gone at once, and its scope with it.
+        WearApp.scope.launch { Passive.register(context) }
     }
     val always = rememberLauncherForActivityResult(RequestPermission()) { done() }
     val first =
@@ -266,10 +269,16 @@ fun WelcomeScreen(library: Library) {
 }
 
 @Composable
-fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String) -> Unit) {
-    val pager = rememberPagerState { 4 }
+fun HomeScreen(
+    library: Library,
+    wish: MutableStateFlow<String?>,
+    pager: PagerState,
+    workouts: ScalingLazyListState,
+    open: (String) -> Unit,
+) {
     val asked by wish.collectAsState()
     LaunchedEffect(asked) {
+        if (asked == MainActivity.PAGE_DAY) pager.scrollToPage(0)
         if (asked == MainActivity.PAGE_START) pager.scrollToPage(1)
         if (asked == MainActivity.PAGE_NIGHT) pager.scrollToPage(3)
         wish.value = null
@@ -279,7 +288,7 @@ fun HomeScreen(library: Library, wish: MutableStateFlow<String?>, open: (String)
             when (page) {
                 0 -> Fixed { DayPage(library) }
                 1 -> Fixed { StartPage(library, pager.currentPage == 1, open) }
-                2 -> WorkoutsPage(library, open)
+                2 -> WorkoutsPage(library, workouts, open)
                 else -> Fixed { NightPage(library) }
             }
         }
@@ -394,7 +403,7 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val strap = strapState(settings.strapAddress, shown)
-    val missing = !PERMISSIONS.all(context::may)
+    val missing = !context.mayAll() || context.lacksBackground()
     ScreenScaffold {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             Water()
@@ -477,12 +486,15 @@ private fun SportButton(sport: Sport, size: Dp, onClick: () -> Unit) =
 fun SettingsScreen(library: Library, open: (String) -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
-    var missing by remember { mutableStateOf(!PERMISSIONS.all(context::may)) }
-    val ask =
-        rememberLauncherForActivityResult(RequestMultiplePermissions()) {
-            missing = !PERMISSIONS.all(context::may)
-            WearApp.scope.launch { Passive.register(context) }
-        }
+    var missing by remember { mutableStateOf(!context.mayAll()) }
+    var notAlways by remember { mutableStateOf(context.lacksBackground()) }
+    fun answered() {
+        missing = !context.mayAll()
+        notAlways = context.lacksBackground()
+        WearApp.scope.launch { Passive.register(context) }
+    }
+    val ask = rememberLauncherForActivityResult(RequestMultiplePermissions()) { answered() }
+    val always = rememberLauncherForActivityResult(RequestPermission()) { answered() }
     BackHandler { onDone() }
     val list = rememberScalingLazyListState()
     ScreenScaffold(list) {
@@ -510,6 +522,16 @@ fun SettingsScreen(library: Library, open: (String) -> Unit, onDone: () -> Unit)
                         ask.launch(PERMISSIONS.toTypedArray())
                     }
                 }
+            // The system asks for this one alone, and only after the others.
+            if (notAlways)
+                item {
+                    Wide(
+                        stringResource(R.string.allow_always),
+                        below = stringResource(R.string.allow_always_hint),
+                    ) {
+                        always.launch(PERMISSION_BACKGROUND)
+                    }
+                }
             item { Small(stringResource(R.string.settings_phone), Modifier.padding(top = 6.dp)) }
         }
     }
@@ -535,9 +557,8 @@ private fun strapState(address: String?, shown: Boolean): StrapNow {
 
 /** What this watch has recorded. Works without a phone. */
 @Composable
-private fun WorkoutsPage(library: Library, open: (String) -> Unit) {
+private fun WorkoutsPage(library: Library, list: ScalingLazyListState, open: (String) -> Unit) {
     val rows by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
-    val list = rememberScalingLazyListState(initialCenterItemIndex = 1)
     ScreenScaffold(list) {
         Water()
         ScalingLazyColumn(
@@ -846,6 +867,14 @@ fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) ->
         }
     }
     val max = settings.profile.maxHeartRateOr(LocalDate.now().year) ?: 190
+    // Lowering the wrist while it saves must neither stop that nor lose the summary.
+    var ending by remember(recorder) { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun end(keep: Boolean) {
+        if (ending) return
+        ending = true
+        WearApp.scope.launch(Dispatchers.Main) { onFinished(ExerciseService.stop(context, keep)) }
+    }
     val mode = LocalAmbientModeManager.current
     if (mode?.currentAmbientMode is AmbientMode.Ambient) {
         mode.AmbientTickEffect { active = recorder.live.value.activeMs() }
@@ -865,8 +894,9 @@ fun RunningScreen(library: Library, recorder: Recorder, onFinished: (String?) ->
                             Controls(
                                 recorder,
                                 live,
+                                ending,
                                 { scope.launch { pager.animateScrollToPage(1) } },
-                                onFinished,
+                                ::end,
                             )
                         shown != null -> SplitPage(shown)
                         else -> LiveContent(page, live, active, max) { recorder.lap() }
@@ -1296,18 +1326,11 @@ private fun SplitPage(split: LiveSplit) {
 private fun Controls(
     recorder: Recorder,
     live: LiveState,
+    ending: Boolean,
     back: () -> Unit,
-    onFinished: (String?) -> Unit,
+    end: (keep: Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var ending by remember { mutableStateOf(false) }
     var throwing by remember { mutableStateOf(false) }
-    fun end(keep: Boolean) {
-        if (ending) return
-        ending = true
-        scope.launch { onFinished(ExerciseService.stop(context, keep)) }
-    }
     Column(
         Modifier.fillMaxSize().background(palette.background).padding(horizontal = 26.dp),
         Arrangement.spacedBy(7.dp, Alignment.CenterVertically),

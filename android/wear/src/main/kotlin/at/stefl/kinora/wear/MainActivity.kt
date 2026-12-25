@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.foundation.LocalAmbientModeManager
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.foundation.rememberAmbientModeManager
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.ColorScheme
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
         private const val START_PAGE = "at.stefl.kinora.wear.StartPage"
         const val SPORT = "sport"
         const val PAGE = "page"
+        const val PAGE_DAY = "day"
         const val PAGE_START = "start"
         const val PAGE_NIGHT = "night"
         const val PAGE_WHY = "why"
@@ -109,10 +112,18 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
             page = null
         }
     }
+    // Kept here, so that who looked at a workout comes back to where it was in the list.
+    val pager = rememberPagerState { 4 }
+    val workouts = rememberScalingLazyListState(initialCenterItemIndex = 1)
     val running = recorder
     val done = finished
     when {
-        running != null -> RunningScreen(library, running) { finished = it }
+        running != null ->
+            RunningScreen(library, running) {
+                finished = it
+                // After a workout the first page comes, once its summary is closed.
+                wish.value = MainActivity.PAGE_DAY
+            }
         done != null -> SummaryScreen(library, done) { finished = null }
         asked == MainActivity.PAGE_WHY -> WhyScreen { wish.value = null }
         !settings.welcomed -> WelcomeScreen(library)
@@ -129,7 +140,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
                 page = null
             }
         else ->
-            HomeScreen(library, wish) {
+            HomeScreen(library, wish, pager, workouts) {
                 if (it == SETTINGS || it.startsWith(CHOOSE)) page = it else finished = it
             }
     }

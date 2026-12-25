@@ -27,3 +27,8 @@ val PERMISSIONS =
 
 fun Context.may(permission: String) =
     checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+fun Context.mayAll() = PERMISSIONS.all(::may)
+
+/** Nights and the resting heart rate need the sensor also while nobody looks at the app. */
+fun Context.lacksBackground() = may(PERMISSION_HEART) && !may(PERMISSION_BACKGROUND)

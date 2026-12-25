@@ -26,6 +26,9 @@ What changed for people who use Kinora, newest first.
 - A restore or backup goes on when you leave the settings or turn the phone.
 - Pages left open over midnight show the new day.
 - With Bluetooth off, the pages for strap and scale say so, and search as soon as it is on. "GPS ready" goes away when the signal does.
+- Watch: allow the heart rate all day later on, in the settings, if you skipped it at first.
+- Watch: the summary comes also when you lower your wrist while it saves, and from an old workout you get back to the list.
+- Watch: a long pause no longer keeps GPS and the processor on when the system has ended its own recording.
 
 ## 0.1.1
 
