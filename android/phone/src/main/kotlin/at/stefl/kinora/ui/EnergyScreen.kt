@@ -111,10 +111,6 @@ fun EnergyScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
             )
         }
         Card(Modifier.fillMaxWidth()) {
-            CardTitle(
-                stringResource(R.string.today),
-                stringResource(R.string.kcal_so_far, Format.orNone(soFar)),
-            )
             DayEnergy(now, soFar, expected)
         }
         val active = now.activeEnergy ?: 0.0
@@ -162,10 +158,31 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
                 }
         }
     val top = maxOf(soFar, expected?.likely ?: 0.0) * 1.05
+    var marker by remember { mutableStateOf<Int?>(null) }
+    val all = used + coming.drop(1)
+    val at = marker?.let { all.getOrNull(it) }
+    if (at == null)
+        CardTitle(
+            stringResource(R.string.today),
+            stringResource(R.string.kcal_so_far, Format.orNone(soFar)),
+        )
+    else {
+        val minutes = (at.first * 60).roundToInt()
+        // What is still to come is only expected.
+        val value = if (at.first > time) about(at.second) else Format.orNone(at.second)
+        CardTitle(
+            "$value ${stringResource(R.string.kcal)}",
+            "${minutes / 60}:${"%02d".format(minutes % 60)}",
+        )
+    }
     Chart(
         listOfNotNull(
-            Series(used, palette.sun),
-            Series(coming, palette.quiet.copy(alpha = 0.55f)).takeIf { coming.isNotEmpty() },
+            Series(all.mapIndexed { i, (x, v) -> x to v.takeIf { i < used.size } }, palette.sun),
+            Series(
+                    all.mapIndexed { i, (x, v) -> x to v.takeIf { i >= used.lastIndex } },
+                    palette.quiet.copy(alpha = 0.55f),
+                )
+                .takeIf { coming.isNotEmpty() },
         ),
         Axis(0.0, top, axis(0.0, top)) { Format.count(it.roundToInt()) },
         listOf(0, 6, 12, 18, 24).map { it.toDouble() to "$it:00" },
@@ -180,7 +197,10 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
         from = 0.0,
         to = 24.0,
         area = true,
-    )
+        marker = marker,
+    ) {
+        marker = it
+    }
     if (expected != null)
         Quiet(stringResource(R.string.grey_expected), Modifier.padding(top = 8.dp))
 }

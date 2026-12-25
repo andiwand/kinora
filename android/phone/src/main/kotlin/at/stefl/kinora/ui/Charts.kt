@@ -3,10 +3,13 @@ package at.stefl.kinora.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +24,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -53,9 +57,47 @@ class Axis(
     val text: (Double) -> String,
 )
 
+private const val HOLD_MS = 200L
+
 /**
- * A large chart with numbers to read. Touching it asks for the nearest point of the first series,
- * and the page writes down what it says: a label over the line would hide it.
+ * Reads a chart where it is tapped, and along it when the finger moves. Sideways, or after holding
+ * still for a moment, the finger belongs to the chart; up and down it scrolls the page. [read] gets
+ * the place and the width. It is a state because the page is drawn anew with every value, which
+ * must not end the drag.
+ */
+fun Modifier.scrub(read: State<(Float, Int) -> Unit>): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            var ours = true
+            withTimeoutOrNull(HOLD_MS) {
+                val moved =
+                    awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                        read.value(change.position.x, size.width)
+                        change.consume()
+                    }
+                if (moved == null) {
+                    ours = false
+                    // Lifted is a tap. Otherwise the page took the finger to scroll.
+                    if (currentEvent.changes.any { it.id == down.id && it.changedToUp() })
+                        read.value(down.position.x, size.width)
+                }
+            }
+            if (ours) {
+                currentEvent.changes
+                    .firstOrNull { it.id == down.id }
+                    ?.let { read.value(it.position.x, size.width) }
+                drag(down.id) { change ->
+                    read.value(change.position.x, size.width)
+                    change.consume()
+                }
+            }
+        }
+    }
+
+/**
+ * A large chart with numbers to read. Touching it asks for the nearest point, and the page writes
+ * down what it says: a label over the line would hide it. All series have the same places.
  */
 @Composable
 fun Chart(
@@ -100,28 +142,19 @@ fun Chart(
             }
         }
 
+    fun known(i: Int) = series.any { it.points.getOrNull(i)?.second != null }
+    val read = rememberUpdatedState { x: Float, width: Int ->
+        val at = first + (x - gutter - inset) / (width - gutter - 2 * inset) * length
+        main.indices.filter(::known).minByOrNull { abs(main[it].first - at) }?.let(onMark)
+        Unit
+    }
+
     Canvas(
         modifier
             .fillMaxWidth()
             .height(height)
             .semantics { contentDescription = description }
-            .pointerInput(series, first, last) {
-                fun nearest(x: Float): Int? {
-                    val at =
-                        first + (x - gutter - inset) / (size.width - gutter - 2 * inset) * length
-                    return main.indices
-                        .filter { main[it].second != null }
-                        .minByOrNull { abs(main[it].first - at) }
-                }
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    nearest(down.position.x)?.let(onMark)
-                    horizontalDrag(down.id) { change ->
-                        nearest(change.position.x)?.let(onMark)
-                        change.consume()
-                    }
-                }
-            }
+            .scrub(read)
     ) {
         // The topmost number needs half its height.
         val roof = (numbers.firstOrNull()?.second?.size?.height ?: 0) / 2f + 2
@@ -217,8 +250,8 @@ fun Chart(
                 now?.second?.let { dot(Offset(x(now.first), y(it)), p.sun, p.card) }
             }
         }
-        val at = marker?.let { main.getOrNull(it) }
-        if (at?.second != null) {
+        val at = marker?.takeIf(::known)?.let { main.getOrNull(it) }
+        if (at != null) {
             drawLine(
                 p.text.copy(alpha = 0.5f),
                 Offset(x(at.first), roof),

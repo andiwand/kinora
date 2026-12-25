@@ -35,11 +35,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /** Always dark: it is night here. */
@@ -91,6 +95,7 @@ private fun SleepContent(library: Library, bottom: Int) {
         val width = maxWidth
         Box(Modifier.verticalScroll(scroll)) {
             val night = remember(row) { row?.toNight() }
+            var marker by remember(row) { mutableStateOf<Float?>(null) }
             ShoreView(
                 nightShore(0.873f, 0.76f, palette.background.toArgb(), PHONE_ZOOM),
                 Modifier.fillMaxWidth().aspectRatio(300f / 474).clearAndSetSemantics {},
@@ -124,16 +129,34 @@ private fun SleepContent(library: Library, bottom: Int) {
                     }
                 }
             }
+            val at = marker
+            if (night != null && at != null)
+                Box(
+                    Modifier.padding(horizontal = 32.dp)
+                        .fillMaxWidth()
+                        .height(width * 0.873f - 8.dp),
+                    Alignment.BottomStart,
+                ) {
+                    Reading(night, at)
+                }
             // The dive starts where the water does.
             Column(Modifier.padding(top = width * 0.873f)) {
                 if (night != null) {
+                    val left = with(LocalDensity.current) { NAMES.toPx() }
+                    val read = rememberUpdatedState { x: Float, width: Int ->
+                        marker = ((x - left) / (width - left)).coerceIn(0f, 1f)
+                    }
                     Dive(
                         night,
                         NAMES,
                         Type.label.copy(color = palette.quiet),
                         3.6.dp,
                         12.dp,
-                        Modifier.padding(horizontal = 32.dp).fillMaxWidth().height(200.dp),
+                        Modifier.padding(horizontal = 32.dp)
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .then(if (night.hasPhases) Modifier.scrub(read) else Modifier),
+                        marker,
                     )
                     Row(
                         Modifier.fillMaxWidth()
@@ -174,6 +197,39 @@ private fun SleepContent(library: Library, bottom: Int) {
     }
     if (editing && row != null) EditNight(library, row) { editing = false }
 }
+
+/** The time and the phase at a place in the night, above the line that marks it. */
+@Composable
+private fun Reading(night: Night, at: Float) {
+    val minute = (night.from + (at * (night.to - night.from)).toLong()).coerceAtMost(night.to - 1)
+    val phase = night.phaseAt(minute)
+    Row(
+        Modifier.fillMaxWidth().layout { measurable, constraints ->
+            val text = measurable.measure(constraints.copy(minWidth = 0))
+            val left = NAMES.toPx()
+            layout(constraints.maxWidth, text.height) {
+                val x = left + at * (constraints.maxWidth - left) - text.width / 2f
+                text.place(
+                    x.roundToInt().coerceIn(0, maxOf(0, constraints.maxWidth - text.width)),
+                    0,
+                )
+            }
+        },
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(clockOf(minute), style = Type.title, color = palette.text, maxLines = 1)
+        if (phase != null) Text(stringResource(nameOf(phase)), color = palette.text, maxLines = 1)
+    }
+}
+
+private fun nameOf(phase: Phase) =
+    when (phase) {
+        Phase.AWAKE -> at.stefl.kinora.shared.R.string.phase_awake
+        Phase.DREAM -> at.stefl.kinora.shared.R.string.phase_dream
+        Phase.LIGHT -> at.stefl.kinora.shared.R.string.phase_light
+        Phase.DEEP -> at.stefl.kinora.shared.R.string.phase_deep
+    }
 
 /** What was measured in this night besides the heart. */
 @Composable

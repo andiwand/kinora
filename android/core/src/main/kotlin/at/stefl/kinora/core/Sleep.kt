@@ -19,6 +19,10 @@ data class Night(
     val phases: List<PhaseSpan>,
     val lowestHeartRate: Int?,
 ) {
+    /** Null where nothing is known. */
+    fun phaseAt(minute: Long): Phase? =
+        phases.firstOrNull { minute >= it.from && minute < it.to }?.phase
+
     fun minutes(phase: Phase): Long = phases.filter { it.phase == phase }.sumOf { it.minutes }
 
     /** Whether more is known than when somebody was awake. */

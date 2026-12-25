@@ -87,6 +87,16 @@ class DayTest {
     }
 
     @Test
+    fun thePhaseAtAMinute() {
+        val spans = listOf(PhaseSpan(100, 130, Phase.LIGHT), PhaseSpan(140, 200, Phase.DEEP))
+        val night = Night(100, 200, spans, null)
+        assertEquals(Phase.LIGHT, night.phaseAt(129))
+        assertNull(night.phaseAt(130))
+        assertEquals(Phase.DEEP, night.phaseAt(140))
+        assertNull(night.phaseAt(200))
+    }
+
+    @Test
     fun variability() {
         val beats = List(200) { if (it % 2 == 0) 1000.0 else 1050.0 }
         assertEquals(50.0, rmssd(beats)!!, 0.01)
