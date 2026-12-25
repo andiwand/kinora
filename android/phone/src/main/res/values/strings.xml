@@ -515,6 +515,8 @@
     <string name="just_go">Just go</string>
     <string name="just_go_hint">No steps, no target</string>
     <string name="make_workout">Make a workout</string>
+    <string name="save_intervals">Save for next time</string>
+    <string name="save_intervals_hint">You can choose it before each start then, here and on the watch.</string>
     <string name="cues">Cues</string>
     <string name="cues_hint">At each kilometre, at each step, and when you leave the target. Only for this time.</string>
     <string name="cues_usual">At each kilometre, at each step, and when you leave the target. What is on here is on before each start.</string>
@@ -528,10 +530,10 @@
     <string name="way_text">As text</string>
     <string name="warm_up_min">Warm-up, minutes</string>
     <string name="repeats">Repeats</string>
-    <string name="by_metres">Metres</string>
-    <string name="by_minutes">Minutes</string>
+    <string name="by_metres">Distance</string>
+    <string name="by_time">Time</string>
     <string name="each_metres">Each, metres</string>
-    <string name="each_minutes">Each, minutes</string>
+    <string name="each_time">Each</string>
     <string name="rest_between">Rest between</string>
     <string name="cool_down_min">Cool-down, minutes</string>
     <string name="steps_text">Steps</string>

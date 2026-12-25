@@ -36,10 +36,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +75,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -84,13 +87,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.R
 import at.stefl.kinora.RecordService
+import at.stefl.kinora.core.Intervals
+import at.stefl.kinora.core.PlanException
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.placeOf
+import at.stefl.kinora.core.readSteps
 import at.stefl.kinora.core.sideOf
+import at.stefl.kinora.core.writeSteps
 import at.stefl.kinora.core.writeWorkout
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
@@ -190,10 +197,22 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val usual = settings.usual(sport, today, made)
     // The line of a workout, empty for none, and null as long as nobody has chosen.
     var picked by rememberSaveable(sport) { mutableStateOf<String?>(null) }
+    val resources = LocalResources.current
+    // As they were the last time with this sport.
+    var intervals by
+        rememberSaveable(sport) {
+            mutableStateOf(
+                memory.getString(INTERVALS + sport.name, null)?.let(::intervalsOf) ?: Intervals()
+            )
+        }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val ownIntervals =
+        PlannedWorkout(stringResource(R.string.intervals_name), sport, intervals.blocks())
     val chosen =
         when (picked) {
             null -> usual
             "" -> null
+            INTERVALS -> ownIntervals
             else -> choices.firstOrNull { writeWorkout(it) == picked } ?: usual
         }
     var ownBuzz by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -202,7 +221,11 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val voice = ownVoice ?: settings.splitVoice
 
     fun start() {
-        memory.edit { putString("sport", sport.name) }
+        memory.edit {
+            putString("sport", sport.name)
+            if (picked == INTERVALS)
+                putString(INTERVALS + sport.name, writeSteps(intervals.blocks()))
+        }
         RecordService.start(context, sport, chosen, buzz, voice)
         picked = null
         ownSport = null
@@ -292,10 +315,27 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                                 ) {
                                     picked = ""
                                 }
+                                if (sport != Sport.STRENGTH) {
+                                    val on = picked == INTERVALS
+                                    Pick(ownIntervals.title, resources.summary(ownIntervals), on) {
+                                        picked = INTERVALS
+                                    }
+                                    if (on) {
+                                        IntervalSteppers(intervals) { intervals = it }
+                                        Text(
+                                            stringResource(R.string.aim),
+                                            Modifier.padding(top = 10.dp),
+                                        )
+                                        AimParts(intervals) { intervals = it }
+                                        TextButton({ naming = true }) {
+                                            Text(stringResource(R.string.save_intervals))
+                                        }
+                                    }
+                                }
                                 for (workout in choices) Pick(
                                     workout.title,
-                                    LocalResources.current.summary(workout),
-                                    chosen == workout,
+                                    resources.summary(workout),
+                                    picked != INTERVALS && chosen == workout,
                                 ) {
                                     picked = writeWorkout(workout)
                                 }
@@ -335,6 +375,59 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
         }
         SkyFade(scroll, shore, sky)
     }
+    if (naming)
+        NameDialog(
+            "${intervals.times} × ${resources.amount(intervals.work)}",
+            { naming = false },
+        ) { name ->
+            val line = writeWorkout(ownIntervals.copy(title = name))
+            library.settings.change {
+                if (line in it.workouts) it else it.copy(workouts = it.workouts + line)
+            }
+            picked = line
+            naming = false
+        }
+}
+
+/** Stands for the intervals put together on this page. No line of a workout looks like it. */
+private const val INTERVALS = "intervals|"
+
+private fun intervalsOf(text: String): Intervals? =
+    try {
+        Intervals.of(readSteps(text))
+    } catch (_: PlanException) {
+        null
+    }
+
+/** Asks what to call the intervals. [usual] is taken when nothing is written. */
+@Composable
+private fun NameDialog(usual: String, onCancel: () -> Unit, onSave: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.save_intervals)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.save_intervals_hint))
+                OutlinedTextField(
+                    name,
+                    { name = it.take(60).replace('|', '/') },
+                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                    label = { Text(stringResource(R.string.workout_name)) },
+                    placeholder = { Text(usual) },
+                    singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton({ onSave(name.trim().ifEmpty { usual }) }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

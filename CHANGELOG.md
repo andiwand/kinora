@@ -4,6 +4,8 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+- Intervals right at the start: choose Intervals under "What today?" and set the warm-up, the repeats, their distance or time, the rest, the
+  cool-down and a target. Kinora remembers them for each sport. "Save for next time" keeps them under a name, on the watch too.
 - Going back looks the same everywhere: the page slides away to the side, by swipe, button or arrow. From Training, Start, Sleep and Body
   back leads to the first page and no longer closes the app.
 - Touch the curve of the night, or hold and drag along it, to read the time and the depth of the sleep. The energy of the day can be read the same way.

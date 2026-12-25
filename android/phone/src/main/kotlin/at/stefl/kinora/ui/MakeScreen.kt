@@ -1,11 +1,8 @@
 package at.stefl.kinora.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,26 +19,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
+import at.stefl.kinora.core.Aim
 import at.stefl.kinora.core.Block
+import at.stefl.kinora.core.Intervals
 import at.stefl.kinora.core.PlanException
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.Step
 import at.stefl.kinora.core.StepKind
-import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.readSteps
 import at.stefl.kinora.core.writeSteps
 import at.stefl.kinora.core.writeWorkout
-import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.workoutOf
-
-private enum class Aim {
-    NONE,
-    PACE,
-    ZONE,
-}
 
 /** Puts a workout together: at one pace, intervals, or as text for everything else. */
 @Composable
@@ -49,46 +40,21 @@ fun MakeScreen(library: Library, sport: Sport, old: String?, onBack: () -> Unit)
     val settings by library.settings.data.collectAsState()
     val before = remember(old) { old?.let(::workoutOf) }
     var name by rememberSaveable { mutableStateOf(before?.title.orEmpty()) }
-    // What is there already is shown as text, which can say everything.
-    var way by rememberSaveable { mutableIntStateOf(if (before == null) 1 else 2) }
+    // What the numbers can't say is shown as text, which can say everything.
+    val known = remember(before) { before?.let { Intervals.of(it.blocks) } }
+    var way by rememberSaveable {
+        mutableIntStateOf(if (before == null || known != null) 1 else 2)
+    }
     var text by rememberSaveable {
         mutableStateOf(before?.let { writeSteps(it.blocks) }.orEmpty())
     }
-    var warm by rememberSaveable { mutableIntStateOf(10) }
-    var times by rememberSaveable { mutableIntStateOf(5) }
-    var byWay by rememberSaveable { mutableStateOf(true) }
-    var metres by rememberSaveable { mutableIntStateOf(800) }
-    var minutes by rememberSaveable { mutableIntStateOf(30) }
-    var rest by rememberSaveable { mutableIntStateOf(120) }
-    var cool by rememberSaveable { mutableIntStateOf(10) }
-    var aim by rememberSaveable { mutableStateOf(if (sport.onFoot) Aim.PACE else Aim.ZONE) }
-    var pace by rememberSaveable { mutableIntStateOf(300) }
-    var zone by rememberSaveable { mutableIntStateOf(4) }
-
-    val target =
-        when (aim) {
-            Aim.NONE -> null
-            Aim.PACE -> Target.Speed(1000.0 / (pace + 5), 1000.0 / (pace - 5))
-            Aim.ZONE -> Target.Zone(zone, zone)
-        }
-    fun lasting(kind: StepKind, minutes: Int) =
-        if (minutes == 0) emptyList()
-        else listOf(Block(1, listOf(Step(kind, timeMs = minutes * 60_000L))))
-    val amount =
-        if (byWay) Step(StepKind.WORK, metres = metres.toDouble(), target = target)
-        else Step(StepKind.WORK, timeMs = minutes * 60_000L, target = target)
+    var intervals by rememberSaveable {
+        mutableStateOf(known ?: Intervals(aim = if (sport.onFoot) Aim.PACE else Aim.ZONE))
+    }
     val blocks =
         when (way) {
-            0 -> listOf(Block(1, listOf(Step(StepKind.WORK, target = target))))
-            1 ->
-                lasting(StepKind.WARM_UP, warm) +
-                    Block(
-                        times,
-                        listOf(amount) +
-                            if (rest == 0) emptyList()
-                            else listOf(Step(StepKind.REST, timeMs = rest * 1000L)),
-                    ) +
-                    lasting(StepKind.COOL_DOWN, cool)
+            0 -> listOf(Block(1, listOf(Step(StepKind.WORK, target = intervals.target))))
+            1 -> intervals.blocks()
             else ->
                 try {
                     readSteps(text)
@@ -147,39 +113,7 @@ fun MakeScreen(library: Library, sport: Sport, old: String?, onBack: () -> Unit)
         }
         if (way == 1)
             Card(Modifier.fillMaxWidth()) {
-                Stepper(stringResource(R.string.warm_up_min), warm, 5, 0..60) { warm = it }
-                Stepper(stringResource(R.string.repeats), times, 1, 1..40) { times = it }
-                Choices(
-                    listOf(stringResource(R.string.by_metres), stringResource(R.string.by_minutes)),
-                    if (byWay) 0 else 1,
-                    Modifier.padding(vertical = 8.dp),
-                ) {
-                    byWay = it == 0
-                    if (!byWay && minutes == 30) minutes = 4
-                }
-                if (byWay)
-                    Stepper(
-                        stringResource(R.string.each_metres),
-                        metres,
-                        if (metres >= 2000) 500 else if (metres >= 400) 100 else 50,
-                        50..20_000,
-                    ) {
-                        metres = it
-                    }
-                else
-                    Stepper(stringResource(R.string.each_minutes), minutes, 1, 1..120) {
-                        minutes = it
-                    }
-                Stepper(
-                    stringResource(R.string.rest_between),
-                    rest,
-                    if (rest >= 180) 60 else 15,
-                    0..1200,
-                    Format.clock(rest * 1000L),
-                ) {
-                    rest = it
-                }
-                Stepper(stringResource(R.string.cool_down_min), cool, 5, 0..60) { cool = it }
+                IntervalSteppers(intervals) { intervals = it }
             }
         if (way == 2)
             Card(Modifier.fillMaxWidth()) {
@@ -196,36 +130,7 @@ fun MakeScreen(library: Library, sport: Sport, old: String?, onBack: () -> Unit)
         else
             Card(Modifier.fillMaxWidth()) {
                 CardTitle(stringResource(R.string.aim))
-                val names =
-                    listOf(
-                        Aim.PACE to R.string.pace,
-                        Aim.ZONE to R.string.aim_zone,
-                        Aim.NONE to R.string.aim_none,
-                    )
-                Choices(
-                    names.map { stringResource(it.second) },
-                    names.indexOfFirst { it.first == aim },
-                    Modifier.padding(top = 10.dp),
-                ) {
-                    aim = names[it].first
-                }
-                if (aim == Aim.PACE)
-                    Stepper(
-                        stringResource(R.string.aim_pace),
-                        pace,
-                        5,
-                        150..900,
-                        Format.clock(pace * 1000L),
-                    ) {
-                        pace = it
-                    }
-                if (aim == Aim.ZONE)
-                    FlowRow(
-                        Modifier.padding(top = 8.dp),
-                        Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (i in 1..5) FilterChip(zone == i, { zone = i }, { Text("$i") })
-                    }
+                AimParts(intervals) { intervals = it }
             }
         if (workout != null)
             Card(Modifier.fillMaxWidth()) {
