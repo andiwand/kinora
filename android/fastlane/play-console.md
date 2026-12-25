@@ -21,8 +21,8 @@ Two apps, both free, in the private developer account: **Kinora** (`at.stefl.kin
 Do not save anything in the Play Console while `android-release` uploads: Google then throws the upload away. A version
 code is used up once its upload is saved, so the next try needs a new version.
 
-The forms for location and foreground services were not there yet with drafts on the internal track. Look again before a
-closed test or production.
+The forms for location, foreground services and the single health permissions only appear once a release is rolled out on
+the internal track. A draft is not enough. They were filled in on 2026-12-25.
 
 ## Kinora: health apps declaration
 
