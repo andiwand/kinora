@@ -15,7 +15,9 @@ import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.resume
@@ -38,6 +40,8 @@ private const val BORROW = "/strap/borrow"
 private const val AROUND = "/around"
 /** Asked for again before it ends, so that a device that goes silent doesn't keep the strap. */
 private const val BORROW_MS = 3 * 60_000L
+/** So many days back the phone learns about nights it has missed. */
+private const val ASLEEP_DAYS = 21L
 
 suspend fun <T> Task<T>.wait(): T = suspendCancellableCoroutine { continuation ->
     addOnSuccessListener { continuation.resume(it) }
@@ -116,7 +120,9 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
                     )
                 }
             }
-            val asleep = library.store.asleep(today.minusDays(3).firstMinute())
+            // Longer than the days above, which wait one by one: this is a single item, and watch
+            // and phone may be apart for a holiday.
+            val asleep = library.store.asleep(today.minusDays(ASLEEP_DAYS).firstMinute())
             if (asleep.isNotEmpty())
                 put(ASLEEP, urgent = false) {
                     dataMap.putLongArray("start", asleep.map { it.start }.toLongArray())
@@ -128,8 +134,9 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
 
     suspend fun sendSettings() =
         quietly("settings") {
+            val values = library.settings.forWatch(library.profile().weightKg)
             put(SETTINGS, urgent = true) {
-                for ((key, value) in library.settings.forWatch()) dataMap.putString(key, value)
+                for ((key, value) in values) dataMap.putString(key, value)
             }
         }
 
@@ -192,21 +199,55 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
     /** One bad item doesn't keep the others out. */
     suspend fun receive(items: List<DataMapItem>) {
         val own = Wearable.getNodeClient(context).localNode.wait().id
-        var days = false
+        // The oldest day something was new for.
+        var oldest: Long? = null
         for (item in items) if (item.uri.host != own)
             try {
-                receive(item)
-                val path = item.uri.path.orEmpty()
-                days = days || path == ASLEEP || path.startsWith(DAY) || path.startsWith(STRAP_DAY)
+                val day = receive(item) ?: continue
+                oldest = minOf(day, oldest ?: day)
             } catch (e: ApiException) {
                 Log.w("Kinora", "${item.uri.path}: ${e.statusCode}")
             } catch (e: IOException) {
                 Log.w("Kinora", "${item.uri.path}", e)
             }
-        if (days) library.review()
+        if (oldest != null)
+            library.review((LocalDate.now().toEpochDay() - oldest).coerceIn(2, ASLEEP_DAYS))
     }
 
-    private suspend fun receive(item: DataMapItem) {
+    /** Returns the first day whose minutes or nights may look different now. */
+    private suspend fun receive(item: DataMapItem): Long? {
+        val path = item.uri.path ?: return null
+        when {
+            path.startsWith(DAY) -> {
+                receiveOther(item)
+                return path.removePrefix(DAY).toLongOrNull()
+            }
+            path.startsWith(STRAP_DAY) -> {
+                receiveOther(item)
+                return path.removePrefix(STRAP_DAY).toLongOrNull()
+            }
+            path == ASLEEP -> {
+                val start = item.dataMap.getLongArray("start") ?: return null
+                val stop = item.dataMap.getLongArray("stop") ?: return null
+                val rows = start.indices.map { AsleepRow(start[it], stop[it]) }
+                val known = library.store.asleep(rows.minOfOrNull { it.start } ?: return null)
+                // Most of them were here the last time too.
+                val new = rows - known.toSet()
+                library.store.putAsleep(new)
+                return new.minOfOrNull { it.stop }
+                    ?.let {
+                        Instant.ofEpochSecond(it * 60)
+                            .atZone(ZoneId.systemDefault())
+                            .toLocalDate()
+                            .toEpochDay()
+                    }
+            }
+            else -> receiveOther(item)
+        }
+        return null
+    }
+
+    private suspend fun receiveOther(item: DataMapItem) {
         val path = item.uri.path ?: return
         val map = item.dataMap
         when {
@@ -262,11 +303,6 @@ class Sync(private val context: Context, private val aroundChanged: () -> Unit =
                 )
                 val day = path.removePrefix(STRAP_DAY).toLongOrNull() ?: return
                 if (day < LocalDate.now().toEpochDay() - 2) client.deleteDataItems(item.uri).wait()
-            }
-            path == ASLEEP -> {
-                val start = map.getLongArray("start") ?: return
-                val stop = map.getLongArray("stop") ?: return
-                library.store.putAsleep(start.indices.map { AsleepRow(start[it], stop[it]) })
             }
             path == AROUND -> {
                 val around = Around.of(context)

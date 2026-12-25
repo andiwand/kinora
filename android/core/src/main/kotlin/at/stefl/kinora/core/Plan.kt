@@ -110,10 +110,10 @@ private val OPEN = Regex("""^(open|until lap)\b""", RegexOption.IGNORE_CASE)
 /** An amount in the middle of a text, where nothing should be left over. */
 private val AMOUNT =
     Regex(
-        """[0-9]\s*(km|kilomet[a-z]+|m|met(er|re)s?|h|hours?|min|minutes?|s|sec|seconds?)\b|[0-9]\s*[x×*]""",
+        """[0-9]\s*(km|kilomet[a-z]+|m|met(er|re)s?|h|hours?|min|minutes?|s|sec|seconds?)\b|[0-9]\s*[x×*]|[x×*]\s*[0-9]""",
         RegexOption.IGNORE_CASE,
     )
-private val THOUSANDS = Regex("""^[0-9]{1,3},[0-9]{3}$""")
+private val THOUSANDS = Regex("""^[0-9]{1,3}[.,][0-9]{3}$""")
 
 private fun number(text: String): Double =
     text.replace(',', '.').toDoubleOrNull() ?: fail(PlanError.What.AMOUNT, text)
@@ -197,8 +197,9 @@ private fun readStep(text: String): Step {
         val value = distance.groupValues[1]
         val far =
             if (unit.startsWith("k")) number(value) * 1000
-            // 10,000 m are ten kilometres and not ten metres.
-            else if (THOUSANDS.matches(value)) number(value.replace(",", "")) else number(value)
+            // 10,000 m are ten kilometres and not ten metres, and so are 10.000 m.
+            else if (THOUSANDS.matches(value)) number(value.filter(Char::isDigit))
+            else number(value)
         // Or 16.1 km would be a hair more than that.
         metres = (far * 10).roundToLong() / 10.0
         rest = rest.substring(distance.range.last + 1)
@@ -302,21 +303,22 @@ private val SPORT_WORDS =
         "other" to Sport.OTHER,
     )
 
+/** The sport in brackets at the end of a title. */
+private val SPORT_BEHIND = Regex("""\(([A-Za-z]+)\)\s*$""")
+
+private fun sportBehind(title: String): Sport? =
+    SPORT_BEHIND.find(title)?.let { SPORT_WORDS[it.groupValues[1].lowercase(Locale.ROOT)] }
+
 /** Reads "Intervals (run) | 2 km warm-up, 5 x (...)". Without a sport it is a run. */
 fun readWorkout(text: String): PlannedWorkout {
     val bar = text.indexOf('|')
     var title = (if (bar < 0) text else text.substring(0, bar)).trim()
-    var sport = Sport.RUN
-    Regex("""\(([A-Za-z]+)\)\s*$""").find(title)?.let { found ->
-        SPORT_WORDS[found.groupValues[1].lowercase(Locale.ROOT)]?.let {
-            sport = it
-            title = title.removeRange(found.range).trim()
-        }
-    }
+    val behind = sportBehind(title)
+    if (behind != null) title = title.replace(SPORT_BEHIND, "").trim()
     if (title.isEmpty()) fail(PlanError.What.EMPTY, text.trim())
     return PlannedWorkout(
         title.take(80),
-        sport,
+        behind ?: Sport.RUN,
         if (bar < 0) emptyList() else readSteps(text.substring(bar + 1)),
     )
 }
@@ -352,7 +354,7 @@ fun readPlan(text: String): ReadPlan {
             }
             line.startsWith("# ") -> if (title == null) title = line.drop(2).trim()
             // What a chat program says before the plan isn't part of it.
-            title == null -> Unit
+            title == null && weeks.isEmpty() -> Unit
             weeks.isEmpty() -> notes += line.removePrefix(">").trim()
             else -> {
                 val colon = line.indexOf(':')
@@ -388,7 +390,7 @@ fun readPlan(text: String): ReadPlan {
     if (errors.isNotEmpty()) return ReadPlan(null, errors.sortedBy { it.line })
     return ReadPlan(
         Plan(
-            title ?: "",
+            title ?: "Plan",
             notes.joinToString("\n"),
             weeks.map { (about, days) -> PlanWeek(about, days.sortedBy { it.day }) },
         ),
@@ -477,7 +479,8 @@ fun writeSteps(blocks: List<Block>): String =
 /** One line that [readWorkout] reads again. */
 fun writeWorkout(workout: PlannedWorkout): String =
     workout.title.replace('|', '/') +
-        (if (workout.sport == Sport.RUN) ""
+        // "Hills (walk)" can also be the name of a run.
+        (if (workout.sport == Sport.RUN && sportBehind(workout.title) == null) ""
         else " (${workout.sport.name.lowercase(Locale.ROOT)})") +
         if (workout.blocks.isEmpty()) "" else " | " + writeSteps(workout.blocks)
 

@@ -21,6 +21,7 @@ data class CorrectedPoint(
 private const val WORST_ACCURACY_M = 60.0
 private const val DEFAULT_ACCURACY_M = 10.0
 private const val GAP_MS = 20_000L
+private const val LONGEST_GAP_MS = 120_000L
 /** Who gets no further than this in [STANDING_MS] stands, and the GPS only wanders. */
 private const val STANDING_MPS = 0.5
 private const val STANDING_MS = 30_000L
@@ -45,11 +46,14 @@ fun correctTrack(
             .sortedBy { it.timeMs }
     if (usable.size < 2) return emptyList()
 
+    // Some programs keep only a point every half a minute. That is no loss of GPS.
+    val usual = usable.zipWithNext { a, b -> b.timeMs - a.timeMs }.sorted()[(usable.size - 1) / 2]
+    val gap = (usual * 3).coerceIn(GAP_MS, LONGEST_GAP_MS)
     val segments = mutableListOf(mutableListOf(usable.first()))
     for (p in usable.drop(1)) {
         val last = segments.last().last()
         val paused = pauses.any { it.first >= last.timeMs && it.last <= p.timeMs }
-        if (paused || p.timeMs - last.timeMs > GAP_MS) segments += mutableListOf(p)
+        if (paused || p.timeMs - last.timeMs > gap) segments += mutableListOf(p)
         else segments.last() += p
     }
 

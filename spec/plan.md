@@ -15,13 +15,13 @@ Core (strength)
 
 - **A step** is an amount, a word or two if you like, and a target behind an `@`.
 - **Amount:** `800 m`, `5 km`, `90 s`, `1:30 min`, `10 min`, `1 h 30 min`, or `open` for a step that lasts until the lap button.
-- An amount of metres may be written `10,000 m`. Otherwise a comma between two digits is a decimal comma.
+- An amount of metres may be written `10,000 m` or `10.000 m`. Otherwise a comma between two digits is a decimal comma.
 - One step holds one amount. `6 x 400 m with 90 s rest` is an error and not a guess: write `6 x (400 m, 90 s rest)`.
 - **Words:** `warm-up`, `cool-down`, and `rest`, `jog` or `walk` for a rest. Anything else is shown as it is, for example `uphill`.
 - **Target:** a pace per kilometre (`4:40-4:50`, or `4:45` for five seconds to both sides), a heart rate (`140-150 bpm`), a heart
   rate zone from 1 to 5 (`zone 2`, `zone 2-3`; see "Scores" in [data.md](data.md)) or a speed (`25-28 km/h`).
 - **Repeats:** `5 x (…)`, or `8 x 200 m` for a single step. No repeats inside repeats.
-- **Sports:** `run`, `walk`, `hike`, `ride`, `strength`, `other`.
+- **Sports:** `run`, `walk`, `hike`, `ride`, `strength`, `other`. A run whose own title ends like that gets `(run)` behind it.
 
 ## A plan
 
@@ -38,7 +38,7 @@ Sun: Long run | 12 km @ zone 2
 Tue: Tempo | 10 min warm-up, 20 min @ 5:00-5:10, 10 min cool-down
 ```
 
-- The first line that begins with `#` is the title. What stands before the first week is a note.
+- The first line that begins with `#` is the title. Without one the plan is called "Plan". What stands before the first week is a note.
 - Every week begins with `## Week`. Weeks follow one another without gaps, and begin on Monday.
 - Every line in a week is a day (`Mon` or `Monday`), a colon and a workout. Rest days may be left out, or be `Mon: Rest`. A day can
   have several lines.

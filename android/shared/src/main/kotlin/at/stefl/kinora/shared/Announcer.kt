@@ -13,6 +13,7 @@ import at.stefl.kinora.core.Cue
 import at.stefl.kinora.core.Step
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
@@ -60,6 +61,9 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
     // On the main thread, like everything here but the listener.
     private fun prepared(status: Int) {
         ready = status == TextToSpeech.SUCCESS
+        // The texts are English. A German voice would read them as if they were German.
+        if (ready && Locale.getDefault().language != Locale.ENGLISH.language)
+            speech?.language = Locale.ENGLISH
         waiting?.let(::say)
         waiting = null
     }
@@ -119,7 +123,7 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
                     if (cue.target is Target.Speed) {
                         if ((cue.target as Target.Speed).asPace)
                             spoken((1000 / cue.value).roundToInt())
-                        else resources.getString(R.string.say_kmh, Format.speed(cue.value))
+                        else resources.getString(R.string.say_kmh, spoken(cue.value * 3.6, 1))
                     } else resources.getString(R.string.say_heart, cue.value.roundToInt())
                 say(
                     resources.getString(
@@ -139,6 +143,10 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
         }
     }
 
+    /** With a point, whatever the language of the system writes. */
+    private fun spoken(value: Double, digits: Int) =
+        String.format(Locale.ENGLISH, "%.${digits}f", value)
+
     /** 4 minutes 40. */
     private fun spoken(seconds: Int): String {
         val minutes = seconds / 60
@@ -156,7 +164,7 @@ class Announcer(private val context: Context, private val buzz: Boolean, voice: 
                 metres != null ->
                     resources.getString(
                         R.string.say_kilometres,
-                        Format.decimal(metres / 1000, 2).trimEnd('0').trimEnd('.', ','),
+                        spoken(metres / 1000, 2).trimEnd('0').trimEnd('.'),
                     )
                 time != null && time < 60_000 ->
                     resources.getString(R.string.say_seconds, "${time / 1000}")

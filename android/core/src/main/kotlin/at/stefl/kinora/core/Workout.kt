@@ -265,6 +265,7 @@ private fun together(recordings: List<Recording>): Recording {
                 .filter { it.type != MarkType.END }
                 .map { it.copy(timeMs = it.timeMs + shift(part)) }
     }
+    marks += pausesAfter(lead.maxOf { it.durationMs + shift(it) }, marks, ordered, ::shift)
     marks += Mark(ordered.maxOf { it.durationMs + shift(it) }, MarkType.END)
     return Recording(
         first.info.copy(sport = lead.first().info.sport),
@@ -276,6 +277,37 @@ private fun together(recordings: List<Recording>): Recording {
         guide.firstNotNullOfOrNull { it.planned },
         guide.flatMap { part -> part.lapParts.map { it.moved(shift(part)) } },
     )
+}
+
+/**
+ * Who stops the watch first, which takes a pause, may go on with the phone alone. From [end] on,
+ * where the leading device stopped, the pauses are those of the one that recorded longest.
+ */
+private fun pausesAfter(
+    end: Long,
+    before: List<Mark>,
+    recordings: List<Recording>,
+    shift: (Recording) -> Long,
+): List<Mark> {
+    fun List<Mark>.paused() = lastOrNull { it.type != MarkType.LAP }?.type == MarkType.PAUSE
+    // An import knows no pauses, and often ends a little later.
+    val longest =
+        recordings
+            .filter { it.info.source != Source.IMPORT && !it.info.noticed }
+            .maxByOrNull { it.durationMs + shift(it) }
+            ?.takeIf { it.durationMs + shift(it) > end } ?: return emptyList()
+    val (past, later) =
+        longest.marks
+            .filter { it.type == MarkType.PAUSE || it.type == MarkType.RESUME }
+            .map { it.copy(timeMs = it.timeMs + shift(longest)) }
+            .partition { it.timeMs <= end }
+    val now =
+        when (past.paused()) {
+            before.paused() -> emptyList()
+            true -> listOf(Mark(end, MarkType.PAUSE))
+            false -> listOf(Mark(end, MarkType.RESUME))
+        }
+    return now + later
 }
 
 /** Do two recordings show the same workout? See "Recordings" in spec/data.md. */

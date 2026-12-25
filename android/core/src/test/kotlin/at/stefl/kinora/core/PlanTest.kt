@@ -148,6 +148,18 @@ class PlanTest {
     }
 
     @Test
+    fun pointsRepeatsAndNamesAreUnderstood() {
+        assertEquals(10_000.0, readSteps("10.000 m").single().steps.single().metres!!, 0.0)
+        assertEquals(PlanError.What.STEP, wrong("400 m x 6"))
+        // A run may be called like a walk.
+        val hills = PlannedWorkout("Hills (walk)", Sport.RUN, emptyList())
+        assertEquals(hills, readWorkout(writeWorkout(hills)))
+        assertEquals("Hills", writeWorkout(PlannedWorkout("Hills", Sport.RUN, emptyList())))
+        // The weeks count without a title too.
+        assertEquals("Plan", readPlan("Here it is:\n## Week 1\nMon: A | 5 km").plan!!.title)
+    }
+
+    @Test
     fun whatIsWrittenCanBeReadAgain() {
         val long = "8 km easy (keep the heart rate low, and breathe through the nose all the way)"
         for (steps in

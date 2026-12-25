@@ -12,6 +12,13 @@ What changed for people who use Kinora, newest first.
 - Touch the curve of the night, or hold and drag along it, to read the time and the depth of the sleep. The energy of the day can be read the same way.
 - Dragging along a large chart follows the finger. Before, it stopped at the first value.
 - On the sleep page the texts no longer run into each other with a large system font.
+- When the watch is stopped and the phone goes on, the rest of the workout counts. Before, it was taken for a pause.
+- Nights reach the phone also when watch and phone were apart for up to three weeks.
+- Taking joined workouts apart gives each its title, sport and shoes back in every case.
+- Imported routes with few points have a pace and best times, and a long stop no longer costs the whole route.
+- Plans may write `10.000 m` and may have no title. `400 m x 6` is an error and no longer a single step.
+- The voice speaks English also on a phone in another language, because its texts are English.
+- A full storage no longer closes the app after a workout. It is taken in when there is room again.
 
 ## 0.1.1
 

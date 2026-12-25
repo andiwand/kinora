@@ -30,7 +30,8 @@ recorded the same run, that is one workout with two recordings.
   may know the same run.
 - Importing or syncing the same recording twice changes nothing: the ID decides.
 - An imported file can state a distance. It counts when the file has no whole route: Google Fit gives walks it noticed a few scattered points.
-  When more than 30 % of the time lies in gaps of over a minute, the route isn't used, only kept in the file. A ride stated as slower
+  When more than 30 % of the time lies in gaps of over a minute, the route isn't used, only kept in the file.
+  In a file that states no distance, a gap that ends within 100 m of where it began is a stop and doesn't count for that. A ride stated as slower
   than 1.5 m/s has no distance, since Fit counted steps there. The sport is the one that took longest.
 - Two parts of one device, because it was started again, also become one workout when a recording of the other
   device joins them.
@@ -57,7 +58,7 @@ recorded the same run, that is one workout with two recordings.
   other one lay on a table.
 - **Height** comes from the barometer of one device, never of two mixed. Its level comes from the GPS of the same time.
   What changes during a pause isn't climbed.
-- **Pauses** come from the watch when both recorded. **Laps and steps** come from the device that followed a plan, else from the watch. Each recording's laps
+- **Pauses** come from the watch when both recorded, and from the phone after the watch was stopped. **Laps and steps** come from the device that followed a plan, else from the watch. Each recording's laps
   count from its own start to its own end, also when several become one workout.
 - **A gap is a gap.** Heart rate is never invented.
 
@@ -68,7 +69,7 @@ with a radius of 6 371 008.8 m. GPS noise makes it too long, above all when stan
 distance shown to the user comes from the corrected track.
 
 **The correction** throws out points worse than 60 m, splits the track at pauses and at gaps longer than
-20 s, and runs a Kalman filter forwards and a Rauch–Tung–Striebel smoother backwards over each piece.
+20 s (or three times the usual distance between two points, up to 2 min, for a file with few points), and runs a Kalman filter forwards and a Rauch–Tung–Striebel smoother backwards over each piece.
 Who gets no further than 0.5 m/s in 30 s stands still, and standing adds no distance. A gap without a
 pause (a tunnel) counts as a straight line; the way walked during a pause doesn't count.
 
@@ -283,7 +284,8 @@ Bluetooth. Otherwise Google Play services may pass the data on over Google's ser
 
 - **A recording** goes from the watch to the phone as its packed file. The watch lets go of the copy in the Data
   Layer only after the phone answered that it has taken it in, and keeps its own file.
-- **The day** goes to the phone at most every 15 minutes, as whole columns that replace the old ones.
+- **The day** goes to the phone at most every 15 minutes, as whole columns that replace the old ones. The times
+  asleep of the last three weeks go along, and the phone looks again at every day something was new for.
 - **The settings** (profile, goals, strap) go from the phone to the watch. The strap only when it changed on the phone:
   the watch may have one of its own.
 

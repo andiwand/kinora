@@ -50,14 +50,18 @@ class Settings private constructor(private val preferences: SharedPreferences) {
 
     // Held here because the system only keeps a weak reference.
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        state.value = read()
+        synchronized(this) { state.value = read() }
     }
 
     init {
         preferences.registerOnSharedPreferenceChangeListener(listener)
     }
 
-    fun change(change: (SettingsData) -> SettingsData) = write(change(state.value))
+    /**
+     * One at a time: the screen, the scale and the other device may all want to change something.
+     */
+    fun change(change: (SettingsData) -> SettingsData) =
+        synchronized(this) { write(change(state.value)) }
 
     private fun read() =
         SettingsData().let { d ->
@@ -138,14 +142,14 @@ class Settings private constructor(private val preferences: SharedPreferences) {
         state.value = d
     }
 
-    /** What the watch needs to know, as text. */
-    fun forWatch(): Map<String, String> =
+    /** What the watch needs to know, as text. The [weight] may come from elsewhere. */
+    fun forWatch(weight: Double?): Map<String, String> =
         state.value.run {
             buildMap {
                 profile.sex?.let { put("sex", it.name) }
                 profile.birthYear?.let { put("birthYear", "$it") }
                 profile.heightCm?.let { put("height", "$it") }
-                profile.weightKg?.let { put("weight", "$it") }
+                weight?.let { put("weight", "$it") }
                 profile.maxHeartRate?.let { put("maxHeartRate", "$it") }
                 profile.restingHeartRate?.let { put("restingHeartRate", "$it") }
                 profile.measuredMaxHeartRate?.let { put("measuredMaxHeartRate", "$it") }
@@ -164,14 +168,17 @@ class Settings private constructor(private val preferences: SharedPreferences) {
         }
 
     /** The same message again changes nothing: the watch may have a strap of its own since. */
-    fun fromPhone(values: Map<String, String>) {
+    fun fromPhone(values: Map<String, String>) = synchronized(this) { follow(values) }
+
+    private fun follow(values: Map<String, String>) {
         val message = values.toSortedMap().toString().hashCode()
         if (preferences.contains(MESSAGE) && preferences.getInt(MESSAGE, 0) == message) return
         // Another goal must not bring back a strap that was changed here since.
         val strap = values["strapAddress"]
         val own = state.value.strapAddress
         val changed =
-            if (preferences.contains(PHONE_STRAP)) strap != preferences.getString(PHONE_STRAP, null)
+            if (preferences.contains(PHONE_STRAP))
+                strap.orEmpty() != preferences.getString(PHONE_STRAP, null)
             else own == null || !preferences.contains(MESSAGE)
         change { d ->
             val new = d.with(values)
@@ -180,7 +187,8 @@ class Settings private constructor(private val preferences: SharedPreferences) {
         }
         preferences.edit {
             putInt(MESSAGE, message)
-            if (strap != null) putString(PHONE_STRAP, strap)
+            // Also none, so that the same strap chosen again is news.
+            putString(PHONE_STRAP, strap.orEmpty())
         }
     }
 

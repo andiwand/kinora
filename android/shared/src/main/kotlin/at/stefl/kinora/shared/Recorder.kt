@@ -10,6 +10,7 @@ import at.stefl.kinora.core.LiveTrack
 import at.stefl.kinora.core.Mark
 import at.stefl.kinora.core.MarkType
 import at.stefl.kinora.core.PlannedWorkout
+import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.Progress
 import at.stefl.kinora.core.Recording
 import at.stefl.kinora.core.RecordingInfo
@@ -87,10 +88,12 @@ private constructor(
     private val out: RecordingWriter,
     before: Recording?,
     planned: PlannedWorkout?,
+    profile: Profile? = null,
 ) {
     private val source = info.source
     private val track = LiveTrack(info.sport)
-    private val stats = LiveStats(library.settings.data.value.profile, LocalDate.now().year)
+    private val stats =
+        LiveStats(profile ?: library.settings.data.value.profile, LocalDate.now().year)
     private val plan = planned ?: before?.planned?.let(::workoutOf)
     private val coach =
         Coach(library.settings.data.value.profile.maxHeartRateOr(LocalDate.now().year))
@@ -170,6 +173,18 @@ private constructor(
                 state.value = state.value.copy(failing = true)
             }
         }
+    }
+
+    /** A bundle of values came at once: the last of it shouldn't wait for the next one. */
+    fun flush() = record {
+        out.flush()
+        lastFlush = now()
+    }
+
+    /** The weight may only be known from a scale or another app, not from the settings. */
+    suspend fun learnWeight() {
+        val profile = library.profile()
+        synchronized(this) { stats.profile = profile }
     }
 
     fun location(location: Location) = record {
@@ -379,7 +394,7 @@ private constructor(
     suspend fun finish(): String? {
         if (!close(end = true)) return null
         library.ended(info.id)
-        return library.add(info.id)
+        return library.addEnded(info.id)
     }
 
     /** Ends the recording without keeping it. */
@@ -415,6 +430,7 @@ private constructor(
                 library.ended(cut.id)
                 return null
             }
+            val profile = library.profile()
             return withContext(Dispatchers.Default) {
                 Recorder(
                     library,
@@ -423,6 +439,7 @@ private constructor(
                     library.reopen(before.info),
                     before,
                     null,
+                    profile,
                 )
             }
         }

@@ -2,7 +2,9 @@ package at.stefl.kinora.shared
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.provider.Settings.Global
+import android.util.Log
 import androidx.core.content.edit
 import androidx.room.withTransaction
 import at.stefl.kinora.core.Away
@@ -72,7 +74,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Raise it when a calculation changes: every workout is then calculated again. */
-private const val METHOD = 5
+private const val METHOD = 6
 
 fun LocalDate.firstMinute(zone: ZoneId = ZoneId.systemDefault()): Long =
     atStartOfDay(zone).toEpochSecond() / 60
@@ -210,9 +212,9 @@ class Library private constructor(context: Context) {
     /**
      * For calculating: an imported route of a few scattered points is none. The file keeps them.
      */
-    private suspend fun trusted(id: String): Recording? {
-        val recording = read(id) ?: return null
-        val fine = recording.info.source != Source.IMPORT || hasWholeRoute(recording)
+    private suspend fun trusted(row: RecordingRow): Recording? {
+        val recording = read(row.id) ?: return null
+        val fine = recording.info.source != Source.IMPORT || hasWholeRoute(recording, row.metres)
         return if (fine) recording else recording.copy(track = emptyList())
     }
 
@@ -354,19 +356,36 @@ class Library private constructor(context: Context) {
             val id = file.nameWithoutExtension
             if (file.name in known || id in active || id == waiting) continue
             // Not even the first line was written: nothing is lost with it.
-            if (add(id) == null && file.length() < 100) file.delete()
+            if (unlessFull { add(id) } == null && file.length() < 100) file.delete()
         }
-        for (row in store.recordings()) if (store.workout(row.workout) == null)
-            lock.withLock { calculate(row.workout) }
-        for (workout in store.workouts()) if (workout.method < METHOD)
-            lock.withLock { calculate(workout.id) }
+        unlessFull {
+            for (row in store.recordings()) if (store.workout(row.workout) == null)
+                lock.withLock { calculate(row.workout) }
+            for (workout in store.workouts()) if (workout.method < METHOD)
+                lock.withLock { calculate(workout.id) }
+        }
     }
+
+    /**
+     * On a full storage the database takes nothing more. The file of a recording is there all the
+     * same, and the next start takes it in.
+     */
+    private suspend fun <T> unlessFull(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (e: SQLiteException) {
+            Log.w("Kinora", "taking in: ${e.javaClass.simpleName}")
+            null
+        }
+
+    /** Takes in a recording that just ended, now or when there is room again. */
+    suspend fun addEnded(id: String): String? = unlessFull { add(id) }
 
     suspend fun merged(workout: String): Recording? {
         val all =
             withoutLongTwins(
                 store.recordingsOf(workout).mapNotNull { row ->
-                    trusted(row.id)?.let { it to row.metres }
+                    trusted(row)?.let { it to row.metres }
                 }
             )
         // What was recorded knows better than what was only noticed at the same time.
@@ -398,7 +417,7 @@ class Library private constructor(context: Context) {
 
     suspend fun routeless(workout: String): List<Routeless> =
         stretchesOf(workout).mapNotNull { stretch ->
-            val parts = stretch.mapNotNull { trusted(it.id) }
+            val parts = stretch.mapNotNull { trusted(it) }
             if (parts.isEmpty() || parts.any { it.track.size > 1 }) return@mapNotNull null
             val whole = merge(parts)
             Routeless(stretch, whole.durationMs - whole.pauses().sumOf { it.last - it.first })
@@ -525,6 +544,14 @@ class Library private constructor(context: Context) {
     suspend fun stretchesOf(id: String): List<List<RecordingRow>> =
         stretches(store.recordingsOf(id)) { it.startedAt..it.startedAt + it.durationMs }
 
+    /**
+     * The recording that remembers what was said before joining. It is not always the first: the
+     * other device may have brought an earlier one since.
+     */
+    private fun List<RecordingRow>.withWords() =
+        firstOrNull { it.saidTitle != null || it.saidSport != null || it.saidGear != null }
+            ?: first()
+
     /** The opposite of [join]: every stretch is a workout of its own again. */
     suspend fun takeApart(id: String) = said {
         val row = store.workout(id) ?: return@said
@@ -532,9 +559,9 @@ class Library private constructor(context: Context) {
         if (all.size < 2) return@said
         database.withTransaction {
             for (stretch in all.drop(1)) {
-                val said = stretch.first()
-                val new =
-                    if (store.workout(said.id) == null) said.id else UUID.randomUUID().toString()
+                val said = stretch.withWords()
+                val first = stretch.first().id
+                val new = if (store.workout(first) == null) first else UUID.randomUUID().toString()
                 stretch.forEach { store.moveRecording(it.id, new) }
                 store.putWorkout(
                     WorkoutRow(
@@ -549,8 +576,8 @@ class Library private constructor(context: Context) {
                 calculate(new)
             }
             // What was said since then stays here, but not what came from the others.
-            val said = all.first().first()
-            val others = all.drop(1).map { it.first() }
+            val said = all.first().withWords()
+            val others = all.drop(1).map { it.withWords() }
             val chosen = row.sportEdited && others.none { it.saidSport == row.sport }
             store.putWorkout(
                 row.copy(

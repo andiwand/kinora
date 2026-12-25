@@ -49,6 +49,9 @@ fun writeGpx(title: String, info: RecordingInfo, result: WorkoutResult): String 
     append("</trkseg></trk>\n</gpx>\n")
 }
 
+/** Who is no further away after a gap has rested. */
+private const val STOP_M = 100.0
+
 /** What a file knows about a workout. */
 data class Exchanged(
     val recording: Recording,
@@ -59,15 +62,22 @@ data class Exchanged(
 /**
  * Does the route of a recording tell how far somebody went? Google Fit gives walks it noticed a few
  * scattered points: between them nobody knows the way, and the line through them is no distance.
+ *
+ * @param metres what the file states. Without it, a gap that ends where it began is a stop: many
+ *   programs write no points while somebody rests.
  */
-fun hasWholeRoute(recording: Recording): Boolean {
-    val times = recording.track.map { it.timeMs }
-    if (times.size < 2) return false
-    val unknown =
-        (listOf(0L) + times + recording.durationMs)
-            .zipWithNext { a, b -> b - a }
-            .filter { it > 60_000 }
+fun hasWholeRoute(recording: Recording, metres: Double? = null): Boolean {
+    val track = recording.track.sortedBy { it.timeMs }
+    if (track.size < 2) return false
+    fun long(ms: Long) = if (ms > 60_000) ms else 0
+    val between =
+        track
+            .zipWithNext { a, b ->
+                if (metres == null && distance(a, b) < STOP_M) 0 else long(b.timeMs - a.timeMs)
+            }
             .sum()
+    val unknown =
+        long(track.first().timeMs) + between + long(recording.durationMs - track.last().timeMs)
     return unknown <= 0.3 * recording.durationMs
 }
 

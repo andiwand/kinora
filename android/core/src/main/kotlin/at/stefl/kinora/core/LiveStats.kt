@@ -26,7 +26,7 @@ data class Stats(
 )
 
 /** Keeps [Stats] up to date while recording, from the past alone and with little memory. */
-class LiveStats(private val profile: Profile, private val year: Int) {
+class LiveStats(var profile: Profile, private val year: Int) {
     var stats = Stats()
         private set
 

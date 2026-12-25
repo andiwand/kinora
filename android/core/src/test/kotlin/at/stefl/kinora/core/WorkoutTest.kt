@@ -526,6 +526,61 @@ class WorkoutTest {
     }
 
     @Test
+    fun thePhoneGoesOnAfterTheWatch() {
+        fun rec(source: Source, seconds: Int, vararg marks: Pair<Int, MarkType>) =
+            Recording(
+                RecordingInfo("$source", source, Sport.RUN, 0, "Z"),
+                line(seconds, 3.0),
+                marks = marks.map { (at, type) -> Mark(at * 1000L, type) },
+            )
+        // Finishing on the watch begins with a pause.
+        val watch = rec(Source.WATCH, 610, 600 to MarkType.PAUSE, 610 to MarkType.END)
+        val phone =
+            rec(
+                Source.PHONE,
+                1230,
+                900 to MarkType.PAUSE,
+                960 to MarkType.RESUME,
+                1200 to MarkType.PAUSE,
+                1230 to MarkType.END,
+            )
+        val pauses = merge(listOf(watch, phone)).pauses()
+        assertEquals(
+            listOf(600_000L..610_000L, 900_000L..960_000L, 1_200_000L..1_230_000L),
+            pauses,
+        )
+        // Both stopped at about the same time: the rest is the same pause.
+        val short = rec(Source.PHONE, 640, 605 to MarkType.PAUSE, 640 to MarkType.END)
+        assertEquals(listOf(600_000L..640_000L), merge(listOf(watch, short)).pauses())
+    }
+
+    @Test
+    fun aRouteWithFewPointsHasSpeeds() {
+        val sparse = line(1800, 3.0).filterIndexed { i, _ -> i % 30 == 0 }
+        val track = correctTrack(sparse, Sport.RUN)
+        assertEquals(5400.0, track.last().distance, 30.0)
+        assertEquals(0, track.count { it.afterGap })
+        assertEquals(333.0, bestEffort(track, 1000.0)!! / 1000.0, 5.0)
+    }
+
+    @Test
+    fun aLongStopIsNoMissingRoute() {
+        // An hour's ride with 40 minutes in a café, where nothing was written.
+        val ride =
+            Recording(
+                RecordingInfo("w", Source.IMPORT, Sport.RIDE, 0, "Z"),
+                line(1800, 5.0) +
+                    line(1800, 5.0, from = 4200).map {
+                        it.copy(latitude = it.latitude + 9000 * METRE)
+                    },
+                marks = listOf(Mark(6_000_000, MarkType.END)),
+            )
+        assertTrue(hasWholeRoute(ride))
+        // When the file states a distance, that one is safer.
+        assertFalse(hasWholeRoute(ride, 18_000.0))
+    }
+
+    @Test
     fun stepsInAPauseAreNoCadence() {
         val steps = (0..900).map { Sample(it * 1000L, it * 2.5, Source.PHONE) }
         val recording =
