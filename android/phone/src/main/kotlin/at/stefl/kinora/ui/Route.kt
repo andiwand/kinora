@@ -22,6 +22,9 @@ sealed interface Route {
 
     data object Form : Route
 
+    /** How each sport changes over months and years. */
+    data object Progress : Route
+
     /** Puts a workout together, or changes one that is given as its line. */
     data class Make(val sport: Sport, val line: String?) : Route
 

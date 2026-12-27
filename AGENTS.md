@@ -59,6 +59,7 @@ Planned: `server/` (see PLAN.md).
   and keeps the data. A debug build is slow on the watch.
 - **Made-up data** for an emulator, debug builds only. The receiver refuses to run on a real device:
   `adb shell am broadcast -a at.stefl.kinora.DEMO -n at.stefl.kinora/at.stefl.kinora.shared.DemoReceiver`
+  (`--ez years true` adds the four years before, for the long trends; it takes some minutes)
 - **Every live page with the widest numbers**, to see whether the texts have room. Look at them after a change:
   `adb shell am start -n at.stefl.kinora/.PreviewActivity --es sport RIDE --ei page 1` (on the watch
   `.wear.PreviewActivity`; `--ez usual true` shows an ordinary run)

@@ -4,6 +4,9 @@ What changed for people who use Kinora, newest first.
 
 ## Unreleased
 
+- Months and years: on the Training page, see how each sport changes by week, month and year. Pace, distance, heart rate, step length, cadence, up and down, ground contact
+  and climbing, each beside the time before. Touch one chart, and all show the same month.
+- Resting heart, variability, highest heart, weight, sleep and all other trends have "All", with one value for each month. VO₂max can be seen for 3 months, a year or all time.
 - The lake stands still: on the phone and on the watch it is at the same place on every page. Behind the buttons and lists of the watch it is fainter.
 - There is more to see at the lake, on the watch face too: a second range of mountains with snow, thin clouds, birds by day, the Milky Way at night, and a hut with a
   boat, where the light goes on at dusk.

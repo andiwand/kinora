@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -441,6 +442,9 @@ fun WeighDialog(library: Library, last: BodyRow?, onDone: () -> Unit) {
     )
 }
 
+private val VO2MAX_RANGES =
+    listOf(R.string.months_3 to 91, R.string.year to 365, R.string.all_time to ALL_DAYS)
+
 /** One value, explained: what it is, how sure, and from what. */
 @Composable
 fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
@@ -468,12 +472,27 @@ fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
                 )
             }
             if (line.size > 1) {
-                var marker by remember { mutableStateOf<Int?>(null) }
-                val format = DateTimeFormatter.ofPattern("d MMM")
+                val today = today()
+                var days by rememberSaveable { mutableIntStateOf(365) }
+                var marker by remember(days) { mutableStateOf<Int?>(null) }
+                Choices(
+                    VO2MAX_RANGES.map { stringResource(it.first) },
+                    VO2MAX_RANGES.indexOfFirst { it.second == days },
+                ) {
+                    days = VO2MAX_RANGES[it].second
+                }
+                val from = today.minusDays(days - 1L)
+                val shown = line.filter { !dateOf(it.first).isBefore(from) }
                 Card(Modifier.fillMaxWidth()) {
-                    val (time, e) = line[marker ?: line.lastIndex]
+                    if (shown.isEmpty()) {
+                        Quiet(stringResource(R.string.vo2max_not_then))
+                        return@Card
+                    }
+                    val (time, e) = shown.getOrNull(marker ?: -1) ?: shown.last()
                     CardTitle(
-                        dateOf(time).format(format),
+                        dateOf(time).let {
+                            it.format(DateTimeFormatter.ofPattern(patternOf("d MMM", it)))
+                        },
                         stringResource(
                             R.string.value_between,
                             Format.orNone(e.value),
@@ -481,17 +500,15 @@ fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
                             Format.orNone(e.high),
                         ),
                     )
-                    val low = line.minOf { it.second.low } - 1
-                    val high = line.maxOf { it.second.high } + 1
-                    val points = line.map { (at, e) ->
+                    val low = minOf(now.low, shown.minOf { it.second.low }) - 1
+                    val high = maxOf(now.high, shown.maxOf { it.second.high }) + 1
+                    val points = shown.map { (at, e) ->
                         dateOf(at).toEpochDay().toDouble() to e.value
                     }
                     Chart(
                         listOf(Series(points, p.lake)),
                         Axis(low, high, axis(low, high)) { "${it.toInt()}" },
-                        listOf(0, line.size / 2, line.lastIndex).distinct().map {
-                            points[it].first to dateOf(line[it].first).format(format)
-                        },
+                        datesBelow(dateOf(shown.first().first), dateOf(shown.last().first)),
                         stringResource(
                             R.string.chart_from_to,
                             stringResource(R.string.vo2max),
@@ -502,7 +519,7 @@ fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
                         marks = Marks.DOTS,
                         usual = now.low..now.high,
                         trend = points,
-                        chosen = line.lastIndex,
+                        chosen = shown.lastIndex,
                         marker = marker,
                     ) {
                         marker = it

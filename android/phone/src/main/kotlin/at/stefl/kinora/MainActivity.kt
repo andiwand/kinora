@@ -61,6 +61,7 @@ import at.stefl.kinora.ui.MetricScreen
 import at.stefl.kinora.ui.PlanScreen
 import at.stefl.kinora.ui.PlanTextScreen
 import at.stefl.kinora.ui.PrivacyScreen
+import at.stefl.kinora.ui.ProgressScreen
 import at.stefl.kinora.ui.ReadinessScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
@@ -150,6 +151,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             Route.Food -> navigation.navigate("food")
             is Route.Eat -> navigation.navigate("eat/${route.day}?id=${route.id.orEmpty()}")
             Route.Form -> navigation.navigate("form")
+            Route.Progress -> navigation.navigate("progress")
             is Route.Make ->
                 navigation.navigate("make/${route.sport}?line=${Uri.encode(route.line.orEmpty())}")
             Route.Plan -> navigation.navigate("plan")
@@ -331,6 +333,7 @@ private fun Pages(
         }
         page(navigation, "heart") { _, back -> HeartScreen(library, back) }
         page(navigation, "form") { _, back -> FormScreen(library, back) }
+        page(navigation, "progress") { _, back -> ProgressScreen(library, back) }
         page(navigation, "settings") { _, back -> SettingsScreen(library, open, back) }
         page(navigation, "strap") { _, back -> StrapScreen(library, back) }
         page(navigation, "gear") { _, back -> GearScreen(library, back) }

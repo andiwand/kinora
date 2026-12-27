@@ -234,6 +234,16 @@ Only for sports on foot.
 - **Beside your usual:** the average of the last thirty workouts of the same sport, without this one, and the range that leaves out
   a tenth at both ends. With fewer than three there is nothing to compare.
 
+## Months and years
+
+- **An average** of a week or month counts each workout by its size: pace by the distance, so it is all the time by all the way;
+  everything else by the moving time. Values of the body count the same for each day.
+- **A total** (distance, climbing, time) of a week or month without a workout is zero. With workouts that nobody measured it is unknown.
+  A line stays open where there is no value.
+- **The highest heart rate** of a month is the highest of its workouts, not an average.
+- **Beside the time before:** the last 91 or 365 days and as many days before them. It needs three values there, and a total also needs
+  data that reaches back to the first of those days; else it would only look like more.
+
 ## Scores
 
 | Score | How |

@@ -26,14 +26,19 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Six made-up weeks of an invented person, for looking at the apps on an emulator. */
+/**
+ * Six made-up weeks of an invented person, for looking at the apps on an emulator. With `--ez years
+ * true` also the runs and nights of the four years before.
+ */
 class DemoReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // Never mix invented data into somebody's real data.
         if (Build.HARDWARE !in setOf("ranchu", "goldfish")) return
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
-            fill(Library.of(context))
+            val library = Library.of(context)
+            fill(library)
+            if (intent.getBooleanExtra("years", false)) fillYears(library)
             Log.i("Kinora", "demo data ready")
             pending.finish()
         }
@@ -189,12 +194,45 @@ class DemoReceiver : BroadcastReceiver() {
         library.recalculateAll()
     }
 
+    private suspend fun fillYears(library: Library) {
+        val random = Random(11)
+        val today = LocalDate.now()
+        for (back in 4 * 365L downTo 43) {
+            val date = today.minusDays(back)
+            // The watch lay in a drawer for a while.
+            if (back in 700..790) continue
+            val start = date.firstMinute()
+            val season = sin(date.dayOfYear * 2 * PI / 365)
+            library.store.putBody(
+                listOf(
+                    BodyRow(
+                        BodyKind.RESTING_HEART_RATE.name,
+                        start * 60_000,
+                        54 + back * 0.005 + season + random.nextGaussian(),
+                        "demo",
+                    ),
+                    BodyRow(
+                        BodyKind.VARIABILITY.name,
+                        start * 60_000,
+                        54 - back * 0.008 - 2 * season + 5 * random.nextGaussian(),
+                        "demo",
+                    ),
+                )
+            )
+            if (date.dayOfWeek.value in setOf(2, 6) && random.nextInt(4) > 0)
+                library.import(workout(back, start, random))
+        }
+        library.recalculateAll()
+    }
+
     private fun bump(hour: Double, at: Double) = exp(-(hour - at) * (hour - at) / 0.8)
 
     private fun workout(back: Long, start: Long, random: Random): Recording {
         val seconds = if (back == 0L) 2590 else 1700 + random.nextInt(1500)
-        val pace = 3.05 + (42 - back) * 0.003 + random.nextDouble() * 0.12
-        val fitness = 152 - (42 - back) * 0.12
+        // Days of getting better, which went slower in the years before.
+        val way = if (back <= 42) 42.0 - back else (42 - back) * 0.08
+        val pace = 3.05 + way * 0.003 + random.nextDouble() * 0.12
+        val fitness = 152 - way * 0.12
         val track = mutableListOf<TrackPoint>()
         val heart = mutableListOf<Sample>()
         val steps = mutableListOf<Sample>()

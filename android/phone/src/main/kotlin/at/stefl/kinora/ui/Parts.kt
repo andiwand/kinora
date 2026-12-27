@@ -151,27 +151,38 @@ fun Choices(
     modifier: Modifier = Modifier,
     choose: (Int) -> Unit,
 ) {
-    Row(
-        modifier.fillMaxWidth().clip(CircleShape).background(palette.pale).padding(4.dp),
+    // Four of them have no room in one row when the letters are large.
+    val two = names.size > 3 && LocalDensity.current.fontScale > 1.2f
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(if (two) RoundedCornerShape(28.dp) else CircleShape)
+            .background(palette.pale)
+            .padding(4.dp),
         Arrangement.spacedBy(4.dp),
     ) {
-        names.forEachIndexed { i, name ->
-            val on = i == selected
-            Box(
-                Modifier.weight(1f)
-                    .heightIn(min = 44.dp)
-                    .clip(CircleShape)
-                    .background(if (on) palette.card else Color.Transparent)
-                    .selectable(on, role = Role.RadioButton) { choose(i) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    name,
-                    style = Type.label,
-                    color = if (on) palette.text else palette.quiet,
-                    textAlign = TextAlign.Center,
-                )
+        for (row in names.withIndex().chunked(if (two) 2 else names.size)) Row(
+            Modifier.fillMaxWidth(),
+            Arrangement.spacedBy(4.dp),
+        ) {
+            for ((i, name) in row) {
+                val on = i == selected
+                Box(
+                    Modifier.weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clip(CircleShape)
+                        .background(if (on) palette.card else Color.Transparent)
+                        .selectable(on, role = Role.RadioButton) { choose(i) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        name,
+                        style = Type.label,
+                        color = if (on) palette.text else palette.quiet,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -195,7 +206,7 @@ fun Number(value: String, unit: String = "", small: Boolean = false, color: Colo
 fun CardTitle(title: String, right: String = "") {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = Type.title)
-        Quiet(right)
+        if (right.isNotEmpty()) Quiet(right, Modifier.padding(start = 12.dp))
     }
 }
 

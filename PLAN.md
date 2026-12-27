@@ -34,6 +34,8 @@ the database need a migration**. No real workout or night has been checked yet.
 - Large charts behind every card, running form, and each value of a workout beside one's own average. **Open:** whether the Pixel Watch
   gives ground contact time and vertical movement to other apps (`GROUND_CONTACT_TIME`, `VERTICAL_OSCILLATION`); without them
   the curves are missing
+- **Months and years:** each sport by week and month, beside the time before, and every trend of the body over all years. Tried with four made-up years
+  on the emulator. **Open:** how long "All" of steps, floors and calories takes on the phone with nine real years, because each day is added up from its minutes
 - **Readiness** with a hint for unusual nights, stress signs, breathing, blood oxygen and skin temperature; weather and town of a workout; import of a whole
   Google Takeout. Tried with one real Takeout on the emulator: 6,600 workouts in about three minutes. **Open:** whether Google Health writes the values of
   the night into Health Connect; without that, readiness goes on with the resting heart rate of the watch alone

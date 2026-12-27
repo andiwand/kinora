@@ -21,9 +21,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
+import at.stefl.kinora.core.Dated
 import at.stefl.kinora.core.DayResult
+import at.stefl.kinora.core.Gather
+import at.stefl.kinora.core.Per
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.axis
+import at.stefl.kinora.core.periods
 import at.stefl.kinora.core.personal
 import at.stefl.kinora.shared.BodyKind
 import at.stefl.kinora.shared.Format
@@ -96,11 +100,18 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
             else -> null
         }
 
-    /** One value for a day, oldest first. Days nobody measured are missing. */
-    fun values(library: Library, from: LocalDate): Flow<List<Pair<LocalDate, Double>>> {
+    /**
+     * One value for a day, oldest first. Days nobody measured are missing. The distance is the one
+     * exception: it comes by [step].
+     */
+    fun values(
+        library: Library,
+        from: LocalDate,
+        step: Per = Per.WEEK,
+    ): Flow<List<Pair<LocalDate, Double>>> {
         val store = library.store
         fun body(kind: BodyKind) =
-            store.watchBody(kind.name, 5000).map { rows ->
+            store.watchBody(kind.name, 20_000).map { rows ->
                 // The last one of a day.
                 rows.reversed().associate { dateOf(it.time) to it.value }.toList()
             }
@@ -132,7 +143,7 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
                             .map { (date, own) -> date to own.sumOf { it.value } }
                     }
                 SLEEP ->
-                    store.watchNights(2000).map { rows ->
+                    store.watchNights(20_000).map { rows ->
                         rows.reversed().map {
                             LocalDate.ofEpochDay(it.day) to it.toNight().asleep / 60.0
                         }
@@ -158,17 +169,14 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
                     }
                 WEEKS ->
                     store.watchWorkouts().map { rows ->
-                        val weeks =
+                        val own =
                             rows
                                 .filter { it.kind != Sport.STRENGTH }
-                                .groupBy { mondayOf(dateOf(it.startedAt)) }
-                                .mapValues { (_, own) -> own.sumOf { it.metres } / 1000 }
-                        val first = weeks.keys.minOrNull() ?: return@map emptyList()
+                                .map { Dated(dateOf(it.startedAt), it.metres / 1000) }
                         // A week without a workout is a real zero.
-                        generateSequence(first) { it.plusWeeks(1) }
-                            .takeWhile { !it.isAfter(LocalDate.now()) }
-                            .map { it to (weeks[it] ?: 0.0) }
-                            .toList()
+                        periods(own, step, Gather.TOTAL, LocalDate.now()).map {
+                            it.start to (it.value ?: 0.0)
+                        }
                     }
                 STEPS -> days { it.steps.toDouble() }
                 MOVING -> days { it.movingMinutes.toDouble() }
@@ -179,7 +187,16 @@ enum class Trend(val title: Int, val unit: Int, val what: Int, val marks: Marks 
     }
 }
 
-private val RANGES = listOf(R.string.month to 30, R.string.months_3 to 91, R.string.year to 365)
+/** Days that reach back before anything was measured. */
+internal const val ALL_DAYS = 18_262
+
+private val RANGES =
+    listOf(
+        R.string.month to 30,
+        R.string.months_3 to 91,
+        R.string.year to 365,
+        R.string.all_time to ALL_DAYS,
+    )
 
 @Composable
 fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
@@ -188,18 +205,32 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
     var days by rememberSaveable { mutableIntStateOf(if (trend == Trend.WEEKS) 91 else 30) }
     val today = today()
     val from = today.minusDays(days - 1L)
-    val points by remember(trend, from) { trend.values(library, from) }.collectAsState(null)
+    // Years of single days are a cloud. By months they are a line.
+    val months = days == ALL_DAYS
+    val points by
+        remember(trend, from) {
+                trend.values(library, from, if (months) Per.MONTH else Per.WEEK)
+            }
+            .collectAsState(null)
     var marker by remember(trend, days) { mutableStateOf<Int?>(null) }
     var weighing by rememberSaveable { mutableStateOf(false) }
-    val known = points
-    Page(stringResource(trend.title), onBack) {
+    // Today isn't over, so it says nothing about the average or the lowest day.
+    val growing = trend.marks == Marks.BARS && trend != Trend.SLEEP
+    val single = points?.let { all ->
+        if (months && growing && trend != Trend.WEEKS && all.size > 1)
+            all.filter { it.first != today }
+        else all
+    }
+    val known = remember(single, months) { if (months) single?.let(trend::byMonth) else single }
+    val title = if (months && trend == Trend.WEEKS) R.string.month_distance else trend.title
+    Page(stringResource(title), onBack) {
         Choices(
             RANGES.map { stringResource(it.first) },
             RANGES.indexOfFirst { it.second == days },
         ) {
             days = RANGES[it].second
         }
-        if (known == null) return@Page
+        if (single == null || known == null) return@Page
         if (known.isEmpty())
             Empty(stringResource(R.string.nothing_here), stringResource(trend.what))
         else {
@@ -208,27 +239,35 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
                     Number(trend.text(at.second), stringResource(trend.unit))
                     Quiet(
-                        if (trend == Trend.WEEKS)
+                        if (months) at.first.format(MONTH_YEAR)
+                        else if (trend == Trend.WEEKS)
                             stringResource(R.string.week_from, at.first.format(DAY))
                         else at.first.format(if (days > 91) DAY_YEAR else WEEKDAY),
                         Modifier.padding(bottom = 3.dp),
                     )
                 }
-                TrendChart(trend, known, from, today, settings, marker) { marker = it }
+                TrendChart(trend, known, from, today, settings, months, marker) { marker = it }
                 Quiet(stringResource(R.string.touch_hint), Modifier.padding(top = 8.dp))
             }
-            // Today isn't over, so it says nothing about the average or the lowest day.
-            val growing = trend.marks == Marks.BARS && trend != Trend.SLEEP
+            val open =
+                when {
+                    trend != Trend.WEEKS -> today
+                    months -> Per.MONTH.of(today)
+                    else -> mondayOf(today)
+                }
+            // The days of a month were looked at before.
+            val whole = months && trend != Trend.WEEKS
             val values =
                 known
-                    .filter {
-                        !growing || it.first != if (trend == Trend.WEEKS) mondayOf(today) else today
-                    }
+                    .filter { !growing || whole || it.first != open }
                     .ifEmpty { known }
                     .map { it.second }
+            val average =
+                if (whole && trend != Trend.HIGHEST) single.map { it.second }.average()
+                else values.average()
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    Fact(trend.text(values.average()), stringResource(R.string.average))
+                    Fact(trend.text(average), stringResource(R.string.average))
                     Fact(trend.text(values.min()), stringResource(R.string.lowest))
                     Fact(trend.text(values.max()), stringResource(R.string.highest))
                 }
@@ -255,6 +294,41 @@ internal val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 internal fun patternOf(day: String, date: LocalDate): String =
     if (date.year == LocalDate.now().year) day else "$day yyyy"
 
+/** One value for each month, named by its first day. Months nobody measured are missing. */
+private fun Trend.byMonth(days: List<Pair<LocalDate, Double>>): List<Pair<LocalDate, Double>> {
+    // They are totals of a month already.
+    if (this == Trend.WEEKS) return days
+    val gather = if (this == Trend.HIGHEST) Gather.HIGHEST else Gather.AVERAGE
+    val last = days.lastOrNull()?.first ?: return emptyList()
+    return periods(days.map { Dated(it.first, it.second) }, Per.MONTH, gather, last).mapNotNull {
+        period ->
+        period.value?.let { period.start to it }
+    }
+}
+
+/** The dates below a chart: years when there are enough of them, else four places. */
+internal fun datesBelow(from: LocalDate, to: LocalDate): List<Pair<Double, String>> {
+    val length = to.toEpochDay() - from.toEpochDay()
+    if (length > 3 * 365) {
+        val years = (from.year + 1)..to.year
+        val every = (years.count() + 4) / 5
+        return years
+            .filter { (to.year - it) % every == 0 }
+            .map { LocalDate.of(it, 1, 1).toEpochDay().toDouble() to "$it" }
+    }
+    val format =
+        when {
+            length > 400 -> DateTimeFormatter.ofPattern("MMM yyyy")
+            length > 180 -> DateTimeFormatter.ofPattern("MMM")
+            else -> DAY
+        }
+    return (0..3).map {
+        val date = from.plusDays(length * it / 3)
+        date.toEpochDay().toDouble() to date.format(format)
+    }
+}
+
+internal val MONTH_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("LLLL yyyy")
 private val WEEKDAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 private val DAY_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
@@ -271,11 +345,13 @@ private fun TrendChart(
     from: LocalDate,
     today: LocalDate,
     settings: SettingsData,
+    months: Boolean,
     marker: Int?,
     onMark: (Int) -> Unit,
 ) {
     val values = known.map { it.second }
-    val goal = trend.goal(settings)
+    // The goal for a week is none for a month.
+    val goal = trend.goal(settings).takeIf { !months || trend != Trend.WEEKS }
     val bars = trend.marks == Marks.BARS
     val axis =
         remember(values, goal) {
@@ -288,9 +364,17 @@ private fun TrendChart(
             Axis(low - room, top, axis(low - room, top, steps = steps)) { trend.axisText(it) }
         }
     val points = known.map { (date, v) -> date.toEpochDay().toDouble() to v }
+    // A line must not run through months nobody measured.
+    val dates =
+        if (!months || bars) known.map { it.first }
+        else
+            generateSequence(known.first().first, Per.MONTH::after)
+                .takeWhile { !it.isAfter(known.last().first) }
+                .toList()
+    val places = remember(known) { known.withIndex().associate { (i, one) -> one.first to i } }
     // Few single values say more without a line through them.
     val soft =
-        if (bars || known.size < 10) emptyList()
+        if (bars || months || known.size < 10) emptyList()
         else
             points.indices.map { i ->
                 val near = points.filter { it.first in points[i].first - 3..points[i].first + 3 }
@@ -298,15 +382,18 @@ private fun TrendChart(
             }
     // Not an empty month because of three days, but room for two weeks.
     val start = maxOf(from, minOf(known.first().first, today.minusDays(if (bars) 13 else 0)))
-    val length = today.toEpochDay() - start.toEpochDay()
-    val format = if (length > 180) DateTimeFormatter.ofPattern("MMM") else DAY
+    val end = if (months) maxOf(known.last().first, start.plusDays(1)) else today
     Chart(
-        listOf(Series(points, trend.color(palette))),
+        listOf(
+            Series(
+                dates.map { date ->
+                    date.toEpochDay().toDouble() to places[date]?.let { known[it].second }
+                },
+                trend.color(palette),
+            )
+        ),
         axis,
-        (0..3).map {
-            val date = start.plusDays(length * it / 3)
-            date.toEpochDay().toDouble() to date.format(format)
-        },
+        datesBelow(start, end),
         stringResource(
             R.string.chart_from_to,
             stringResource(trend.title),
@@ -314,16 +401,31 @@ private fun TrendChart(
             trend.text(values.max()),
         ),
         Modifier.padding(top = 12.dp),
-        marks = trend.marks,
+        marks = if (months && !bars) Marks.LINE else trend.marks,
         from = start.toEpochDay().toDouble(),
-        to = today.toEpochDay().toDouble(),
+        to = end.toEpochDay().toDouble(),
         average = goal ?: values.average().takeIf { bars },
         usual = if (bars) null else personal(values)?.let { it.low..it.high },
         trend = soft,
-        chosen = known.lastIndex.takeIf { known.last().first == today || trend == Trend.WEEKS },
-        marker = marker,
-        onMark = onMark,
+        chosen =
+            known.lastIndex.takeIf {
+                if (months) known.last().first == Per.MONTH.of(today)
+                else known.last().first == today || trend == Trend.WEEKS
+            },
+        marker = marker?.let { known.getOrNull(it) }?.let { dates.indexOf(it.first) },
+        onMark = { place -> places[dates[place]]?.let(onMark) },
     )
+    if (months)
+        Quiet(
+            stringResource(
+                when (trend) {
+                    Trend.WEEKS -> R.string.month_total
+                    Trend.HIGHEST -> R.string.month_highest
+                    else -> if (bars) R.string.month_bars else R.string.month_points
+                }
+            ),
+            Modifier.padding(top = 10.dp),
+        )
     Quiet(
         stringResource(
             when {
