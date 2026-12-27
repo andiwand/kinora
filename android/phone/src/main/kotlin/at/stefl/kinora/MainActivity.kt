@@ -11,7 +11,9 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,11 +47,13 @@ import at.stefl.kinora.shared.palette
 import at.stefl.kinora.ui.BodyScreen
 import at.stefl.kinora.ui.DayScreen
 import at.stefl.kinora.ui.Dock
+import at.stefl.kinora.ui.EDGE
 import at.stefl.kinora.ui.EatScreen
 import at.stefl.kinora.ui.EnergyScreen
 import at.stefl.kinora.ui.FoodScreen
 import at.stefl.kinora.ui.FormScreen
 import at.stefl.kinora.ui.GearScreen
+import at.stefl.kinora.ui.GoButton
 import at.stefl.kinora.ui.HeartScreen
 import at.stefl.kinora.ui.KinoraTheme
 import at.stefl.kinora.ui.LicencesScreen
@@ -100,7 +104,7 @@ class MainActivity : ComponentActivity() {
         val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (old) return
         when (intent.action) {
-            START_WORKOUT -> wish.value = Route.Main(Tab.START)
+            START_WORKOUT -> wish.value = Route.Start
             // Only fills in a text field. The user decides what happens with it.
             Intent.ACTION_SEND ->
                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let {
@@ -143,6 +147,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
                 tab = route.tab
                 navigation.popBackStack(MAIN, inclusive = false)
             }
+            Route.Start -> navigation.navigate("start") { launchSingleTop = true }
             is Route.Workout -> navigation.navigate("workout/${route.id}")
             is Route.Curve -> navigation.navigate("curve/${route.workout}/${route.metric}")
             is Route.Follow -> navigation.navigate("trend/${route.trend}")
@@ -189,7 +194,8 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
     LaunchedEffect(finished) {
         finished?.let {
             finished = null
-            tab = Tab.DAY
+            // Back leads to the day, and not to the page where it was started.
+            open(Route.Main(Tab.DAY))
             open(Route.Workout(it))
         }
     }
@@ -259,24 +265,28 @@ private fun Pages(
                     when (tab) {
                         Tab.DAY -> DayScreen(library, bottom, open)
                         Tab.TRAINING -> TrainingScreen(library, bottom, open)
-                        Tab.START -> SetupScreen(library, bottom, open)
                         Tab.SLEEP -> SleepScreen(library, bottom)
                         Tab.BODY -> BodyScreen(library, bottom, open)
                     }
                 }
                 val colours = if (tab == Tab.SLEEP) Palette.Dark else palette
                 CompositionLocalProvider(LocalPalette provides colours) {
-                    Dock(
-                        tab,
+                    Row(
                         Modifier.align(Alignment.BottomCenter)
                             .navigationBarsPadding()
+                            .padding(horizontal = EDGE)
                             .padding(bottom = 10.dp),
+                        Arrangement.spacedBy(10.dp),
                     ) {
-                        open(Route.Main(it))
+                        Dock(tab, Modifier.weight(1f)) { open(Route.Main(it)) }
+                        // Beside the dock it covers nothing, and it is on every page, so that the
+                        // others don't move.
+                        GoButton { open(Route.Start) }
                     }
                 }
             }
         }
+        page(navigation, "start") { _, back -> SetupScreen(library, open, back) }
         page(navigation, "workout/{id}") { entry, back ->
             WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), open, back)
         }

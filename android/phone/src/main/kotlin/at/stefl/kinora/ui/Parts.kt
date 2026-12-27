@@ -313,12 +313,22 @@ fun StatusIcons(onDark: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val usual = !LocalPalette.current.dark
-    DisposableEffect(onDark) {
+    DisposableEffect(onDark, usual) {
         val bars = WindowCompat.getInsetsController(window, view)
+        val wish = Behind(onDark)
+        behind += wish
         bars.isAppearanceLightStatusBars = !onDark
-        onDispose { bars.isAppearanceLightStatusBars = usual }
+        onDispose {
+            behind -= wish
+            // Two pages are there while one slides away. The one that came last decides.
+            bars.isAppearanceLightStatusBars = behind.lastOrNull()?.let { !it.dark } ?: usual
+        }
     }
 }
+
+private class Behind(val dark: Boolean)
+
+private val behind = mutableListOf<Behind>()
 
 /** The running average of a week, so that a small line shows the way and not every day. */
 fun soften(values: List<Double>): List<Double> =
@@ -358,7 +368,6 @@ fun Page(
 enum class Tab(val icon: ImageVector) {
     DAY(Icons.Day),
     TRAINING(Icons.Training),
-    START(Icons.Play),
     SLEEP(Icons.Sleep),
     BODY(Icons.Body),
 }
@@ -369,13 +378,11 @@ fun Dock(selected: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) 
         listOf(
             stringResource(R.string.tab_day),
             stringResource(R.string.tab_training),
-            stringResource(R.string.tab_start),
             stringResource(R.string.tab_sleep),
             stringResource(R.string.tab_body),
         )
     Row(
         modifier
-            .padding(horizontal = EDGE)
             .fillMaxWidth()
             .shadow(if (palette.dark) 0.dp else 14.dp, CircleShape, spotColor = Color(0xFF0D3B45))
             .clip(CircleShape)
@@ -387,13 +394,10 @@ fun Dock(selected: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) 
     ) {
         Tab.entries.forEachIndexed { i, tab ->
             val on = tab == selected
-            val go = tab == Tab.START
             Box(
-                Modifier.size(if (go) 66.dp else 58.dp)
+                Modifier.size(58.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (go) palette.lake else if (on) palette.pale else Color.Transparent
-                    )
+                    .background(if (on) palette.pale else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelect(tab) }
                     .semantics {
                         contentDescription = names[i]
@@ -405,10 +409,31 @@ fun Dock(selected: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) 
                     tab.icon,
                     null,
                     Modifier.size(28.dp),
-                    if (go) palette.onLake else if (on) palette.lake else palette.quiet,
+                    if (on) palette.lake else palette.quiet,
                 )
             }
         }
+    }
+}
+
+/**
+ * Leads to the page where a workout starts. It isn't a place like the others, so it is no part of
+ * the dock.
+ */
+@Composable
+fun GoButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val name = stringResource(R.string.tab_start)
+    Box(
+        modifier
+            .size(76.dp)
+            .shadow(if (palette.dark) 0.dp else 14.dp, CircleShape, spotColor = Color(0xFF0D3B45))
+            .clip(CircleShape)
+            .background(palette.lake)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Play, null, Modifier.size(32.dp), palette.onLake)
     }
 }
 

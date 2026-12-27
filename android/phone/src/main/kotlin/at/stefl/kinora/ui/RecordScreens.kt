@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,6 +100,7 @@ import at.stefl.kinora.core.writeSteps
 import at.stefl.kinora.core.writeWorkout
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Format
+import at.stefl.kinora.shared.Icons
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.LivePage
 import at.stefl.kinora.shared.LiveState
@@ -171,7 +173,7 @@ private fun gpsAccuracy(allowed: Boolean): Float? {
 
 /** Before the start: what will record, and how well. Start always works at once. */
 @Composable
-fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
+fun SetupScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val settings by library.settings.data.collectAsState()
     val memory = remember { context.getSharedPreferences("choices", Context.MODE_PRIVATE) }
@@ -249,13 +251,24 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                 Lake(shore)
                 Column {
                     InTheSky {
-                        Text(
-                            stringResource(sport.label),
+                        Row(
                             Modifier.statusBarsPadding()
-                                .padding(horizontal = 32.dp, vertical = 26.dp),
-                            style = Type.headline,
-                            color = SKY_INK,
-                        )
+                                .padding(start = 8.dp, top = 14.dp, end = 32.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                Icons.Back,
+                                stringResource(R.string.back),
+                                SKY_INK,
+                                onBack,
+                            )
+                            Text(
+                                stringResource(sport.label),
+                                Modifier.padding(start = 4.dp),
+                                style = Type.headline,
+                                color = SKY_INK,
+                            )
+                        }
                     }
                     Column(Modifier.padding(horizontal = EDGE), Arrangement.spacedBy(GAP)) {
                         Card(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
@@ -357,31 +370,33 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                             Toggle(stringResource(R.string.cue_buzz), "", buzz) { ownBuzz = it }
                             Toggle(stringResource(R.string.cue_voice), "", voice) { ownVoice = it }
                         }
-                        Box(
-                            Modifier.padding(top = 6.dp)
-                                .fillMaxWidth()
-                                .height(84.dp)
-                                .clip(CircleShape)
-                                .background(palette.lake)
-                                .clickable(role = Role.Button) { start() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                stringResource(R.string.start),
-                                style = Type.sentence,
-                                color = palette.onLake,
-                            )
-                        }
                         Quiet(
                             stringResource(R.string.watch_too),
                             Modifier.padding(horizontal = 12.dp),
                         )
-                        Spacer(Modifier.height(bottom.dp))
+                        // The end of the page is above the button.
+                        Spacer(Modifier.navigationBarsPadding().height(108.dp))
                     }
                 }
             }
         }
         SkyFade(scroll, shore, skyHeight())
+        // Always in reach of the thumb, however long the page is.
+        Box(
+            Modifier.align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = EDGE)
+                .padding(bottom = 10.dp)
+                .fillMaxWidth()
+                .shadow(if (palette.dark) 0.dp else 14.dp, CircleShape)
+                .height(76.dp)
+                .clip(CircleShape)
+                .background(palette.lake)
+                .clickable(role = Role.Button) { start() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.start), style = Type.sentence, color = palette.onLake)
+        }
     }
     if (naming)
         NameDialog(

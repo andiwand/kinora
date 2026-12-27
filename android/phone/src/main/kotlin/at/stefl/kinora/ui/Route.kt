@@ -5,6 +5,8 @@ import at.stefl.kinora.core.Sport
 sealed interface Route {
     data class Main(val tab: Tab) : Route
 
+    data object Start : Route
+
     data class Workout(val id: String) : Route
 
     data class Curve(val workout: String, val metric: Metric) : Route

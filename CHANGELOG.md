@@ -11,6 +11,7 @@ What changed for people who use Kinora, newest first.
 - Charts are readable with imported data: their axes begin and end with round numbers, a few wrong values no longer press everything else flat, and single
   months between gaps are dots.
 - Imported workouts that count standing still, like a kilometre in an hour's run, no longer spoil the pace, cadence and step length of a month.
+- The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.
 - The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
 
 ## 0.2.0

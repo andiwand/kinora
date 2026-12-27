@@ -133,7 +133,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                     ) {
                         if (morning) NightCard(night) { open(Route.Main(Tab.SLEEP)) }
                         ReadinessCard(library) { open(Route.Readiness) }
-                        TodayPlan(library, workouts) { open(Route.Main(Tab.START)) }
+                        TodayPlan(library, workouts) { open(Route.Start) }
                         RingsCard(day, settings, open)
                         TwoCards(library, day, settings, open)
                         if (settings.trackFood)

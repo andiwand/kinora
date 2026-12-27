@@ -213,7 +213,7 @@ private fun Followed(
                 Modifier.fillMaxWidth().padding(top = 12.dp),
                 strong = true,
             ) {
-                open(Route.Main(Tab.START))
+                open(Route.Start)
             }
     }
     Card(Modifier.fillMaxWidth()) {
