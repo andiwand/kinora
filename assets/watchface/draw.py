@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Draws the lake: the pictures of the watch face, and the outlines the apps draw it from.
+"""Draws the pictures of the watch face, and the outlines the apps draw the lake from.
 
-Writes sky_*.svg, land_*.svg and moon_*.svg beside this file, and Land.kt. render.sh runs it and
+Writes the sky, the moon, each place and what moves there (m_*.svg) beside this file, and Land.kt. render.sh runs it and
 makes PNG files of the pictures. Everything is 450 wide, and the water starts at 265.
 Shore.kt draws the same with the same colours: change both together.
 """
@@ -119,19 +119,19 @@ LIGHT = {
         water=[(0, "1C4C56"), (0.13, "17424B"), (0.4, "0D2D34"), (1, "051519")],
         peaks=("1A3B45", "1F4751"), far=("1D4049", "234E57"), mid=("143239", "193D45"),
         shore="0A2127", lit=("A9C9D2", 0.14), snow=("BBD6DE", 0.2), cloud=("7FA6B2", 0.13),
-        mist=("3E7680", 0.3), ripples=("A9C9D2", 0.22), window=1.0, birds=0.0,
+        mist=("3E7680", 0.3), ripples=("A9C9D2", 0.22), window=1.0,
     ),
     DAY: dict(
         water=[(0, "4C9AA0"), (0.13, "387E86"), (0.4, "1A535D"), (1, "08222A")],
         peaks=("7FB6BD", "A2CFCB"), far=("5F9FA8", "86BDBE"), mid=("2F7681", "3F8890"),
         shore="14474F", lit=("D8EEEA", 0.3), snow=("F6FCFB", 0.72), cloud=("F2FAF8", 0.4),
-        mist=("BFE0DA", 0.45), ripples=("D8EEEA", 0.28), window=0.0, birds=0.55,
+        mist=("BFE0DA", 0.45), ripples=("D8EEEA", 0.28), window=0.0,
     ),
     WARM: dict(
         water=[(0, "B07E60"), (0.13, "4B5F63"), (0.4, "153B43"), (1, "071C21")],
         peaks=("8E7678", "D49A78"), far=("6F6670", "C08A6C"), mid=("3D4F58", "6B625F"),
         shore="152F36", lit=("FFD0A0", 0.42), snow=("FFE4C8", 0.6), cloud=("FFBE92", 0.42),
-        mist=("FFC48A", 0.5), ripples=("FFD9AE", 0.4), window=0.9, birds=0.0,
+        mist=("FFC48A", 0.5), ripples=("FFD9AE", 0.4), window=0.9,
     ),
 }
 SKIES = {
@@ -141,27 +141,6 @@ SKIES = {
     "dusk": [(0, "0D1E2C"), (0.45, "2B4354"), (0.77, "8A6060"), (1, "F79A58")],
 }
 
-
-# The lake as it was at first: a higher mountain on the left, and other water.
-EARLY_FAR = (
-    "M0,265L0,235L9.3,231.5L18.7,225L28,222L36,225L44,227.3L52,232L60.5,227.7L69,219.4L77.5,2"
-    "15.2L86,209L94,215.9L102,221.4L110,224L118,231L129,226.5L140,225L148,229.4L156,234.2L164"
-    ",238.3L172,243L180.3,241.4L188.5,239.6L196.8,238.4L205,238L213.3,241.3L221.5,244.1L229.8"
-    ",245.9L238,250L246,248.2L254,245.6L262,244.6L270,241L280,241.5L290,242.6L300,245L310,239"
-    ".5L320,234L330,227L341,229L352,234L360,229.5L368,222.6L376,216.9L384,211L393.3,218.3L402"
-    ".7,224.2L412,229L422,225.6L432,223L441,226.6L450,232L450,265Z"
-)
-EARLY_LIT = (
-    "M86,209L118,231L104,237L97,219ZM28,222L52,232L42,238L35,226ZM384,211L412,229L402,235L395"
-    ",219ZM330,227L352,234L344,240L337,229.5ZM140,225L172,243L158,249L151,233Z"
-)
-EARLY_WATER = {
-    NIGHT: [(0, "1C4C56"), (0.4, "0D2D34"), (1, "051519")],
-    DAY: [(0, "4C9AA0"), (0.3, "1D5A64"), (1, "08222A")],
-    WARM: [(0, "B07E60"), (0.13, "4B5F63"), (0.45, "153B43"), (1, "071C21")],
-}
-EARLY_NIGHT = [(0, "03080A"), (0.5, "0A1C22"), (1, "17424D")]
-EARLY_SNOW = "M86,209L94,215.9L99,219.4L93,221L88,215.5L82,220L76,216.2ZM384,211L393.3,218.3L388,222L384,217.5L378,222L376,216.9Z"
 
 # What snow makes of the colours, and the snow on the ground, the trees and the roof.
 SNOWY = {
@@ -200,17 +179,13 @@ SAILS = (
     "M99,230.5C107,236 109,243 107.4,249H99ZM97,232C91,237 88,243 87.6,249.5H97ZM115,233.5C122,238 1"
     "24,244 123,250H115ZM132,252.6L116.4,234L125,251.6Z"
 )
-GULLS = (
-    "M318,214q3.8,-4.4 6.6,0q2.8,-4.4 6.6,0M340,203q3,-3.4 5.2,0q2.2,-3.4 5.2,0M352,222q2.8,-3 4.8"
-    ",0q2,-3 4.8,0M150,219q3.2,-3.6 5.6,0q2.4,-3.6 5.6,0M429,214q2.6,-2.8 4.4,0q1.8,-2.8 4.4,0"
-)
 COAST = {
     NIGHT: dict(water=[(0, "1D4A59"), (0.13, "153C4A"), (0.4, "0B2630"), (1, "040F14")], rock=("0C2229", "152F38"),
-                tower="8BA3AB", band="6A3D3F", sail="7F9AA3", hull="0A1D24", foam=("A9C9D2", 0.3), lamp=True, gulls=0.0),
+                tower="8BA3AB", band="6A3D3F", sail="7F9AA3", hull="0A1D24", foam=("A9C9D2", 0.3), lamp=True),
     DAY: dict(water=[(0, "5BA8B8"), (0.13, "35809A"), (0.4, "184D66"), (1, "07202D")], rock=("24515A", "4E8088"),
-              tower="F6F3EC", band="C9553F", sail="FAF7F0", hull="173F49", foam=("F2FAF8", 0.5), lamp=False, gulls=0.75),
+              tower="F6F3EC", band="C9553F", sail="FAF7F0", hull="173F49", foam=("F2FAF8", 0.5), lamp=False),
     WARM: dict(water=[(0, "BC8767"), (0.13, "55626B"), (0.4, "173946"), (1, "061A22")], rock=("1B333B", "5B5559"),
-               tower="FBE0CB", band="A84A3B", sail="FFE3C9", hull="152B33", foam=("FFD9AE", 0.45), lamp=True, gulls=0.45),
+               tower="FBE0CB", band="A84A3B", sail="FFE3C9", hull="152B33", foam=("FFD9AE", 0.45), lamp=True),
 }
 # Clouds that bring rain, over the coast.
 HEAVY = [
@@ -278,13 +253,10 @@ def svg(size, defs, body):
     )
 
 
-def sky(name, early=False):
+def sky(name):
     body = f'<path fill="url(#sky)" d="M0,0H450V{WATER}H0Z"/>'
-    defs = gradient("sky", EARLY_NIGHT if early else SKIES[name], 0, WATER)
-    if name == "night" and early:
-        for x, y, r, a in stars()[:13]:
-            body += f'<circle cx="{x}" cy="{y}" r="{r}" fill="#E9EFF2" fill-opacity="{a}"/>'
-    elif name == "night":
+    defs = gradient("sky", SKIES[name], 0, WATER)
+    if name == "night":
         defs += soft("milk", "BFD9E2", 0.07)
         for x, y, w, h, a in MILKY_WAY:
             body += (
@@ -305,12 +277,9 @@ def caps(part=0.42):
     return out
 
 
-def land(name, early=False, snowy=False):
-    """The lake. [early] is how it was at first: one range, and nobody there."""
+def land(name, snowy=False):
+    """The lake. Its boat and its birds move, so they are pictures of their own."""
     c = LIGHT[name] | (SNOWY[name] if snowy else {})
-    if early:
-        c = c | dict(window=0.0, birds=0.0, water=EARLY_WATER[name])
-    far, lit = (EARLY_FAR, EARLY_LIT) if early else (FAR, LIT)
     defs = (
         gradient("water", c["water"], WATER, 450)
         + gradient("peaks", list(zip((0, 1), c["peaks"])), 199, WATER)
@@ -326,39 +295,36 @@ def land(name, early=False, snowy=False):
         return f'<path fill="{colour}" fill-opacity="{alpha}" d="{d}"/>'
 
     dark = "#" + c["shore"]
-    hut = "" if early else HUT
-    behind = "" if early else (
+    behind = (
         fill(PEAKS, "url(#peaks)")
         + fill(SNOW_PEAKS, "#" + c["snow"][0], round(c["snow"][1] * 0.8, 2))
         + ellipses(CLOUDS, "url(#cloud)")
     )
-    ground = fill(SHORE, dark) + fill(TREES, dark) + fill(hut, dark)
+    ground = fill(SHORE, dark) + fill(TREES, dark) + fill(HUT, dark)
     if snowy:
         defs += gradient("ground", list(zip((0, 1), c["ground"])), 248, WATER)
         cap = "#" + c["cap"]
-        ground = fill(SHORE, "url(#ground)") + fill(TREES, dark) + fill(caps(), cap) + fill(hut, dark)
-        if hut:
-            ground += (
-                f'<path fill="none" stroke="{cap}" stroke-width="2" stroke-linecap="round" '
-                'stroke-linejoin="round" d="M288.4,255L297,248L305.6,255"/>'
-            )
+        ground = fill(SHORE, "url(#ground)") + fill(TREES, dark) + fill(caps(), cap) + fill(HUT, dark)
+        ground += (
+            f'<path fill="none" stroke="{cap}" stroke-width="2" stroke-linecap="round" '
+            'stroke-linejoin="round" d="M288.4,255L297,248L305.6,255"/>'
+        )
     body = (
         behind
-        + fill(far, "url(#far)")
-        + fill(lit, "#" + c["lit"][0], c["lit"][1])
-        + ("" if early and not snowy else fill(EARLY_SNOW if early else SNOW_FAR, "#" + c["snow"][0], c["snow"][1]))
+        + fill(FAR, "url(#far)")
+        + fill(LIT, "#" + c["lit"][0], c["lit"][1])
+        + fill(SNOW_FAR, "#" + c["snow"][0], c["snow"][1])
         + fill(f"M0,238H450V{WATER}H0Z", "url(#mist)")
         + fill(MIDDLE, "url(#mid)")
         + ground
         + fill(f"M0,{WATER}H450V450H0Z", "url(#water)")
         + f'<g mask="url(#m)"><g transform="translate(0 {WATER}) scale(1 -0.75) translate(0 -{WATER})">'
-        + fill(far, "#" + c["far"][0]) + fill(MIDDLE, "#" + c["mid"][0])
-        + fill(SHORE, dark) + fill(TREES, dark) + fill(hut, dark) + "</g></g>"
+        + fill(FAR, "#" + c["far"][0]) + fill(MIDDLE, "#" + c["mid"][0])
+        + fill(SHORE, dark) + fill(TREES, dark) + fill(HUT, dark) + "</g></g>"
         + f'<path fill="none" stroke="#{c["ripples"][0]}" stroke-width="1.3" stroke-linecap="round" '
         f'stroke-opacity="{c["ripples"][1]}" d="{RIPPLES}"/>'
     )
-    if not early:
-        body += f'<path fill="none" stroke="{dark}" stroke-width="1.2" d="{JETTY}"/>' + fill(BOAT, dark)
+    body += f'<path fill="none" stroke="{dark}" stroke-width="1.2" d="{JETTY}"/>'
     if c["window"]:
         defs += soft("lamp", "FFC46B", round(0.5 * c["window"], 2))
         body += ellipses([(297, 259.2, 15, 11, 1)], "url(#lamp)") + fill(WINDOW, "#FFD38A", c["window"])
@@ -368,11 +334,6 @@ def land(name, early=False, snowy=False):
                 f'stroke-opacity="{round((0.6 - 0.13 * i) * c["window"], 2)}" '
                 f'd="M{297 - half},{269.5 + 4 * i}H{297 + half}"/>'
             )
-    if c["birds"]:
-        body += (
-            f'<path fill="none" stroke="#0E3F4B" stroke-width="1" stroke-linecap="round" '
-            f'stroke-opacity="{c["birds"]}" d="{BIRDS}"/>'
-        )
     return svg(450, defs, body)
 
 
@@ -467,19 +428,9 @@ def coast(name, snowy=False):
         + fill(STONES, dark)
         + f'<path fill="none" stroke="#{foam[0]}" stroke-width="1.5" stroke-linecap="round" '
         f'stroke-opacity="{min(1, foam[1] + 0.2)}" d="M294,266.4H312M320,266H338M346,266.2H372M384,266H404M414,266.2H440"/>'
-        + fill(HULL, "#" + c["hull"])
-        + f'<path fill="none" stroke="#{c["hull"]}" stroke-width="1.2" stroke-linecap="round" d="{MASTS}"/>'
-        + fill(SAILS, "#" + c["sail"], 0.95)
-        + f'<path fill="none" stroke="#{foam[0]}" stroke-width="1.3" stroke-linecap="round" '
-        f'stroke-opacity="{foam[1]}" d="M78,266.4H92M100,267.4H132"/>'
     )
     if c["lamp"]:
         body += (fill(LAMP, "#FFF1CF") + fill(PANE, "#FFD38A"))
-    if c["gulls"]:
-        body += (
-            f'<path fill="none" stroke="#{"0E3F4B" if name == DAY else "2B2A33"}" stroke-width="1.4" '
-            f'stroke-linecap="round" stroke-linejoin="round" stroke-opacity="{c["gulls"]}" d="{GULLS}"/>'
-        )
     return svg(450, defs, body)
 
 
@@ -512,9 +463,467 @@ def rough_sea():
     return svg(450, "", crests(rows, 11, "EAF5F6", 0.75, 1.9))
 
 
-def resting_early():
-    ridge, first = (d.replace("M0,265L", "M").replace("L450,265Z", "") for d in (FAR, EARLY_FAR))
-    return resting().replace(ridge, first).replace(f'<path fill="#FFC46B" fill-opacity="0.8" d="{WINDOW}"/>', "")
+# ---- What moves. The face shifts these pictures, so the land behind them has none of it. ----
+
+GULL = "M2,9q5.2,-6.4 9.4,0q4.2,-6.4 9.4,0"
+
+
+def outline(d, colour, width, alpha=1.0):
+    return (
+        f'<path fill="none" stroke="{colour}" stroke-width="{width}" stroke-opacity="{alpha}" '
+        f'stroke-linecap="round" stroke-linejoin="round" d="{d}"/>'
+    )
+
+
+def shape(d, colour, alpha=1.0):
+    return f'<path fill="{colour}" fill-opacity="{alpha}" d="{d}"/>'
+
+
+def picture(width, height, body, defs="", left=0, top=0):
+    """A small one. [left] and [top] are where it stands on the face."""
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="{left} {top} {width} {height}">\n  <defs>{defs}</defs>\n  {body}\n</svg>\n'
+    )
+
+
+def gull():
+    return picture(24, 14, outline(GULL, "#123C47", 1.6))
+
+
+def rowing_boat():
+    return picture(20, 10, shape(BOAT, "#0E2D34"), left=247, top=263)
+
+
+def ship(name):
+    """The two-master of the coast."""
+    c = COAST[name]
+    hull, sail, foam = "#" + c["hull"], "#" + c["sail"], c["foam"]
+    return picture(
+        72, 46,
+        shape(HULL, hull) + outline(MASTS, hull, 1.2) + shape(SAILS, sail, 0.95)
+        + outline("M78,266.4H92M100,267.4H132", "#" + foam[0], 1.3, foam[1]),
+        left=74, top=225,
+    )
+
+
+def sailing_boat(name):
+    """A small one, for the beach."""
+    c = COAST[name]
+    return picture(
+        34, 36,
+        shape("M4,29H28L24.5,33.5H8Z", "#" + ("C9553F" if name == DAY else c["band"]))
+        + outline("M15,29V3", "#" + c["hull"], 1)
+        + shape("M16.2,4C22,11 24.6,19 25,27H16.2Z", "#" + c["sail"])
+        + shape("M13.8,7C9.6,14 6.8,20 5.8,27H13.8Z", "#" + c["sail"], 0.8)
+        + outline("M2,34.6H12M17,35H31", "#" + c["foam"][0], 1.1, c["foam"][1]),
+    )
+
+
+def steamer(name):
+    """The white paddle steamers of Lake Geneva."""
+    c = CITY[name]
+    white, dark, lit = c["white"], c["dark"], c["glow"]
+    windows = "".join(f"M{x},19.4h2.6v2h-2.6Z" for x in range(16, 62, 5))
+    return picture(
+        84, 34,
+        shape("M5,23.5L9,25H66L78,21.5L73,30.5H12Z", white)
+        + outline("M9,26.8H74", "#B4473A" if name == DAY else dark, 1.1, 0.9)
+        + shape("M13,18H64V24.6H13Z", white) + shape("M18,13H56V17H18Z", white, 0.95)
+        + shape("M12,17H66V18.2H12ZM17,12H57V13.1H17Z", dark, 0.75)
+        + shape(windows, lit)
+        + shape("M33.5,30V24.2A6,6 0 0 1 45.5,24.2V30Z", dark, 0.8)
+        + shape("M36.4,3.4H42L41.6,12H36.8Z", "#D9A441" if name == DAY else c["funnel"])
+        + shape("M36.2,2H42.2V4.6H36.2Z", dark)
+        + outline("M22,13V5M68,22V10", dark, 0.9)
+        + shape("M5,23V16.4H10.4V20.2H5.6V23Z", "#C8372D" if name == DAY else c["roof"])
+        + outline("M3,31.6H24M30,32.2H60M66,31.4H82", "#" + LIGHT[name]["ripples"][0], 1.2, 0.55),
+    )
+
+
+def river_boat(name):
+    """A long, flat one, as on the Danube."""
+    c = CITY[name]
+    windows = "".join(f"M{x},8.2h4.4v2.6h-4.4Z" for x in range(14, 62, 6))
+    return picture(
+        84, 22,
+        shape("M3,12.6H70L81,10.8L76,18H8Z", c["white"])
+        + outline("M7,15.2H76.6", "#2D6C8E" if name == DAY else c["dark"], 1.5, 0.9)
+        + shape("M10,6.4H66L69,12.8H10Z", c["white"]) + shape(windows, c["glow"])
+        + shape("M48,2.4H57L59,6.4H48Z", c["white"], 0.95) + shape("M9,5.4H67V6.6H9Z", c["dark"], 0.7)
+        + outline("M2,19.2H24M30,19.9H58M64,19.2H82", "#" + LIGHT[name]["ripples"][0], 1.2, 0.55),
+    )
+
+
+def surf(name):
+    """The edge of the sea on the sand. It is wider than the face, because it runs to and fro."""
+    foam = COAST[name]["foam"]
+    line = "M-14,275.5C20,279 46,273 78,275C108,277 128,272.5 158,269.6M476,277C446,280 414,275 384,275.6C352,276 332,272 300,269.4"
+    return picture(
+        490, 20,
+        outline(line, "#" + foam[0], 2.4, min(1, foam[1] + 0.35))
+        + outline(line, "#" + foam[0], 6, foam[1] * 0.4),
+        left=-20, top=265,
+    )
+
+
+def palm_crown(name):
+    """The leaves around 60, 60: the face lets them sway around that place."""
+    c = BEACH[name]
+    out = ""
+    for i, (angle, length) in enumerate(
+        ((-172, 34), (-146, 33), (-118, 27), (-84, 24), (-52, 28), (-24, 33), (4, 32), (158, 27), (24, 24))
+    ):
+        turn = math.radians(angle)
+        tip = (60 + length * math.cos(turn), 60 + length * math.sin(turn) + 9 + 5 * abs(math.cos(turn)))
+        bow = (60 + length * 0.55 * math.cos(turn), 60 + length * 0.62 * math.sin(turn) - 9)
+        out += shape(
+            f"M60,60Q{bow[0]:.1f},{bow[1]:.1f} {tip[0]:.1f},{tip[1]:.1f}"
+            f"Q{bow[0]:.1f},{bow[1] + 8.5:.1f} 60,61.8Z",
+            c["leaf"][i % 2],
+        )
+    out += "".join(f'<circle cx="{x}" cy="{y}" r="2.1" fill="{c["trunk"]}"/>' for x, y in ((57.6, 62.4), (62, 63), (60, 65)))
+    return picture(120, 120, out)
+
+
+def jet(name):
+    """The Jet d'Eau, 145 high. It leans with the wind, and its mist falls to the right."""
+    colour = {NIGHT: "CFE6F2", DAY: "FFFFFF", WARM: "FFEBD6"}[name]
+    defs = (
+        gradient("up", [(0, colour), (1, colour)], 4, 146, (0.35, 0.95))
+        + gradient("fall", [(0, colour), (0.55, colour), (1, colour)], 6, 140, (0.5, 0.26, 0.05))
+        + soft("spray", colour, 0.5)
+    )
+    pick = random.Random(5)
+    drops = "".join(
+        f'<circle cx="{24 + 22 * t + pick.uniform(-4, 5):.1f}" cy="{12 + 108 * t ** 1.4 + pick.uniform(-6, 6):.1f}" '
+        f'r="{pick.uniform(0.5, 1.2):.2f}" fill="#{colour}" fill-opacity="{0.75 - 0.6 * t:.2f}"/>'
+        for t in (pick.random() for _ in range(46))
+    )
+    return picture(
+        60, 150,
+        shape("M21,7C31,3 41,18 45,48C48,76 50,108 51,141C42,143 33,143 24,144C24,96 25,46 21,7Z", "url(#fall)")
+        + shape("M22.6,146L20.2,44C19.8,26 19.6,12 21.6,4C24.6,8 26,24 26,44L25.4,146Z", "url(#up)")
+        + drops + ellipses([(27, 145, 18, 4.6, 1), (24, 12, 9, 9, 0.7)], "url(#spray)"),
+        defs,
+    )
+
+
+WHEEL = 32
+
+
+def wheel(name):
+    """The Riesenrad around 40, 40. The face turns it, so everything on it looks the same all round."""
+    c = CITY[name]
+    out = (
+        f'<circle cx="40" cy="40" r="{WHEEL - 1.5}" fill="none" stroke="{c["iron"]}" stroke-width="1.7"/>'
+        f'<circle cx="40" cy="40" r="{WHEEL - 5.5}" fill="none" stroke="{c["iron"]}" stroke-width="0.8"/>'
+    )
+    for i in range(15):
+        turn = 2 * math.pi * i / 15
+        x, y = math.cos(turn), math.sin(turn)
+        out += outline(f"M40,40L{40 + (WHEEL - 1.5) * x:.2f},{40 + (WHEEL - 1.5) * y:.2f}", c["iron"], 0.55, 0.8)
+        out += (
+            f'<rect x="-2.9" y="-2.3" width="5.8" height="4.6" rx="1.3" fill="{c["cabin"]}" '
+            f'transform="translate({40 + (WHEEL + 1.4) * x:.2f} {40 + (WHEEL + 1.4) * y:.2f}) rotate({24 * i + 90})"/>'
+        )
+        if c["lights"]:
+            out += f'<circle cx="{40 + (WHEEL - 5.5) * x:.2f}" cy="{40 + (WHEEL - 5.5) * y:.2f}" r="0.9" fill="#FFD38A"/>'
+    out += f'<circle cx="40" cy="40" r="3" fill="{c["iron"]}"/>'
+    return picture(80, 80, out)
+
+
+# ---- The beach ----
+
+BEACH = {
+    NIGHT: dict(sand=("4A5A5E", "2C4046"), wet="223840", bush="0C242A", trunk="#14292E", leaf=("#0E2E31", "#153A3B"),
+                cloth=("#6E4A4C", "#93A3A7"), wood="#1A3036"),
+    DAY: dict(sand=("F6E3B8", "E6C287"), wet="C39B68", bush="2F7A68", trunk="#7A5A40", leaf=("#1F6B57", "#2F8A6A"),
+              cloth=("#E0604A", "#FFF8EC"), wood="#8A6444"),
+    WARM: dict(sand=("F3C592", "C88F64"), wet="8F6A56", bush="2C4A48", trunk="#3B3434", leaf=("#20403F", "#2C504A"),
+               cloth=("#B94F3E", "#FFE4C8"), wood="#4A3A36"),
+}
+DUNES = (
+    "M0,243C22,240 44,245 70,249C100,253.6 126,261 162,268.4C130,271 108,275 78,273.4C46,271.6 22,277 0,274Z",
+    "M450,246C430,243 410,247 388,250.6C358,255.4 330,262 296,268.2C330,270.6 352,274.6 384,274C414,273.4 432,278 450,275Z",
+)
+BUSHES = "M0,247V232C6,227 13,230 15,235C21,232 28,236 29,242C34,241 38,244 39,247.6C26,246 12,246 0,247ZM450,249V235C444,231 437,234 435,239C429,238 424,242 423,247C432,246 442,247 450,249Z"
+# The palms: the crowns stand at the upper ends.
+TRUNKS = "M67,252C64,234 57,216 46.6,204.6L49.6,202.8C61,214 69,233 72.4,252ZM26,248C27,238 25,229 20.6,221.4L23,220C28.6,228 31,238 30.4,248Z"
+
+
+def beach(name):
+    c = LIGHT[name] | COAST[name] | BEACH[name]
+    sea = {
+        DAY: [(0, "7FD3CF"), (0.1, "43AEB6"), (0.3, "1D7488"), (0.6, "0F4459"), (1, "07202D")],
+        NIGHT: c["water"], WARM: c["water"],
+    }[name]
+    sand = "url(#sand)"
+    defs = (
+        gradient("water", sea, WATER, 450)
+        + gradient("far", list(zip((0, 1), c["far"])), 246, WATER)
+        + gradient("sand", list(zip((0, 1), c["sand"])), 243, 274)
+        + gradient("mist", [(0, c["mist"][0]), (1, c["mist"][0])], 238, WATER, (0, c["mist"][1]))
+        + soft("cloud", *c["cloud"])
+    )
+    red, white = c["cloth"]
+    wood = c["wood"]
+    body = (
+        ellipses(CLOUDS, "url(#cloud)")
+        + shape(ISLAND, "url(#far)", 0.7)
+        + shape(f"M0,238H450V{WATER}H0Z", "url(#mist)")
+        + shape(f"M0,{WATER}H450V450H0Z", "url(#water)")
+        + crests(((270, 7, 10, 1.4, 0.8), (281, 7, 15, 2, 0.55), (412, 4, 26, 3, 0.18)), 8, c["foam"][0], c["foam"][1], 1.2)
+        # Wet sand shines through the water below the dry one.
+        + "".join(f'<g transform="translate(0 3.4)">{shape(d, "#" + c["wet"], 0.55)}</g>' + shape(d, sand) for d in DUNES)
+        + shape(BUSHES, "#" + c["bush"]) + shape(TRUNKS, c["trunk"])
+        # A parasol, a deck chair, a towel and a ball.
+        + outline("M371,263L365.4,228", wood, 1.8)
+        + shape("M341.4,238.6C343,226 354,218.8 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", white)
+        + shape("M341.4,238.6C343,226 354,218.8 364.6,218.6C358,223 353,230 352.2,236.9ZM363.2,235.2C361.8,228 362.4,222 364.6,218.6C369.6,221.8 373.4,227.4 374.6,233.4ZM383,232.2C379.6,225 372,220 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", red)
+        + outline("M364.6,218.6L364.2,216", wood, 1.4)
+        + outline("M383,262.4L394.6,255.6M386.6,266L401,257.4M398,252L404.4,266M394.6,255.6L402,247.6", wood, 1.6)
+        + outline("M385,261.6L395,255.4L402.4,247", white, 2.6)
+        + shape("M334,266L350,263.4L356,265.6L339,268.6Z", red) + shape("M338.8,265.3L342.6,264.7L348,267.1L343.8,267.8Z", white)
+        + f'<circle cx="104" cy="262.4" r="3.6" fill="{white}"/>' + shape("M104,258.8A3.6,3.6 0 0 1 107.6,262.4L104,262.4ZM104,266A3.6,3.6 0 0 1 100.4,262.4L104,262.4Z", red)
+    )
+    return svg(450, defs, body)
+
+
+def lights(places, colour="FFC46B", strength=0.55, body=""):
+    """What shines from dusk to dawn. A picture of its own: in the sky the night shows through the day."""
+    return svg(450, soft("lamp", colour, strength), ellipses(places, "url(#lamp)") + body)
+
+
+def camp_fire():
+    return lights(
+        [(128, 259, 32, 16, 1)], "FF9E4A", 0.62,
+        outline("M122.6,265.4L133.4,262.6M122.8,262.6L133.2,265.4", "#241E1E", 1.8)
+        + shape("M128,251.6C132.6,256 133,261.4 128,263.4C123,261.6 123.6,257.4 126,255.6C126.4,257 127.8,256 128,251.6Z", "#FFB65A")
+        + shape("M128.2,257C130.4,259.2 130.2,262 128,262.8C125.8,262 126,260 128.2,257Z", "#FFF0C4"),
+    )
+
+
+def resting_beach():
+    line = "#63B3B1"
+    leaves = "M48,203Q30,192 16,208M48,203Q36,186 24,192M48,203Q52,184 66,190M48,203Q66,193 80,209M48,203Q58,200 64,216"
+    return svg(
+        450, "",
+        outline("M0,243C22,240 44,245 70,249C100,253.6 126,261 162,268.4M450,246C430,243 410,247 388,250.6C358,255.4 330,262 296,268.2", line, 1.6, 0.75)
+        + outline("M69,250C66,234 59,216 48,203" + leaves, line, 1.4, 0.75)
+        + outline("M371,263L365.4,228M341.4,238.6C343,226 354,218.8 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", line, 1.4, 0.75)
+        + outline("M166,265H292M100,277H350", line, 1.3, 0.35),
+    )
+
+
+# ---- Geneva and Vienna ----
+
+CITY = {
+    NIGHT: dict(white="#93A9B2", dark="#0B2028", glow="#FFD38A", funnel="#6B5A38", iron="#6F8E99", cabin="#8A4A48", lights=True,
+                wall=("#1B3A44", "#234650", "#17333C"), roof="#102A32", stone="#3D5B65", shade="#2C4952", copper="#3A6A68", tile=("#5A6A4A", "#38505A"), windows=0.75),
+    DAY: dict(white="#FBFAF5", dark="#23454E", glow="#47808C", funnel="#D9A441", iron="#4B6670", cabin="#C2433A", lights=False,
+              wall=("#E9DFCB", "#F3ECDD", "#D8CDBA"), roof="#B0705A", stone="#D9CFBD", shade="#A79E90", copper="#6FB0A0", tile=("#E0B84C", "#4F7F74"), windows=0.0),
+    WARM: dict(white="#FFEBD8", dark="#2B3840", glow="#FFD38A", funnel="#B8823A", iron="#5B5257", cabin="#A8443A", lights=True,
+               wall=("#C99C80", "#D9AC8C", "#B08871"), roof="#7A5149", stone="#C39C84", shade="#8C7068", copper="#6E8A80", tile=("#D9A24E", "#6F6A5C"), windows=0.7),
+}
+
+# From the Rade one sees the Mont Blanc over the Môle, between the Voirons and the Salève.
+ALPS = (
+    "M40,265L58,250L70,246L80,238L87,241L96,232L103,236L111,227.6L116,232L124,223L129,227.6L136,217.6L140,222.4L146,214.4"
+    "L151,220L157,211L161.4,217.4L168,207.6L172.6,214L180,209L188,211.4L197,206C205,202.6 212,200 221,199.2C230,198.8 237,201.6 243,206.4"
+    "L252,209.4L259,216L268,213.6L277,221L287,219.4L296,226L305,224.4L315,231L326,229.4L338,236L350,235L364,242L380,246L400,265Z"
+)
+ALPS_SHADE = (
+    "M96,232L103,236L106,246L98,243ZM111,227.6L116,232L119,243L110,238ZM124,223L129,227.6L131,240L122,234ZM136,217.6L140,222.4L143,237L134,229Z"
+    "M146,214.4L151,220L154,234L145,227ZM157,211L161.4,217.4L166,232L156,224ZM168,207.6L172.6,214L179,229L168,221ZM197,206L194,214L202,221L196,232L187,221L188,211.4Z"
+    "M221,199.2L226,207L220,214L230,222L227,231L240,235L252,242L247,228L255,223L246,217L243,206.4C237,201.6 230,198.8 221,199.2Z"
+    "M268,213.6L266,222L276,232L284,240L281,228L277,221ZM296,226L297,235L308,241L305,232ZM326,229.4L327,237L340,242L338,236Z"
+)
+VOIRONS = "M0,265V236C18,229 38,227 58,231C82,236 100,243 124,250C142,255 156,258 170,265Z"
+MOLE = "M124,265C146,259 160,250 172,243.4C178,240 183,240.4 188,243.6C204,253 226,259 250,265Z"
+SALEVE = "M262,265C276,255 288,246 300,238L322,231L352,227.4L388,225L420,226.6L450,231V265Z"
+STRATA = "M304,241L330,235L360,232L392,230.4L424,232L450,236M296,247L326,241.6L358,239L392,237.6L426,239M322,231L318,239M352,227.4L349,236M388,225L390,234M420,226.6L424,236"
+
+VIENNA_WOODS = "M0,265V240C22,233 48,231 72,236C96,241 112,238 134,232C158,226 180,229 202,236C228,244 252,240 276,235C304,229 332,234 356,240C386,247 420,241 450,236V265Z"
+NEARER_WOODS = "M0,265V250C30,245 62,247 96,250C140,254 176,247 214,248C260,249 300,254 340,250C380,246 420,248 450,250V265Z"
+
+
+def houses(places, seed, c, snowy):
+    """Rows of them: from, to, the lowest and the highest roof. Some lights are on at night."""
+    pick = random.Random(seed)
+    out = ""
+    for left, right, low, high in places:
+        x = left
+        while x < right - 5:
+            wide = min(pick.uniform(9, 17), right - x)
+            top = pick.uniform(high, low)
+            roof = top - pick.uniform(2.6, 4.6)
+            wall = pick.choice(c["wall"])
+            out += shape(f"M{x:.1f},266V{top:.1f}H{x + wide:.1f}V266Z", wall)
+            out += shape(
+                f"M{x - 0.5:.1f},{top + 0.3:.1f}L{x + 2:.1f},{roof:.1f}H{x + wide - 2:.1f}L{x + wide + 0.5:.1f},{top + 0.3:.1f}Z",
+                c["cap"] if snowy else c["roof"],
+            )
+            for row in range(int((264 - top) // 4.4)):
+                for column in range(int((wide - 2) // 3.4)):
+                    if not c["windows"]:
+                        light, strength = c["dark"], 0.32
+                    elif pick.random() < 0.55:
+                        light, strength = "#FFD38A", c["windows"]
+                    else:
+                        continue
+                    out += shape(f"M{x + 2 + 3.4 * column:.1f},{top + 1.8 + 4.4 * row:.1f}h1.5v2.1h-1.5Z", light, strength)
+            x += wide
+    return out
+
+
+def trees(places, seed, colour, cap=None):
+    pick = random.Random(seed)
+    out = ""
+    for left, right, size in places:
+        x = left
+        while x < right:
+            r = size * pick.uniform(0.75, 1.2)
+            out += f'<ellipse cx="{x:.1f}" cy="{264.6 - r * 0.9:.1f}" rx="{r:.1f}" ry="{r * 1.05:.1f}" fill="{colour}"/>'
+            if cap:
+                out += f'<ellipse cx="{x:.1f}" cy="{264.2 - r * 1.5:.1f}" rx="{r * 0.72:.1f}" ry="{r * 0.42:.1f}" fill="{cap}"/>'
+            x += r * 1.35
+    return out
+
+
+def city_on_water(name, c, defs, behind, front, night_glow=()):
+    """The city, once more upside down in the water, and what lights there are on it."""
+    defs += (
+        gradient("water", c["water"], WATER, 450)
+        + gradient("mist", [(0, c["mist"][0]), (1, c["mist"][0])], 238, WATER, (0, round(c["mist"][1] * 0.8, 2)))
+        + soft("cloud", *c["cloud"])
+        + gradient("fade", [(0, "fff"), (1, "fff")], WATER, 306, (0.42, 0))
+        + f'<mask id="m"><path fill="url(#fade)" d="M0,{WATER}H450V306H0Z"/></mask>'
+    )
+    body = (
+        ellipses(CLOUDS, "url(#cloud)") + behind + shape(f"M0,238H450V{WATER}H0Z", "url(#mist)") + front
+        + shape(f"M0,{WATER}H450V450H0Z", "url(#water)")
+        + f'<g mask="url(#m)"><g transform="translate(0 {WATER}) scale(1 -0.75) translate(0 -{WATER})">{front}</g></g>'
+        + outline(RIPPLES, "#" + c["ripples"][0], 1.3, c["ripples"][1])
+    )
+    for x in night_glow:
+        for i, half in enumerate((3, 2.2, 3, 1.6)):
+            body += outline(f"M{x - half},{269 + 4 * i}H{x + half}", "#FFC46B", 1.2, round(0.5 - 0.11 * i, 2))
+    return svg(450, defs, body)
+
+
+def geneva(name, snowy=False):
+    c = LIGHT[name] | (SNOWY[name] if snowy else {}) | CITY[name]
+    c["cap"] = "#" + SNOWY[name]["cap"]
+    snow = {NIGHT: ("8FB0BC", "5F8491"), DAY: ("FFFFFF", "D6EAEC"), WARM: ("FFE9D2", "E8B494")}[name]
+    shade = {NIGHT: "#3C5E6A", DAY: "#8DB9C4", WARM: "#A98482"}[name]
+    defs = (
+        gradient("alps", [(0, snow[0]), (0.45, snow[1]), (1, c["far"][0])], 199, 262)
+        + gradient("far", list(zip((0, 1), c["far"])), 222, WATER)
+        + gradient("mid", list(zip((0, 1), c["mid"])), 225, WATER)
+    )
+    behind = (
+        shape(ALPS, "url(#alps)") + shape(ALPS_SHADE, shade, 0.5)
+        + shape(MOLE, "url(#mid)", 0.85) + shape(VOIRONS, "url(#mid)", 0.95) + shape(SALEVE, "url(#mid)")
+        + outline(STRATA, "#" + c["lit"][0], 1.1, c["lit"][1])
+    )
+    if snowy:
+        behind += shape("M172,243.4C178,240 183,240.4 188,243.6L194,247.4L186,246L180,248.6L174,246L166,247Z", c["cap"], 0.9)
+    green = "#" + {NIGHT: "0F2C32", DAY: "3C7F6C", WARM: "33504C"}[name]
+    stone, dark, copper = c["stone"], c["shade"], c["copper"]
+    cap = c["cap"] if snowy else copper
+    front = (
+        trees(((104, 446, 5.2),), 4, green, c["cap"] if snowy else None)
+        # The old town on its hill, with the cathedral of Saint Peter: two square towers and a green spire.
+        + shape("M292,266C304,257 322,250.6 344,250C366,250 380,257 392,266Z", green)
+        + houses(((306, 334, 256, 250), (358, 380, 256, 251)), 12, c, snowy)
+        + shape("M330,252V241H364V252Z", stone) + shape("M329,241.4L333,236H361L365,241.4Z", c["cap"] if snowy else c["roof"])
+        + shape("M331,250V229.6H338.6V250ZM355,250V229.6H362.6V250Z", stone)
+        + shape("M336.6,250V229.6H338.6V250ZM360.6,250V229.6H362.6V250Z", dark)
+        + shape("M330.4,230L331.6,228H338L339.2,230ZM354.4,230L355.6,228H362L363.2,230Z", cap)
+        + shape("M344.4,236L347.2,214L350,236Z", cap)
+        + houses(((112, 292, 257, 249), (392, 450, 257, 250)), 21, c, snowy)
+        # The jetty of the jet, and the white lighthouse of the Pâquis.
+        + shape("M18,266V263.4H94V266Z", dark)
+        + shape("M406.4,264L407.8,244H413.2L414.6,264Z", c["white"]) + shape("M406,244H415V245.6H406ZM408.4,239.4H412.6V244H408.4Z", dark)
+        + shape("M407.4,239.6L410.5,235.6L413.6,239.6Z", copper) + shape("M396,266V263H428V266Z", dark)
+    )
+    if c["lights"]:
+        front += shape("M408.9,240H412.1V243.6H408.9Z", "#FFF1CF")
+    return city_on_water(name, c, defs, behind, front, (410, 150, 214, 262, 322) if c["lights"] else ())
+
+
+STEFFL = "M66,150L67.4,170L69.8,172L70.4,190L72.8,193L73.4,214L75.6,217V265H56.4V217L58.6,214L59.2,193L61.6,190L62.2,172L64.6,170Z"
+STEFFL_LINES = "M60.6,265V196M66,265V176M71.4,265V196M58.6,214H73.4M59.2,193H72.8M56.4,236H75.6"
+
+
+def vienna(name, snowy=False):
+    c = LIGHT[name] | (SNOWY[name] if snowy else {}) | CITY[name]
+    c["cap"] = "#" + SNOWY[name]["cap"]
+    defs = (
+        gradient("far", list(zip((0, 1), c["far"])), 226, WATER)
+        + gradient("mid", list(zip((0, 1), c["mid"])), 244, WATER)
+    )
+    stone, dark, copper, iron = c["stone"], c["shade"], c["copper"], c["iron"]
+    cap = c["cap"] if snowy else copper
+    green = "#" + {NIGHT: "0F2C32", DAY: "3C7F6C", WARM: "33504C"}[name]
+    behind = (
+        shape(VIENNA_WOODS, "url(#far)") + shape(NEARER_WOODS, "url(#mid)")
+        # The Danube Tower, far away.
+        + shape("M309.4,262L310.4,214H312.6L313.6,262Z", stone, 0.9) + outline("M311.5,214V199", stone, 0.9, 0.9)
+        + shape("M306,214.6H317L315.4,218.4H307.6ZM307.6,210.8H315.4L316.4,213.4H306.6Z", dark, 0.95)
+    )
+    # The roof of the cathedral with its zigzag of coloured tiles.
+    zigzag = "".join(outline(f"M{80 - 0.6 * i},{229.6 + 5 * i}" + "".join(f"l3.6,{3.4 if k % 2 == 0 else -3.4}" for k in range(12)), c["tile"][i % 2], 1.5) for i in range(4))
+    front = (
+        houses(((0, 54, 257, 248), (128, 192, 257, 249)), 31, c, snowy)
+        + shape("M76,265V246H126V265Z", stone) + shape("M75,247.4L80,226H120.6L127,247.4Z", c["cap"] if snowy else dark)
+        + ("" if snowy else zigzag)
+        + "".join(shape(f"M{x},262V252.6L{x + 2},249.6L{x + 4},252.6V262Z", c["glow"] if c["lights"] else c["dark"], 0.8 if c["lights"] else 0.5) for x in range(80, 122, 8))
+        # The north tower was never finished, and has a small dome.
+        + shape("M112,265V222H122V265Z", stone) + shape("M119.4,265V222H122V265Z", dark)
+        + shape("M112.4,222C112.4,217 115,215.6 117,212C119,215.6 121.6,217 121.6,222Z", cap)
+        + shape(STEFFL, stone) + shape("M66,150L67.4,170L69.8,172L70.4,190L72.8,193L73.4,214L75.6,217V265H70L68,190Z", dark, 0.65)
+        + outline(STEFFL_LINES, c["dark"], 0.7, 0.4)
+        # The dome of the Karlskirche between its two columns.
+        + shape("M196,265V250H246V265Z", stone) + shape("M208,250V240H234V250Z", stone)
+        + shape("M206.6,240.6C207,229 213,223.4 221,222.4C229,223.4 235,229 235.4,240.6Z", cap)
+        + outline("M213,240C213.6,232 216,226 221,223M229,240C228.4,232 226,226 221,223M221,240V223", c["dark"], 0.7, 0.35)
+        + shape("M218.6,223V217.4H223.4V223ZM218.2,217.6L221,213L223.8,217.6Z", cap)
+        + shape("M199,265V234.6H204V265ZM238,265V234.6H243V265Z", c["white"]) + shape("M198.4,234.8L201.5,229.6L204.6,234.8ZM237.4,234.8L240.5,229.6L243.6,234.8Z", copper)
+        + outline("M199,260L204,257M199,254L204,251M199,248L204,245M199,242L204,239M238,260L243,257M238,254L243,251M238,248L243,245M238,242L243,239", dark, 0.8, 0.8)
+        + shape("M214,250L221,245.6L228,250Z", dark) + "".join(shape(f"M{x},265V251H{x + 2}V265Z", c["white"]) for x in (212, 217, 223, 228))
+        + houses(((248, 346, 258, 250), (424, 450, 258, 251)), 44, c, snowy)
+        # The feet of the wheel stand among the trees of the Prater.
+        + outline("M384,222L369,265M384,222L399,265M376.4,244H391.6", iron, 2.2)
+        + trees(((342, 432, 5.6), (4, 50, 3.6), (130, 194, 3.4)), 9, green, c["cap"] if snowy else None)
+        + shape("M0,266V262.8H450V266Z", c["cap"] if snowy else dark)
+    )
+    return city_on_water(name, c, defs, behind, front, (66, 150, 221, 290, 384) if c["lights"] else ())
+
+
+def resting_geneva():
+    line = "#63B3B1"
+    ridge = ALPS.replace("M96,265L", "M").replace("L350,265Z", "")
+    return svg(
+        450, "",
+        outline(ridge, line, 1.6, 0.75) + outline("M20,265H430M70,275H380", line, 1.3, 0.35)
+        + outline("M52,264V122C60,120 72,140 77,172C80,200 81,230 82,258", "#CFE6F2", 1.5, 0.75)
+        + outline("M331,265V229.6H338.6V265M355,265V229.6H362.6V265M344.4,240L347.2,214L350,240M338.6,240H355", line, 1.3, 0.75),
+    )
+
+
+def resting_vienna():
+    line = "#63B3B1"
+    return svg(
+        450, "",
+        outline(STEFFL + "M80,226H112M75.6,247H112M112,265V222H122V265", line, 1.4, 0.75)
+        + outline("M206.6,250V240.6C207,229 213,223.4 221,222.4C229,223.4 235,229 235.4,240.6V250M196,265V250H246V265M221,222V213", line, 1.4, 0.75)
+        + f'<circle cx="384" cy="222" r="{WHEEL}" fill="none" stroke="{line}" stroke-width="1.6" stroke-opacity="0.75"/>'
+        + outline("M384,222L369,265M384,222L399,265", line, 1.4, 0.75)
+        + outline("M20,265H430M70,275H380", line, 1.3, 0.35),
+    )
+
 
 
 def resting_coast():
@@ -634,18 +1043,30 @@ def main():
     for name in LIGHT:
         (HERE / f"land_{name}.svg").write_text(land(name))
         (HERE / f"land_{name}_snow.svg").write_text(land(name, snowy=True))
-        (HERE / f"early_{name}.svg").write_text(land(name, early=True))
-        (HERE / f"early_{name}_snow.svg").write_text(land(name, early=True, snowy=True))
         (HERE / f"coast_{name}.svg").write_text(coast(name))
         (HERE / f"coast_{name}_snow.svg").write_text(coast(name, snowy=True))
         (HERE / f"ice_{name}.svg").write_text(ice(name))
-    (HERE / "sky_night_early.svg").write_text(sky("night", early=True))
+    for name in LIGHT:
+        (HERE / f"beach_{name}.svg").write_text(beach(name))
+        for place, draw in (("geneva", geneva), ("vienna", vienna)):
+            (HERE / f"{place}_{name}.svg").write_text(draw(name))
+            (HERE / f"{place}_{name}_snow.svg").write_text(draw(name, snowy=True))
+        moving = dict(ship=ship, sail=sailing_boat, steamer=steamer, barge=river_boat, surf=surf, palm=palm_crown, jet=jet, wheel=wheel)
+        for thing, draw in moving.items():
+            (HERE / f"m_{thing}_{name}.svg").write_text(draw(name))
+    (HERE / "beach_lights.svg").write_text(camp_fire())
+    (HERE / "geneva_lights.svg").write_text(lights([(410.5, 241.8, 14, 11, 1), (347, 240, 30, 16, 0.6), (52, 262, 26, 8, 0.8)]))
+    (HERE / "vienna_lights.svg").write_text(lights([(66, 226, 22, 46, 0.6), (221, 244, 34, 22, 0.8), (384, 256, 34, 14, 0.8)]))
+    (HERE / "m_gull.svg").write_text(gull())
+    (HERE / "m_boat.svg").write_text(rowing_boat())
     (HERE / "boat.svg").write_text(boat())
     (HERE / "coast_beam.svg").write_text(beam())
     (HERE / "coast_clouds.svg").write_text(heavy_clouds())
     (HERE / "coast_rough.svg").write_text(rough_sea())
     (HERE / "land_rest.svg").write_text(resting())
-    (HERE / "early_rest.svg").write_text(resting_early())
+    (HERE / "beach_rest.svg").write_text(resting_beach())
+    (HERE / "geneva_rest.svg").write_text(resting_geneva())
+    (HERE / "vienna_rest.svg").write_text(resting_vienna())
     (HERE / "coast_rest.svg").write_text(resting_coast())
     for old in HERE.glob("moon_*.svg"):
         old.unlink()

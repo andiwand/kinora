@@ -10,8 +10,13 @@
     <string name="slot_night">Below, left</string>
     <string name="place">Place</string>
     <string name="place_lake">Lake</string>
-    <string name="place_early">Lake, earlier</string>
+    <string name="place_beach">Beach</string>
     <string name="place_coast">Lighthouse</string>
+    <string name="place_geneva">Geneva</string>
+    <string name="place_vienna">Vienna</string>
+    <string name="motion">Movement</string>
+    <string name="motion_on">Ships and birds move</string>
+    <string name="motion_off">Everything stands still</string>
     <string name="winter">Snow and ice</string>
     <string name="winter_weather">As the weather</string>
     <string name="winter_always">Always</string>

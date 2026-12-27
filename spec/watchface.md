@@ -67,15 +67,19 @@ Hold the face, then edit. It is one face with settings and not several faces, so
 
 | Setting | Choices |
 |---|---|
-| `place` | 0 the lake, 1 the lake as it was at first, without the high range, the hut and the birds, 2 the coast with the lighthouse |
-| `winter` | 0 as the weather, 1 always, 2 never. It is about the ground: snow falls when the weather says so |
+| `place` | 0 the lake, 1 the beach, 2 the coast with the lighthouse, 3 Geneva, 4 Vienna |
+| `winter` | 0 as the weather, 1 always, 2 never. It is about the ground: snow falls when the weather says so. The beach has none |
+| `motion` | 0 ships and birds move, 1 everything stands still |
 
 **The numbers of the choices must never change,** because the watch remembers them.
 
 - **Snow lies** while the weather says snow. What fell yesterday isn't known.
 - **The lake is frozen** when it is below 0 °C now and the highest temperature of the day isn't above it. The sea doesn't freeze.
-- **At the coast** clouds come with clouds, rain and snow, and high waves with wind, heavy rain and storms. The light of the tower is on from dusk to dawn.
-  Nothing moves by itself, which would cost battery.
+- **Clouds** come with clouds, rain and snow everywhere but at the lake, and high waves at the coast and the beach with wind, heavy rain and storms.
+- **Lights are pictures of their own** (`*_lights`), on from dusk to dawn: the tower, the camp fire, the windows of the towns. In the picture of the night they would shine
+  through the one of the day.
+- **What moves** is drawn as a picture of its own (`m_*`), and its place is calculated from the second of the day, twelve pictures a second. It moves only while the screen is on.
+  At rest and while the watch is locked nothing moves.
 
 ## What the picture means
 

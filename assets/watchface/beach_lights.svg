@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="450" viewBox="0 0 450 450">
+  <defs><radialGradient id="lamp"><stop offset="0" stop-color="#FF9E4A" stop-opacity="0.62"/><stop offset="0.5" stop-color="#FF9E4A" stop-opacity="0.341"/><stop offset="1" stop-color="#FF9E4A" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="128" cy="259" rx="32" ry="16" fill="url(#lamp)" fill-opacity="1"/><path fill="none" stroke="#241E1E" stroke-width="1.8" stroke-opacity="1.0" stroke-linecap="round" stroke-linejoin="round" d="M122.6,265.4L133.4,262.6M122.8,262.6L133.2,265.4"/><path fill="#FFB65A" fill-opacity="1.0" d="M128,251.6C132.6,256 133,261.4 128,263.4C123,261.6 123.6,257.4 126,255.6C126.4,257 127.8,256 128,251.6Z"/><path fill="#FFF0C4" fill-opacity="1.0" d="M128.2,257C130.4,259.2 130.2,262 128,262.8C125.8,262 126,260 128.2,257Z"/>
+</svg>

@@ -15,8 +15,9 @@ What changed for people who use Kinora, newest first.
   say so, and the route is only its shape, without a map.
 - The map of a workout opens on the whole screen, where you can move and zoom it. On the page of the workout it no longer fights with the scrolling, and while
   training two fingers zoom it and the zoom stays.
-- The watch face has places to choose from: the lake as before, the lake as it was at first, and new a lighthouse by the sea with a ship and gulls, where clouds and
-  waves come with the weather. Hold the face and tap the pencil.
+- The watch face has places to choose from: the lake as before, a lighthouse by the sea, a beach in summer, Geneva with the Jet d'Eau and Mont Blanc, and Vienna with
+  St. Stephen's, the Karlskirche and the Ferris wheel. Clouds and waves come with the weather. Hold the face and tap the pencil.
+- The watch face moves while its screen is on: ships and boats pass, birds fly, the wheel turns. Under "Movement" you can let everything stand still.
 - When it snows, snow lies on the land of the watch face, and the lake freezes on a day of frost. Under "Snow and ice" you can have it always or never.
 - The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.
 - The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
