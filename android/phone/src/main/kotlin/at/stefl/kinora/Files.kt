@@ -1,9 +1,11 @@
 package at.stefl.kinora
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -38,22 +40,38 @@ object Files {
         val library = Library.of(context)
         val result = library.result(row.id) ?: return null
         val info = library.merged(row.id)?.info ?: return null
+        return send(context, "kinora-${row.startedAt}.gpx", "application/gpx+xml") {
+            it.writeText(writeGpx(title, info, result))
+        }
+    }
+
+    suspend fun sharePicture(context: Context, row: WorkoutRow, picture: Bitmap): Intent =
+        send(context, "kinora-${row.startedAt}.png", "image/png") { file ->
+            file.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+
+    /** Lets the user choose who gets a file. The one before is deleted. */
+    private suspend fun send(
+        context: Context,
+        name: String,
+        type: String,
+        fill: (File) -> Unit,
+    ): Intent {
         val file =
             withContext(Dispatchers.IO) {
                 val folder = File(context.cacheDir, "share").apply { mkdirs() }
                 folder.listFiles()?.forEach { it.delete() }
-                File(folder, "kinora-${row.startedAt}.gpx").apply {
-                    writeText(writeGpx(title, info, result))
-                }
+                File(folder, name).apply(fill)
             }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-        return Intent.createChooser(
+        val send =
             Intent(Intent.ACTION_SEND)
-                .setType("application/gpx+xml")
+                .setType(type)
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-            null,
-        )
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The list of apps shows it from here.
+        send.clipData = ClipData.newRawUri(null, uri)
+        return Intent.createChooser(send, null)
     }
 
     /** What came of an import: workouts read, and files that Kinora can't read. */

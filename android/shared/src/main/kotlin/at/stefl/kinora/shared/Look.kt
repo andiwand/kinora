@@ -148,6 +148,7 @@ object Icons {
     val Pause = icon("pause", "M9 6v12M15 6v12")
     val Lap = icon("lap", "M6 21V4M6 5h12l-3 4 3 4H6")
     val Stop = icon("stop", "M7 7h10v10H7z", filled = true)
+    val Whole = icon("whole", "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")
     val Share = icon("share", "M12 15V4M8 7.500L12 4l4 3.500M5 13v6h14v-6")
     private const val RUNNER = "M13.700 4.300a1.800 1.800 0 1 0 3.600 0 1.800 1.800 0 1 0-3.600 0"
     val Run =

@@ -11,6 +11,10 @@ What changed for people who use Kinora, newest first.
 - Charts are readable with imported data: their axes begin and end with round numbers, a few wrong values no longer press everything else flat, and single
   months between gaps are dots.
 - Imported workouts that count standing still, like a kilometre in an hour's run, no longer spoil the pace, cadence and step length of a month.
+- Share a workout: as a picture in three shapes, on the lake, light or dark, or as text. You choose what is in it. Heart rate and calories only come along when you
+  say so, and the route is only its shape, without a map.
+- The map of a workout opens on the whole screen, where you can move and zoom it. On the page of the workout it no longer fights with the scrolling, and while
+  training two fingers zoom it and the zoom stays.
 - The watch face has places to choose from: the lake as before, the lake as it was at first, and new a lighthouse by the sea with a ship and gulls, where clouds and
   waves come with the weather. Hold the face and tap the pencil.
 - When it snows, snow lies on the land of the watch face, and the lake freezes on a day of frost. Under "Snow and ice" you can have it always or never.

@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -22,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +43,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
@@ -128,7 +132,30 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                         settings.onlineMap,
                         Modifier.fillMaxWidth().height(MAP_HEIGHT.dp),
                         OVERLAP,
+                        MapUse.STILL,
                     )
+                if (withRoute)
+                    Box(
+                        Modifier.fillMaxWidth().height((MAP_HEIGHT - OVERLAP).dp).clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = stringResource(R.string.open_map),
+                            role = Role.Button,
+                        ) {
+                            open(Route.Map(id))
+                        }
+                    ) {
+                        // It says that there is more behind the map.
+                        Box(
+                            Modifier.align(Alignment.BottomStart)
+                                .padding(start = EDGE, bottom = 12.dp)
+                                .clip(CircleShape)
+                                .background(palette.card.copy(alpha = 0.9f))
+                                .padding(9.dp)
+                        ) {
+                            Icon(Icons.Whole, null, Modifier.size(20.dp), palette.text)
+                        }
+                    }
                 Column(
                     Modifier.then(
                             if (withRoute) Modifier.padding(top = (MAP_HEIGHT - OVERLAP + 20).dp)
@@ -156,14 +183,16 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
         }
         TopFade(scroll)
         Row(
-            Modifier.statusBarsPadding()
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            Arrangement.SpaceBetween,
+            Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
             Box(Modifier.clip(CircleShape).background(palette.card.copy(alpha = 0.9f))) {
                 IconButton(Icons.Back, stringResource(R.string.back), onClick = onBack)
             }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.clip(CircleShape).background(palette.card.copy(alpha = 0.9f))) {
+                IconButton(Icons.Share, stringResource(R.string.share)) { open(Route.Share(id)) }
+            }
+            Spacer(Modifier.width(8.dp))
             Box(Modifier.clip(CircleShape).background(palette.card.copy(alpha = 0.9f))) {
                 IconButton(Icons.More, stringResource(R.string.more)) { menu = true }
                 DropdownMenu(menu, { menu = false }) {
@@ -326,7 +355,7 @@ private fun Sky(row: SurroundingsRow) {
 }
 
 @Composable
-private fun skyName(kind: SkyKind) =
+internal fun skyName(kind: SkyKind) =
     stringResource(
         when (kind) {
             SkyKind.CLEAR -> R.string.sky_clear

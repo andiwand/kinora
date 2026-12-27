@@ -9,6 +9,12 @@ sealed interface Route {
 
     data class Workout(val id: String) : Route
 
+    /** Its route on the whole screen. */
+    data class Map(val workout: String) : Route
+
+    /** A picture or a text of it, to send to somebody. */
+    data class Share(val workout: String) : Route
+
     data class Curve(val workout: String, val metric: Metric) : Route
 
     data class Follow(val trend: Trend) : Route

@@ -1,24 +1,29 @@
 package at.stefl.kinora.ui
 
+import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.view.Gravity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -61,11 +66,22 @@ import org.maplibre.geojson.Point
 private const val FOLLOW_ZOOM = 15.8f
 private const val STYLE = "https://tiles.openfreemap.org/styles/positron"
 
+/** What a map is for. It decides which fingers belong to it. */
+enum class MapUse {
+    /** A picture on a page that scrolls. It takes no finger: two that both want them do neither. */
+    STILL,
+    /** A page of its own, to move and to zoom. */
+    FREE,
+    /**
+     * It moves along with the last point. Two fingers zoom, and one turns the live pages below it.
+     */
+    FOLLOW,
+}
+
 /**
  * The route on a map: Google's when the app was built with a key, else OpenFreeMap in the colours
  * of the shore. Until a map is there, or without one, just the route. [bottom] stays free for a
- * card. The points are latitude and longitude. With [follow] the map moves along with the last one,
- * instead of showing the whole route.
+ * card. The points are latitude and longitude. Another [again] shows the whole route once more.
  */
 @Composable
 fun RouteMap(
@@ -73,38 +89,58 @@ fun RouteMap(
     online: Boolean,
     modifier: Modifier,
     bottom: Int,
-    follow: Boolean = false,
+    use: MapUse,
+    again: Int = 0,
 ) {
     when {
         track.size < 2 -> Unit
-        !online -> PlainRoute(track, modifier, bottom)
-        BuildConfig.GOOGLE_MAPS -> GoogleRoute(track, modifier, bottom, follow)
-        else -> LibreRoute(track, modifier, bottom, follow)
+        !online -> PlainRoute(track, modifier, bottom, use == MapUse.FREE, again)
+        BuildConfig.GOOGLE_MAPS -> GoogleRoute(track, modifier, bottom, use, again)
+        else -> LibreRoute(track, modifier, bottom, use, again)
     }
 }
 
 @Composable
-private fun PlainRoute(track: List<Pair<Double, Double>>, modifier: Modifier, bottom: Int) {
+private fun PlainRoute(
+    track: List<Pair<Double, Double>>,
+    modifier: Modifier,
+    bottom: Int,
+    free: Boolean = false,
+    again: Int = 0,
+) {
     val p = palette
-    Canvas(modifier.background(p.pale)) {
+    var zoom by remember(again) { mutableFloatStateOf(1f) }
+    var moved by remember(again) { mutableStateOf(Offset.Zero) }
+    val fingers =
+        if (!free) Modifier
+        else
+            Modifier.pointerInput(again) {
+                detectTransformGestures { center, pan, by, _ ->
+                    val next = (zoom * by).coerceIn(1f, 20f)
+                    // What is between the fingers stays there.
+                    moved = center + pan - (center - moved) * (next / zoom)
+                    zoom = next
+                }
+            }
+    Canvas(modifier.background(p.pale).clipToBounds().then(fingers)) {
         val shrink = cos(Math.toRadians(track.first().first))
         val xs = track.map { it.second * shrink }
         val ys = track.map { -it.first }
+        val west = xs.min()
+        val north = ys.min()
+        val wide = xs.max() - west
+        val high = ys.max() - north
         val edge = 48.dp.toPx()
-        val free = size.height - bottom.dp.toPx() - edge
-        val scale =
-            min(
-                (size.width - 2 * edge) / max(1e-9, xs.max() - xs.min()),
-                (free - edge) / max(1e-9, ys.max() - ys.min()),
-            )
-        val left = (size.width - (xs.max() - xs.min()) * scale) / 2
-        val top = edge + (free - edge - (ys.max() - ys.min()) * scale) / 2
+        val room = size.height - bottom.dp.toPx() - edge
+        val scale = min((size.width - 2 * edge) / max(1e-9, wide), (room - edge) / max(1e-9, high))
+        val left = (size.width - wide * scale) / 2
+        val top = edge + (room - edge - high * scale) / 2
         val points =
             track.indices.map {
                 Offset(
-                    (left + (xs[it] - xs.min()) * scale).toFloat(),
-                    (top + (ys[it] - ys.min()) * scale).toFloat(),
-                )
+                    (left + (xs[it] - west) * scale).toFloat(),
+                    (top + (ys[it] - north) * scale).toFloat(),
+                ) * zoom + moved
             }
         val path = smooth(points)
         drawPath(
@@ -127,7 +163,8 @@ private fun GoogleRoute(
     track: List<Pair<Double, Double>>,
     modifier: Modifier,
     bottom: Int,
-    follow: Boolean,
+    use: MapUse,
+    again: Int,
 ) {
     val points = remember(track) { track.map { GoogleLatLng(it.first, it.second) } }
     val camera = rememberCameraPositionState()
@@ -137,7 +174,16 @@ private fun GoogleRoute(
     GoogleMap(
         modifier,
         cameraPositionState = camera,
-        uiSettings = MapUiSettings(zoomControlsEnabled = false, mapToolbarEnabled = false),
+        uiSettings =
+            MapUiSettings(
+                zoomControlsEnabled = false,
+                mapToolbarEnabled = false,
+                scrollGesturesEnabled = use == MapUse.FREE,
+                scrollGesturesEnabledDuringRotateOrZoom = use == MapUse.FREE,
+                zoomGesturesEnabled = use != MapUse.STILL,
+                rotationGesturesEnabled = false,
+                tiltGesturesEnabled = false,
+            ),
         mapColorScheme = if (p.dark) ComposeMapColorScheme.DARK else ComposeMapColorScheme.LIGHT,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottom.dp),
         onMapLoaded = { loaded = true },
@@ -146,10 +192,16 @@ private fun GoogleRoute(
         Polyline(points, color = p.lake, width = 13f)
         Circle(points.last(), fillColor = p.sun, strokeColor = Color.White, radius = 7.0)
     }
-    LaunchedEffect(loaded, if (follow) points else null) {
+    var near by remember { mutableStateOf(false) }
+    LaunchedEffect(loaded, again, if (use == MapUse.FOLLOW) points else null) {
         if (!loaded) return@LaunchedEffect
-        if (follow) {
-            camera.animate(CameraUpdateFactory.newLatLngZoom(points.last(), FOLLOW_ZOOM))
+        if (use == MapUse.FOLLOW) {
+            // After the first time the zoom is the one of the user.
+            camera.animate(
+                if (near) CameraUpdateFactory.newLatLng(points.last())
+                else CameraUpdateFactory.newLatLngZoom(points.last(), FOLLOW_ZOOM)
+            )
+            near = true
             return@LaunchedEffect
         }
         val bounds = GoogleBounds.builder().apply { points.forEach(::include) }.build()
@@ -157,12 +209,15 @@ private fun GoogleRoute(
     }
 }
 
+// The listener only looks on and takes no touch, so clicks go their usual way.
+@SuppressLint("ClickableViewAccessibility")
 @Composable
 private fun LibreRoute(
     track: List<Pair<Double, Double>>,
     modifier: Modifier,
     bottom: Int,
-    follow: Boolean,
+    use: MapUse,
+    again: Int,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -179,10 +234,17 @@ private fun LibreRoute(
         remember(p) {
             MapView(context).apply {
                 onCreate(null)
+                // Two fingers are for the map, and the page around it must not take one of them.
+                if (use == MapUse.FOLLOW)
+                    setOnTouchListener { view, event ->
+                        if (event.pointerCount > 1)
+                            view.parent.requestDisallowInterceptTouchEvent(true)
+                        false
+                    }
                 getMapAsync { new ->
                     new.uiSettings.isLogoEnabled = false
                     // At the top of a workout are the buttons, so there it stands above the card.
-                    if (follow) {
+                    if (use == MapUse.FOLLOW) {
                         new.uiSettings.attributionGravity = Gravity.TOP or Gravity.END
                         new.uiSettings.setAttributionMargins(0, edge / 3, edge / 3, 0)
                     } else {
@@ -190,6 +252,11 @@ private fun LibreRoute(
                         new.uiSettings.setAttributionMargins(0, 0, edge / 3, under)
                     }
                     new.uiSettings.isRotateGesturesEnabled = false
+                    new.uiSettings.isTiltGesturesEnabled = false
+                    new.uiSettings.isScrollGesturesEnabled = use == MapUse.FREE
+                    new.uiSettings.isZoomGesturesEnabled = use != MapUse.STILL
+                    new.uiSettings.isDoubleTapGesturesEnabled = use == MapUse.FREE
+                    new.uiSettings.isQuickZoomGesturesEnabled = use == MapUse.FREE
                     new.setStyle(Style.Builder().fromUri(STYLE)) { style ->
                         paint(style, p)
                         style.addSource(way)
@@ -211,13 +278,17 @@ private fun LibreRoute(
                 }
             }
         }
-    LaunchedEffect(map, track) {
+    var near by remember(p) { mutableStateOf(false) }
+    LaunchedEffect(map, track, again) {
         val shown = map ?: return@LaunchedEffect
         way.setGeoJson(LineString.fromLngLats(track.map { Point.fromLngLat(it.second, it.first) }))
         here.setGeoJson(track.last().let { Point.fromLngLat(it.second, it.first) })
-        if (follow) {
+        if (use == MapUse.FOLLOW) {
             val spot = track.last().let { LatLng(it.first, it.second) }
-            shown.easeCamera(LibreCamera.newLatLngZoom(spot, FOLLOW_ZOOM.toDouble()), 900)
+            // After the first time the zoom is the one of the user.
+            if (near) shown.easeCamera(LibreCamera.newLatLng(spot), 900)
+            else shown.easeCamera(LibreCamera.newLatLngZoom(spot, FOLLOW_ZOOM.toDouble()), 900)
+            near = true
         } else {
             val bounds =
                 LatLngBounds.Builder().includes(track.map { LatLng(it.first, it.second) }).build()

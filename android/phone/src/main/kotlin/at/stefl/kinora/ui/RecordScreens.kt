@@ -995,7 +995,7 @@ private fun ColumnScope.RoutePage(
     val p = palette
     val route = live.stats.route
     Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(32.dp)).background(p.card)) {
-        if (route.size > 1) RouteMap(route, online, Modifier.fillMaxSize(), 0, follow = true)
+        if (route.size > 1) RouteMap(route, online, Modifier.fillMaxSize(), 0, MapUse.FOLLOW)
         else
             Quiet(
                 stringResource(R.string.route_waiting),

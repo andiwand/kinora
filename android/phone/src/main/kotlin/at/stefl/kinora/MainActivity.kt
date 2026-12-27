@@ -60,6 +60,7 @@ import at.stefl.kinora.ui.LicencesScreen
 import at.stefl.kinora.ui.LiveScreen
 import at.stefl.kinora.ui.MakePlanScreen
 import at.stefl.kinora.ui.MakeScreen
+import at.stefl.kinora.ui.MapScreen
 import at.stefl.kinora.ui.Metric
 import at.stefl.kinora.ui.MetricScreen
 import at.stefl.kinora.ui.PlanScreen
@@ -70,6 +71,7 @@ import at.stefl.kinora.ui.ReadinessScreen
 import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
 import at.stefl.kinora.ui.SetupScreen
+import at.stefl.kinora.ui.ShareScreen
 import at.stefl.kinora.ui.SleepScreen
 import at.stefl.kinora.ui.StrapScreen
 import at.stefl.kinora.ui.Tab
@@ -149,6 +151,8 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             }
             Route.Start -> navigation.navigate("start") { launchSingleTop = true }
             is Route.Workout -> navigation.navigate("workout/${route.id}")
+            is Route.Map -> navigation.navigate("map/${route.workout}")
+            is Route.Share -> navigation.navigate("share/${route.workout}")
             is Route.Curve -> navigation.navigate("curve/${route.workout}/${route.metric}")
             is Route.Follow -> navigation.navigate("trend/${route.trend}")
             Route.Heart -> navigation.navigate("heart")
@@ -289,6 +293,12 @@ private fun Pages(
         page(navigation, "start") { _, back -> SetupScreen(library, open, back) }
         page(navigation, "workout/{id}") { entry, back ->
             WorkoutScreen(library, entry.arguments?.getString("id").orEmpty(), open, back)
+        }
+        page(navigation, "map/{id}") { entry, back ->
+            MapScreen(library, entry.arguments?.getString("id").orEmpty(), back)
+        }
+        page(navigation, "share/{id}") { entry, back ->
+            ShareScreen(library, entry.arguments?.getString("id").orEmpty(), back)
         }
         page(navigation, "curve/{id}/{metric}") { entry, back ->
             MetricScreen(
