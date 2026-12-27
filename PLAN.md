@@ -128,7 +128,7 @@ What follows from it:
 - Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
 - Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
-- **Google Play:** 0.1.1 of both apps was sent to Google for review on 2026-12-25, for everyone, and goes public by itself once
+- **Google Play:** 0.2.0 of both apps was sent to Google for review on 2026-12-27, for everyone, in place of 0.1.1, and goes public by itself once
   approved. Open: the answer of the review. Then move the real devices over, with a backup first (AGENTS.md, Releasing)
 
 ### 5. Import, backup and server
