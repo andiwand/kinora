@@ -19,6 +19,18 @@
             <Character name=":" resource="time_colon" width="25" height="141" />
         </BitmapFont>
     </BitmapFonts>
+    <UserConfigurations>
+        <ListConfiguration id="place" displayName="place" screenReaderText="place" defaultValue="0">
+            <ListOption id="0" displayName="place_lake" screenReaderText="place_lake" />
+            <ListOption id="1" displayName="place_early" screenReaderText="place_early" />
+            <ListOption id="2" displayName="place_coast" screenReaderText="place_coast" />
+        </ListConfiguration>
+        <ListConfiguration id="winter" displayName="winter" screenReaderText="winter" defaultValue="0">
+            <ListOption id="0" displayName="winter_weather" screenReaderText="winter_weather" />
+            <ListOption id="1" displayName="winter_always" screenReaderText="winter_always" />
+            <ListOption id="2" displayName="winter_never" screenReaderText="winter_never" />
+        </ListConfiguration>
+    </UserConfigurations>
     <Scene backgroundColor="#FF000000">
         <!-- While the watch is locked it keeps what the app says to itself. Then the weather of the watch
              knows whether it is day, and without a weather the day is twelve hours long. -->
@@ -33,7 +45,43 @@
                 <Compare expression="dusk"><Group x="0" y="0" width="450" height="450" name="late">
                         <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_dusk" /></PartImage>
                         <PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * (0.93) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * (0.93)), 0.3)" /><Image resource="sun" /></PartImage>
-                        <PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="heavy"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 2 || [WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.CONDITION] == 12)]]></Expression>
+                        </Expressions>
+                        <Compare expression="heavy"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_clouds" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early_white"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                            <Expression name="coast_white"><![CDATA[[CONFIGURATION.place] == "2" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                            <Expression name="white"><![CDATA[([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="early_white"><Group x="0" y="0" width="450" height="450" name="early_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="early"><Group x="0" y="0" width="450" height="450" name="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_warm" /></PartImage></Group></Compare>
+                        <Compare expression="coast_white"><Group x="0" y="0" width="450" height="450" name="coast_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="coast"><Group x="0" y="0" width="450" height="450" name="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_warm" /></PartImage></Group></Compare>
+                        <Compare expression="white"><Group x="0" y="0" width="450" height="450" name="lake_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm_snow" /></PartImage></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="lake"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage></Group></Default>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="lit"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                        </Expressions>
+                        <Compare expression="lit"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_beam" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="rough"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 15)]]></Expression>
+                            <Expression name="frozen"><![CDATA[[CONFIGURATION.place] == "0" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                            <Expression name="early_frozen"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="rough"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rough" /></PartImage></Compare>
+                        <Compare expression="frozen"><Group x="0" y="0" width="450" height="450" name="ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Image resource="boat" /></PartImage></Group></Compare>
+                        <Compare expression="early_frozen"><Group x="0" y="0" width="450" height="450" name="early_ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_warm" /></PartImage></Group></Compare>
+                    </Condition>
                         <PartImage x="0" y="267" width="90" height="70" alpha="230"><Transform target="x" value="340 * (0.93) + 10" /><Image resource="glint" /></PartImage>
                     </Group></Compare>
                 <Compare expression="dawn"><Group x="0" y="0" width="450" height="450" name="early">
@@ -69,17 +117,89 @@
                             </Group>
                         </Compare>
                     </Condition>
-                        <PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="heavy"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 2 || [WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.CONDITION] == 12)]]></Expression>
+                        </Expressions>
+                        <Compare expression="heavy"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_clouds" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early_white"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                            <Expression name="coast_white"><![CDATA[[CONFIGURATION.place] == "2" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                            <Expression name="white"><![CDATA[([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="early_white"><Group x="0" y="0" width="450" height="450" name="early_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="early"><Group x="0" y="0" width="450" height="450" name="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_warm" /></PartImage></Group></Compare>
+                        <Compare expression="coast_white"><Group x="0" y="0" width="450" height="450" name="coast_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="coast"><Group x="0" y="0" width="450" height="450" name="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_warm" /></PartImage></Group></Compare>
+                        <Compare expression="white"><Group x="0" y="0" width="450" height="450" name="lake_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm_snow" /></PartImage></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="lake"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_warm" /></PartImage></Group></Default>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="lit"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                        </Expressions>
+                        <Compare expression="lit"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_beam" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="rough"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 15)]]></Expression>
+                            <Expression name="frozen"><![CDATA[[CONFIGURATION.place] == "0" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                            <Expression name="early_frozen"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="rough"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rough" /></PartImage></Compare>
+                        <Compare expression="frozen"><Group x="0" y="0" width="450" height="450" name="ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Image resource="boat" /></PartImage></Group></Compare>
+                        <Compare expression="early_frozen"><Group x="0" y="0" width="450" height="450" name="early_ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_warm" /></PartImage></Group></Compare>
+                    </Condition>
                         <PartImage x="0" y="267" width="90" height="70" alpha="100"><Transform target="x" value="340 * (0.94) + 10" /><Image resource="glint" /></PartImage>
                     </Group></Compare>
                 <Compare expression="day"><Group x="0" y="0" width="450" height="450" name="light">
                         <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_day" /></PartImage>
                         <PartImage x="0" y="0" width="120" height="120"><Transform target="x" value="340 * (clamp(([HOUR_0_23_MINUTE] - 6) / 12, 0.06, 0.94)) - 5" /><Transform target="y" value="211 - 54 * pow(sin(3.14159 * (clamp(([HOUR_0_23_MINUTE] - 6) / 12, 0.06, 0.94))), 0.3)" /><Image resource="sun" /></PartImage>
-                        <PartImage x="0" y="0" width="450" height="450"><Image resource="land_day" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="heavy"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 2 || [WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.CONDITION] == 12)]]></Expression>
+                        </Expressions>
+                        <Compare expression="heavy"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_clouds" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early_white"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                            <Expression name="coast_white"><![CDATA[[CONFIGURATION.place] == "2" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                            <Expression name="white"><![CDATA[([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="early_white"><Group x="0" y="0" width="450" height="450" name="early_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_day_snow" /></PartImage></Group></Compare>
+                        <Compare expression="early"><Group x="0" y="0" width="450" height="450" name="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_day" /></PartImage></Group></Compare>
+                        <Compare expression="coast_white"><Group x="0" y="0" width="450" height="450" name="coast_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_day_snow" /></PartImage></Group></Compare>
+                        <Compare expression="coast"><Group x="0" y="0" width="450" height="450" name="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_day" /></PartImage></Group></Compare>
+                        <Compare expression="white"><Group x="0" y="0" width="450" height="450" name="lake_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_day_snow" /></PartImage></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="lake"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_day" /></PartImage></Group></Default>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="rough"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 15)]]></Expression>
+                            <Expression name="frozen"><![CDATA[[CONFIGURATION.place] == "0" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                            <Expression name="early_frozen"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="rough"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rough" /></PartImage></Compare>
+                        <Compare expression="frozen"><Group x="0" y="0" width="450" height="450" name="ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Image resource="boat" /></PartImage></Group></Compare>
+                        <Compare expression="early_frozen"><Group x="0" y="0" width="450" height="450" name="early_ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_day" /></PartImage></Group></Compare>
+                    </Condition>
                         <PartImage x="0" y="267" width="90" height="70" alpha="230"><Transform target="x" value="340 * (clamp(([HOUR_0_23_MINUTE] - 6) / 12, 0.06, 0.94)) + 10" /><Image resource="glint" /></PartImage>
                     </Group></Compare>
                 <Default><Group x="0" y="0" width="450" height="450" name="dark">
                         <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                        </Expressions>
+                        <Compare expression="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night_early" /></PartImage></Compare>
+                    </Condition>
                     <Condition>
                         <Expressions>
                             <Expression name="up"><![CDATA[((([HOUR_0_23_MINUTE] - 12 - 3 * [MOON_PHASE_TYPE] + 6 + 48) % 24) / 12) <= 1]]></Expression>
@@ -111,7 +231,43 @@
                             </Group>
                         </Compare>
                     </Condition>
-                        <PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="heavy"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 2 || [WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.CONDITION] == 12)]]></Expression>
+                        </Expressions>
+                        <Compare expression="heavy"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_clouds" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early_white"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                            <Expression name="coast_white"><![CDATA[[CONFIGURATION.place] == "2" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                            <Expression name="white"><![CDATA[([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="early_white"><Group x="0" y="0" width="450" height="450" name="early_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_night_snow" /></PartImage></Group></Compare>
+                        <Compare expression="early"><Group x="0" y="0" width="450" height="450" name="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_night" /></PartImage></Group></Compare>
+                        <Compare expression="coast_white"><Group x="0" y="0" width="450" height="450" name="coast_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_night_snow" /></PartImage></Group></Compare>
+                        <Compare expression="coast"><Group x="0" y="0" width="450" height="450" name="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_night" /></PartImage></Group></Compare>
+                        <Compare expression="white"><Group x="0" y="0" width="450" height="450" name="lake_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night_snow" /></PartImage></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="lake"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage></Group></Default>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="lit"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                        </Expressions>
+                        <Compare expression="lit"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_beam" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="rough"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 15)]]></Expression>
+                            <Expression name="frozen"><![CDATA[[CONFIGURATION.place] == "0" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                            <Expression name="early_frozen"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="rough"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rough" /></PartImage></Compare>
+                        <Compare expression="frozen"><Group x="0" y="0" width="450" height="450" name="ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Image resource="boat" /></PartImage></Group></Compare>
+                        <Compare expression="early_frozen"><Group x="0" y="0" width="450" height="450" name="early_ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_night" /></PartImage></Group></Compare>
+                    </Condition>
                     <Condition>
                         <Expressions>
                             <Expression name="up"><![CDATA[((([HOUR_0_23_MINUTE] - 12 - 3 * [MOON_PHASE_TYPE] + 6 + 48) % 24) / 12) <= 1]]></Expression>
@@ -139,6 +295,12 @@
                 <Group x="0" y="0" width="450" height="450" name="picture">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
                     <PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                        </Expressions>
+                        <Compare expression="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="sky_night_early" /></PartImage></Compare>
+                    </Condition>
                     <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="sky_day" /></PartImage>
                     <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="sky_dawn" /></PartImage>
                     <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="sky_dusk" /></PartImage>
@@ -239,10 +401,43 @@
                 </Group>
                 <Group x="0" y="0" width="450" height="450" name="land">
                     <Variant mode="AMBIENT" target="alpha" value="0" />
-                    <PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage>
-                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="land_day" /></PartImage>
-                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
-                    <PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="heavy"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 2 || [WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 6 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 10 || [WEATHER.CONDITION] == 11 || [WEATHER.CONDITION] == 12)]]></Expression>
+                        </Expressions>
+                        <Compare expression="heavy"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_clouds" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="early_white"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                            <Expression name="coast_white"><![CDATA[[CONFIGURATION.place] == "2" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                            <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                            <Expression name="white"><![CDATA[([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 5 || [WEATHER.CONDITION] == 7 || [WEATHER.CONDITION] == 11)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="early_white"><Group x="0" y="0" width="450" height="450" name="early_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_night_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="early_day_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="early_warm_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="early_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="early"><Group x="0" y="0" width="450" height="450" name="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="early_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="early_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="early_warm" /></PartImage></Group></Compare>
+                        <Compare expression="coast_white"><Group x="0" y="0" width="450" height="450" name="coast_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_night_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="coast_day_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="coast_warm_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="coast_warm_snow" /></PartImage></Group></Compare>
+                        <Compare expression="coast"><Group x="0" y="0" width="450" height="450" name="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="coast_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="coast_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="coast_warm" /></PartImage></Group></Compare>
+                        <Compare expression="white"><Group x="0" y="0" width="450" height="450" name="lake_white"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="land_day_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="land_warm_snow" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="land_warm_snow" /></PartImage></Group></Compare>
+                        <Default><Group x="0" y="0" width="450" height="450" name="lake"><PartImage x="0" y="0" width="450" height="450"><Image resource="land_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="land_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="land_warm" /></PartImage></Group></Default>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="lit"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                        </Expressions>
+                        <Compare expression="lit"><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="255 - clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="coast_beam" /></PartImage></Compare>
+                    </Condition>
+                    <Condition>
+                        <Expressions>
+                            <Expression name="rough"><![CDATA[[CONFIGURATION.place] == "2" && [WEATHER.IS_AVAILABLE] && ([WEATHER.CONDITION] == 4 || [WEATHER.CONDITION] == 9 || [WEATHER.CONDITION] == 15)]]></Expression>
+                            <Expression name="frozen"><![CDATA[[CONFIGURATION.place] == "0" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                            <Expression name="early_frozen"><![CDATA[[CONFIGURATION.place] == "1" && ([CONFIGURATION.winter] == "1" || ([CONFIGURATION.winter] == "0" && [WEATHER.IS_AVAILABLE] && [WEATHER.TEMPERATURE] < ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0) && [WEATHER.DAY_TEMPERATURE_HIGH] <= ([WEATHER.TEMPERATURE_UNIT] == 2 ? 32 : 0)))]]></Expression>
+                        </Expressions>
+                        <Compare expression="rough"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rough" /></PartImage></Compare>
+                        <Compare expression="frozen"><Group x="0" y="0" width="450" height="450" name="ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="ice_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="ice_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="ice_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Image resource="boat" /></PartImage></Group></Compare>
+                        <Compare expression="early_frozen"><Group x="0" y="0" width="450" height="450" name="early_ice"><PartImage x="0" y="0" width="450" height="450"><Image resource="ice_night" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN] + 0.1, 0, 1) * clamp([COMPLICATION.RANGED_VALUE_MAX] - ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) + 0.1, 0, 1) * 255" /><Image resource="ice_day" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MIN]) / 1.3, 0, 1) * 255" /><Image resource="ice_warm" /></PartImage><PartImage x="0" y="0" width="450" height="450"><Transform target="alpha" value="clamp(1 - abs(([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 &lt;= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) - [COMPLICATION.RANGED_VALUE_MAX]) / 1.3, 0, 1) * 255" /><Image resource="ice_warm" /></PartImage></Group></Compare>
+                    </Condition>
                     <Condition>
                         <Expressions>
                             <Expression name="day"><![CDATA[([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 <= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) >= [COMPLICATION.RANGED_VALUE_MIN] && ([HOUR_0_23_MINUTE] + ([HOUR_0_23_MINUTE] + 24 <= [COMPLICATION.RANGED_VALUE_MAX] ? 24 : 0)) <= [COMPLICATION.RANGED_VALUE_MAX]]]></Expression>
@@ -269,10 +464,18 @@
                 <Compare expression="white"><PartImage x="0" y="0" width="450" height="450"><Image resource="snow" /></PartImage></Compare>
             </Condition>
         </Group>
-        <PartImage x="0" y="0" width="450" height="450" name="land_resting" alpha="0">
+        <Group x="0" y="0" width="450" height="450" name="land_resting" alpha="0">
             <Variant mode="AMBIENT" target="alpha" value="170" />
-            <Image resource="land_rest" />
-        </PartImage>
+            <Condition>
+                <Expressions>
+                    <Expression name="early"><![CDATA[[CONFIGURATION.place] == "1"]]></Expression>
+                    <Expression name="coast"><![CDATA[[CONFIGURATION.place] == "2"]]></Expression>
+                </Expressions>
+                <Compare expression="early"><PartImage x="0" y="0" width="450" height="450"><Image resource="early_rest" /></PartImage></Compare>
+                <Compare expression="coast"><PartImage x="0" y="0" width="450" height="450"><Image resource="coast_rest" /></PartImage></Compare>
+                <Default><PartImage x="0" y="0" width="450" height="450"><Image resource="land_rest" /></PartImage></Default>
+            </Condition>
+        </Group>
 
         <!-- Everything stands on the middle axis, or the same distance left and right of it. -->
         <Group x="0" y="0" width="450" height="450" name="weather">

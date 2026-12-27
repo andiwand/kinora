@@ -61,6 +61,22 @@ Without the watch app the slots stay empty, and the face still works.
 and their text inside; phone, Wi-Fi and battery centred at the top, and below them one
 centred line with the weather, the temperature and the date. The weather is a picture inside the text, so it moves with its width.
 
+## What the user can choose
+
+Hold the face, then edit. It is one face with settings and not several faces, so the slots, their sources and the taps exist once.
+
+| Setting | Choices |
+|---|---|
+| `place` | 0 the lake, 1 the lake as it was at first, without the high range, the hut and the birds, 2 the coast with the lighthouse |
+| `winter` | 0 as the weather, 1 always, 2 never. It is about the ground: snow falls when the weather says so |
+
+**The numbers of the choices must never change,** because the watch remembers them.
+
+- **Snow lies** while the weather says snow. What fell yesterday isn't known.
+- **The lake is frozen** when it is below 0 °C now and the highest temperature of the day isn't above it. The sea doesn't freeze.
+- **At the coast** clouds come with clouds, rain and snow, and high waves with wind, heavy rain and storms. The light of the tower is on from dusk to dawn.
+  Nothing moves by itself, which would cost battery.
+
 ## What the picture means
 
 - **The sun** goes from left to right between the real sunrise and sunset, and is highest in the middle of the day. In the far north it can set after midnight. Behind clouds, rain and snow it is pale.
@@ -70,7 +86,7 @@ centred line with the weather, the temperature and the date. The weather is a pi
 - **One number for two things:** slot 4 has only one value to give. Its place between sunrise and sunset, times 120, is the phase in whole steps, and the rest of a step is for how long
   the moon is up: 0 never, 1 always. `SunSource` writes it, and `watchface.xml` reads it.
 - **While the watch is locked** the moon has the eight phases of the format, on a day of twelve hours.
-- **The light in the hut** is on from dusk to dawn, and a few birds fly by day.
+- **The light in the hut** of the lake is on from dusk to dawn, and a few birds fly by day.
 - **The sky and the land** fade into each other: morning and evening colours within 1.3 hours of sunrise and sunset, day between them, else night.
 - **The place** is known to a tenth of a degree, from the last position the phone or the watch has; the newer one counts. Nothing switches a receiver on for it. Without a place
   the sun shines from 6:00 to 18:00.

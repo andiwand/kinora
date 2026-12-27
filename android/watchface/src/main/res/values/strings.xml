@@ -8,4 +8,12 @@
     <string name="slot_alarm">Below, right</string>
     <string name="slot_links">Phone and Wi-Fi</string>
     <string name="slot_night">Below, left</string>
+    <string name="place">Place</string>
+    <string name="place_lake">Lake</string>
+    <string name="place_early">Lake, earlier</string>
+    <string name="place_coast">Lighthouse</string>
+    <string name="winter">Snow and ice</string>
+    <string name="winter_weather">As the weather</string>
+    <string name="winter_always">Always</string>
+    <string name="winter_never">Never</string>
 </resources>

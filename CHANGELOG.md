@@ -11,6 +11,9 @@ What changed for people who use Kinora, newest first.
 - Charts are readable with imported data: their axes begin and end with round numbers, a few wrong values no longer press everything else flat, and single
   months between gaps are dots.
 - Imported workouts that count standing still, like a kilometre in an hour's run, no longer spoil the pace, cadence and step length of a month.
+- The watch face has places to choose from: the lake as before, the lake as it was at first, and new a lighthouse by the sea with a ship and gulls, where clouds and
+  waves come with the weather. Hold the face and tap the pencil.
+- When it snows, snow lies on the land of the watch face, and the lake freezes on a day of frost. Under "Snow and ice" you can have it always or never.
 - The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.
 - The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
 

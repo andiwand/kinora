@@ -142,6 +142,84 @@ SKIES = {
 }
 
 
+# The lake as it was at first: a higher mountain on the left, and other water.
+EARLY_FAR = (
+    "M0,265L0,235L9.3,231.5L18.7,225L28,222L36,225L44,227.3L52,232L60.5,227.7L69,219.4L77.5,2"
+    "15.2L86,209L94,215.9L102,221.4L110,224L118,231L129,226.5L140,225L148,229.4L156,234.2L164"
+    ",238.3L172,243L180.3,241.4L188.5,239.6L196.8,238.4L205,238L213.3,241.3L221.5,244.1L229.8"
+    ",245.9L238,250L246,248.2L254,245.6L262,244.6L270,241L280,241.5L290,242.6L300,245L310,239"
+    ".5L320,234L330,227L341,229L352,234L360,229.5L368,222.6L376,216.9L384,211L393.3,218.3L402"
+    ".7,224.2L412,229L422,225.6L432,223L441,226.6L450,232L450,265Z"
+)
+EARLY_LIT = (
+    "M86,209L118,231L104,237L97,219ZM28,222L52,232L42,238L35,226ZM384,211L412,229L402,235L395"
+    ",219ZM330,227L352,234L344,240L337,229.5ZM140,225L172,243L158,249L151,233Z"
+)
+EARLY_WATER = {
+    NIGHT: [(0, "1C4C56"), (0.4, "0D2D34"), (1, "051519")],
+    DAY: [(0, "4C9AA0"), (0.3, "1D5A64"), (1, "08222A")],
+    WARM: [(0, "B07E60"), (0.13, "4B5F63"), (0.45, "153B43"), (1, "071C21")],
+}
+EARLY_NIGHT = [(0, "03080A"), (0.5, "0A1C22"), (1, "17424D")]
+EARLY_SNOW = "M86,209L94,215.9L99,219.4L93,221L88,215.5L82,220L76,216.2ZM384,211L393.3,218.3L388,222L384,217.5L378,222L376,216.9Z"
+
+# What snow makes of the colours, and the snow on the ground, the trees and the roof.
+SNOWY = {
+    NIGHT: dict(peaks=("35565F", "47717C"), far=("406670", "5A8490"), mid=("31535D", "4B737E"),
+                ground=("5F8995", "426872"), cap="8FB4BF", snow=("BBD6DE", 0.45)),
+    DAY: dict(peaks=("B4D6DB", "DCEEEE"), far=("A3CAD1", "E0F1F0"), mid=("8DBAC3", "D2E8E9"),
+              ground=("F4FAFA", "BFDCDF"), cap="F6FCFB", snow=("FFFFFF", 0.9)),
+    WARM: dict(peaks=("A98F90", "E3B596"), far=("93868F", "DDB095"), mid=("7C8088", "BFA193"),
+               ground=("F0D0B8", "9C8F93"), cap="FFE4C8", snow=("FFE9D2", 0.8)),
+}
+ICE = {NIGHT: "6E98A4", DAY: "E4F3F4", WARM: "EBCDB9"}
+CRACKS = (
+    "M18,279L64,275L92,281L141,274M64,275L71,287M188,270L226,276L283,271M226,276L219,286M312,283"
+    "L350,276L396,280L438,272M350,276L342,268"
+)
+
+# The coast: a headland and an island far away, the rock with the lighthouse, and a ship.
+HEADLAND = "M0,265V251C18,246 38,248 56,253C80,258 104,261 132,265Z"
+ISLAND = "M206,265C220,260.5 238,258 256,259.5C270,260.8 280,263 292,265Z"
+ROCK = (
+    "M314,265L322,261L333,259.5L342,253.5L354,251L364,245L379,241.5L398,240.5L415,241L429,244L440,2"
+    "42.5L450,240V265Z"
+)
+FACES = "M342,253.5L354,251L350,265H338ZM364,245L379,241.5L374,254L380,265H366ZM415,241L429,244L424,256L428,265H412Z"
+STONES = "M296,266L300,262.6L306,262L310,266ZM281,266.4L284,264.2L288,264.4L290,266.4Z"
+TOWER = "M387.8,241.5L390.6,203.5H401.4L404.2,241.5Z"
+BANDS = "M388.4,233.5L389.2,223H402.8L403.6,233.5ZM389.9,213.2L390.5,204.8H401.5L402.1,213.2Z"
+SHADED = "M387.8,241.5L390.6,203.5H394.4L393.4,241.5Z"
+GALLERY = "M388,200.6H404V203.6H388ZM391.4,192.6H392.6V200.6H391.4ZM399.4,192.6H400.6V200.6H399.4ZM389.8,192.8L396,186.4L402.2,192.8Z"
+LAMP = "M392.6,193H399.4V200.6H392.6Z"
+COTTAGE = "M416,243V234.4H414.6L423,228L432.6,234.4H431V244.5Z"
+PANE = "M421.4,236H425.6V240H421.4Z"
+HULL = "M84,256.4L90,258H124L131,255.4L125,265.4H91Z"
+MASTS = "M98,258V229M114,258V232M131,255.4L142,250"
+SAILS = (
+    "M99,230.5C107,236 109,243 107.4,249H99ZM97,232C91,237 88,243 87.6,249.5H97ZM115,233.5C122,238 1"
+    "24,244 123,250H115ZM132,252.6L116.4,234L125,251.6Z"
+)
+GULLS = (
+    "M318,214q3.8,-4.4 6.6,0q2.8,-4.4 6.6,0M340,203q3,-3.4 5.2,0q2.2,-3.4 5.2,0M352,222q2.8,-3 4.8"
+    ",0q2,-3 4.8,0M150,219q3.2,-3.6 5.6,0q2.4,-3.6 5.6,0M429,214q2.6,-2.8 4.4,0q1.8,-2.8 4.4,0"
+)
+COAST = {
+    NIGHT: dict(water=[(0, "1D4A59"), (0.13, "153C4A"), (0.4, "0B2630"), (1, "040F14")], rock=("0C2229", "152F38"),
+                tower="8BA3AB", band="6A3D3F", sail="7F9AA3", hull="0A1D24", foam=("A9C9D2", 0.3), lamp=True, gulls=0.0),
+    DAY: dict(water=[(0, "5BA8B8"), (0.13, "35809A"), (0.4, "184D66"), (1, "07202D")], rock=("24515A", "4E8088"),
+              tower="F6F3EC", band="C9553F", sail="FAF7F0", hull="173F49", foam=("F2FAF8", 0.5), lamp=False, gulls=0.75),
+    WARM: dict(water=[(0, "BC8767"), (0.13, "55626B"), (0.4, "173946"), (1, "061A22")], rock=("1B333B", "5B5559"),
+               tower="FBE0CB", band="A84A3B", sail="FFE3C9", hull="152B33", foam=("FFD9AE", 0.45), lamp=True, gulls=0.45),
+}
+# Clouds that bring rain, over the coast.
+HEAVY = [
+    (70, 40, 190, 60, 0.9), (230, 24, 200, 56, 0.9), (380, 50, 190, 62, 0.9), (150, 100, 200, 46, 0.7),
+    (330, 116, 210, 46, 0.7), (60, 196, 170, 26, 0.95), (200, 208, 170, 22, 0.9), (330, 198, 180, 26, 0.95),
+    (430, 190, 130, 26, 0.9), (230, 230, 200, 13, 0.8),
+]
+
+
 def stars():
     """x, y, size and strength: some bright ones, and many faint ones, more in the Milky Way."""
     bright = [
@@ -200,10 +278,13 @@ def svg(size, defs, body):
     )
 
 
-def sky(name):
+def sky(name, early=False):
     body = f'<path fill="url(#sky)" d="M0,0H450V{WATER}H0Z"/>'
-    defs = gradient("sky", SKIES[name], 0, WATER)
-    if name == "night":
+    defs = gradient("sky", EARLY_NIGHT if early else SKIES[name], 0, WATER)
+    if name == "night" and early:
+        for x, y, r, a in stars()[:13]:
+            body += f'<circle cx="{x}" cy="{y}" r="{r}" fill="#E9EFF2" fill-opacity="{a}"/>'
+    elif name == "night":
         defs += soft("milk", "BFD9E2", 0.07)
         for x, y, w, h, a in MILKY_WAY:
             body += (
@@ -214,8 +295,22 @@ def sky(name):
     return svg(450, defs, body)
 
 
-def land(name):
-    c = LIGHT[name]
+def caps(part=0.42):
+    """Snow on the tip of every tree."""
+    out = ""
+    for tree in TREES.strip("MZ").split("ZM"):
+        left, top, right = (tuple(map(float, p.split(","))) for p in tree.split("L"))
+        a, b = (tuple(t + (o - t) * part for t, o in zip(top, other)) for other in (left, right))
+        out += f"M{a[0]:.1f},{a[1]:.1f}L{top[0]:g},{top[1]:g}L{b[0]:.1f},{b[1]:.1f}Z"
+    return out
+
+
+def land(name, early=False, snowy=False):
+    """The lake. [early] is how it was at first: one range, and nobody there."""
+    c = LIGHT[name] | (SNOWY[name] if snowy else {})
+    if early:
+        c = c | dict(window=0.0, birds=0.0, water=EARLY_WATER[name])
+    far, lit = (EARLY_FAR, EARLY_LIT) if early else (FAR, LIT)
     defs = (
         gradient("water", c["water"], WATER, 450)
         + gradient("peaks", list(zip((0, 1), c["peaks"])), 199, WATER)
@@ -231,24 +326,39 @@ def land(name):
         return f'<path fill="{colour}" fill-opacity="{alpha}" d="{d}"/>'
 
     dark = "#" + c["shore"]
-    body = (
+    hut = "" if early else HUT
+    behind = "" if early else (
         fill(PEAKS, "url(#peaks)")
         + fill(SNOW_PEAKS, "#" + c["snow"][0], round(c["snow"][1] * 0.8, 2))
         + ellipses(CLOUDS, "url(#cloud)")
-        + fill(FAR, "url(#far)")
-        + fill(LIT, "#" + c["lit"][0], c["lit"][1])
-        + fill(SNOW_FAR, "#" + c["snow"][0], c["snow"][1])
+    )
+    ground = fill(SHORE, dark) + fill(TREES, dark) + fill(hut, dark)
+    if snowy:
+        defs += gradient("ground", list(zip((0, 1), c["ground"])), 248, WATER)
+        cap = "#" + c["cap"]
+        ground = fill(SHORE, "url(#ground)") + fill(TREES, dark) + fill(caps(), cap) + fill(hut, dark)
+        if hut:
+            ground += (
+                f'<path fill="none" stroke="{cap}" stroke-width="2" stroke-linecap="round" '
+                'stroke-linejoin="round" d="M288.4,255L297,248L305.6,255"/>'
+            )
+    body = (
+        behind
+        + fill(far, "url(#far)")
+        + fill(lit, "#" + c["lit"][0], c["lit"][1])
+        + ("" if early and not snowy else fill(EARLY_SNOW if early else SNOW_FAR, "#" + c["snow"][0], c["snow"][1]))
         + fill(f"M0,238H450V{WATER}H0Z", "url(#mist)")
         + fill(MIDDLE, "url(#mid)")
-        + fill(SHORE, dark) + fill(TREES, dark) + fill(HUT, dark)
+        + ground
         + fill(f"M0,{WATER}H450V450H0Z", "url(#water)")
         + f'<g mask="url(#m)"><g transform="translate(0 {WATER}) scale(1 -0.75) translate(0 -{WATER})">'
-        + fill(FAR, "#" + c["far"][0]) + fill(MIDDLE, "#" + c["mid"][0])
-        + fill(SHORE, dark) + fill(TREES, dark) + fill(HUT, dark) + "</g></g>"
+        + fill(far, "#" + c["far"][0]) + fill(MIDDLE, "#" + c["mid"][0])
+        + fill(SHORE, dark) + fill(TREES, dark) + fill(hut, dark) + "</g></g>"
         + f'<path fill="none" stroke="#{c["ripples"][0]}" stroke-width="1.3" stroke-linecap="round" '
         f'stroke-opacity="{c["ripples"][1]}" d="{RIPPLES}"/>'
-        + f'<path fill="none" stroke="{dark}" stroke-width="1.2" d="{JETTY}"/>' + fill(BOAT, dark)
     )
+    if not early:
+        body += f'<path fill="none" stroke="{dark}" stroke-width="1.2" d="{JETTY}"/>' + fill(BOAT, dark)
     if c["window"]:
         defs += soft("lamp", "FFC46B", round(0.5 * c["window"], 2))
         body += ellipses([(297, 259.2, 15, 11, 1)], "url(#lamp)") + fill(WINDOW, "#FFD38A", c["window"])
@@ -264,6 +374,160 @@ def land(name):
             f'stroke-opacity="{c["birds"]}" d="{BIRDS}"/>'
         )
     return svg(450, defs, body)
+
+
+def ice(name):
+    """Over the water of the lake. It fades, because the numbers below must stay readable."""
+    c = ICE[name]
+    return svg(
+        450,
+        gradient("ice", [(0, c), (0.07, c), (0.15, c), (0.4, c), (1, c)], WATER, 450, (0.8, 0.5, 0.16, 0.04, 0)),
+        f'<path fill="url(#ice)" d="M0,{WATER}H450V450H0Z"/>'
+        + ellipses([(96, 269, 74, 2.6, 0.5), (252, 268, 60, 2, 0.45), (384, 270, 58, 2.6, 0.5)], "#" + c)
+        + f'<path fill="none" stroke="#{SNOWY[name]["cap"]}" stroke-width="0.9" stroke-opacity="0.5" '
+        f'stroke-linejoin="round" d="{CRACKS}"/>',
+    )
+
+
+def boat():
+    """Once more over the ice, which would hide it."""
+    dark = "#14343B"
+    return svg(
+        450, "",
+        f'<path fill="none" stroke="{dark}" stroke-width="1.2" d="{JETTY}"/><path fill="{dark}" d="{BOAT}"/>',
+    )
+
+
+def waves(rows, seed):
+    """Crests in rows: y, how many, how wide, how high, how strong. Further below they are longer."""
+    pick = random.Random(seed)
+    out = []
+    for y, count, wide, high, strength in rows:
+        d = ""
+        for i in range(count):
+            x = (i + pick.uniform(0.1, 0.9)) * 450 / count
+            w = wide * pick.uniform(0.7, 1.3)
+            up = y + pick.uniform(-2, 2)
+            d += f"M{x - w:.1f},{up:.1f}q{w / 2:.1f},{high} {w:.1f},0q{w / 2:.1f},{high} {w:.1f},0"
+        out.append((d, strength))
+    return out
+
+
+def crests(rows, seed, colour, strength, width):
+    return "".join(
+        f'<path fill="none" stroke="#{colour}" stroke-width="{width}" stroke-linecap="round" '
+        f'stroke-opacity="{round(strength * s, 3)}" d="{d}"/>'
+        for d, s in waves(rows, seed)
+    )
+
+
+def coast(name, snowy=False):
+    c = LIGHT[name] | (SNOWY[name] if snowy else {}) | COAST[name]
+    cap = "#" + SNOWY[name]["cap"]
+    defs = (
+        gradient("water", c["water"], WATER, 450)
+        + gradient("far", list(zip((0, 1), c["far"])), 246, WATER)
+        + gradient("rock", [(0, c["rock"][1]), (1, c["rock"][0])], 240, WATER)
+        + gradient("mist", [(0, c["mist"][0]), (1, c["mist"][0])], 238, WATER, (0, c["mist"][1]))
+        + soft("cloud", *c["cloud"])
+    )
+
+    def fill(d, colour, alpha=1.0):
+        return f'<path fill="{colour}" fill-opacity="{alpha}" d="{d}"/>'
+
+    dark, foam = "#" + c["rock"][0], c["foam"]
+    body = (
+        ellipses(CLOUDS, "url(#cloud)")
+        + fill(ISLAND, "url(#far)", 0.7) + fill(HEADLAND, "url(#far)")
+        + fill(f"M0,238H450V{WATER}H0Z", "url(#mist)")
+    )
+    body += (
+        fill(ROCK, "url(#rock)") + fill(FACES, dark, 0.45)
+        + fill(COTTAGE, dark) + fill(TOWER, "#" + c["tower"]) + fill(BANDS, "#" + c["band"])
+        + fill(SHADED, "#071C21", 0.16) + fill(GALLERY, dark)
+        + fill(LAMP, "#FFD38A" if c["lamp"] else "#D8EEEA", 1 if c["lamp"] else 0.7)
+    )
+    if snowy:
+        body += (
+            f'<path fill="none" stroke="{cap}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" '
+            'd="M322,261.6L333,260.4L342,254.6L354,252.2L364,246.2L379,242.8L387,242.2M405,242L415,242.4L429,245.4L440,244L450,241.6"/>'
+            f'<path fill="none" stroke="{cap}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
+            'd="M415,234L423,228L432,234M390.4,192.4L396,186.6L401.6,192.4M388.6,200.4H391M401,200.4H403.4"/>'
+        )
+    body += fill(f"M0,{WATER}H450V450H0Z", "url(#water)")
+    # The tower and the rock in the water, broken by the waves.
+    for i, (y, half) in enumerate(((268, 7), (272, 5), (276.5, 6.4), (281.5, 4), (287, 5))):
+        colour = "FFC46B" if c["lamp"] else c["tower"]
+        body += (
+            f'<path fill="none" stroke="#{colour}" stroke-width="1.5" stroke-linecap="round" '
+            f'stroke-opacity="{round(0.6 - 0.1 * i, 2)}" d="M{396 - half},{y}H{396 + half}"/>'
+        )
+    body += (
+        crests(((271, 9, 11, 1.6, 0.8), (278, 7, 14, 2, 0.6), (287, 6, 18, 2.4, 0.4), (412, 4, 26, 3, 0.18)), 3, foam[0], foam[1], 1.2)
+        + fill(STONES, dark)
+        + f'<path fill="none" stroke="#{foam[0]}" stroke-width="1.5" stroke-linecap="round" '
+        f'stroke-opacity="{min(1, foam[1] + 0.2)}" d="M294,266.4H312M320,266H338M346,266.2H372M384,266H404M414,266.2H440"/>'
+        + fill(HULL, "#" + c["hull"])
+        + f'<path fill="none" stroke="#{c["hull"]}" stroke-width="1.2" stroke-linecap="round" d="{MASTS}"/>'
+        + fill(SAILS, "#" + c["sail"], 0.95)
+        + f'<path fill="none" stroke="#{foam[0]}" stroke-width="1.3" stroke-linecap="round" '
+        f'stroke-opacity="{foam[1]}" d="M78,266.4H92M100,267.4H132"/>'
+    )
+    if c["lamp"]:
+        body += (fill(LAMP, "#FFF1CF") + fill(PANE, "#FFD38A"))
+    if c["gulls"]:
+        body += (
+            f'<path fill="none" stroke="#{"0E3F4B" if name == DAY else "2B2A33"}" stroke-width="1.4" '
+            f'stroke-linecap="round" stroke-linejoin="round" stroke-opacity="{c["gulls"]}" d="{GULLS}"/>'
+        )
+    return svg(450, defs, body)
+
+
+def beam():
+    """
+    The light of the tower, from dusk to dawn. A picture of its own, because in the sky the night would
+    show through the day. Wide and pale, so that the time in front of it stays readable.
+    """
+    return svg(
+        450,
+        '<linearGradient id="left" gradientUnits="userSpaceOnUse" x1="396" x2="215" y1="0" y2="0">'
+        '<stop offset="0" stop-color="#FFE3A8" stop-opacity="0.34"/>'
+        '<stop offset="1" stop-color="#FFE3A8" stop-opacity="0"/></linearGradient>'
+        + soft("lamp", "FFD38A", 0.75),
+        '<path fill="url(#left)" d="M396,195.4L215,172V212L396,198.4Z"/>'
+        '<path fill="#FFE3A8" fill-opacity="0.2" d="M396,195.4L450,189V204L396,198.4Z"/>'
+        + ellipses([(396, 197, 17, 15, 1), (423.5, 238, 9, 7, 0.7), (128, 254, 5, 4, 0.7)], "url(#lamp)"),
+    )
+
+
+def heavy_clouds():
+    return svg(450, soft("heavy", "3A5964", 1), ellipses(HEAVY, "url(#heavy)"))
+
+
+def rough_sea():
+    """High waves with white tops, over the calm ones."""
+    rows = (
+        (266, 9, 14, 6, 0.95), (273, 8, 18, 8, 0.85), (283, 7, 23, 10, 0.55), (412, 5, 32, 11, 0.16),
+    )
+    return svg(450, "", crests(rows, 11, "EAF5F6", 0.75, 1.9))
+
+
+def resting_early():
+    ridge, first = (d.replace("M0,265L", "M").replace("L450,265Z", "") for d in (FAR, EARLY_FAR))
+    return resting().replace(ridge, first).replace(f'<path fill="#FFC46B" fill-opacity="0.8" d="{WINDOW}"/>', "")
+
+
+def resting_coast():
+    line = 'fill="none" stroke="#63B3B1" stroke-linecap="round" stroke-linejoin="round"'
+    rock = ROCK.replace("M314,265L", "M").replace("V265Z", "")
+    return svg(
+        450, "",
+        f'<path {line} stroke-width="1.6" stroke-opacity="0.75" d="{rock}"/>'
+        f'<path {line} stroke-width="1.4" stroke-opacity="0.75" d="{TOWER}M388,203.5H404M389.8,192.8L396,186.4L402.2,192.8"/>'
+        f'<path {line} stroke-width="1.2" stroke-opacity="0.5" d="{HULL}{MASTS}"/>'
+        f'<path {line} stroke-width="1.3" stroke-opacity="0.35" d="M20,265H80M136,265H430M70,275H380"/>'
+        f'<path fill="#FFC46B" fill-opacity="0.9" d="{LAMP}"/>',
+    )
 
 
 def resting():
@@ -369,7 +633,20 @@ def main():
         (HERE / f"sky_{name}.svg").write_text(sky(name))
     for name in LIGHT:
         (HERE / f"land_{name}.svg").write_text(land(name))
+        (HERE / f"land_{name}_snow.svg").write_text(land(name, snowy=True))
+        (HERE / f"early_{name}.svg").write_text(land(name, early=True))
+        (HERE / f"early_{name}_snow.svg").write_text(land(name, early=True, snowy=True))
+        (HERE / f"coast_{name}.svg").write_text(coast(name))
+        (HERE / f"coast_{name}_snow.svg").write_text(coast(name, snowy=True))
+        (HERE / f"ice_{name}.svg").write_text(ice(name))
+    (HERE / "sky_night_early.svg").write_text(sky("night", early=True))
+    (HERE / "boat.svg").write_text(boat())
+    (HERE / "coast_beam.svg").write_text(beam())
+    (HERE / "coast_clouds.svg").write_text(heavy_clouds())
+    (HERE / "coast_rough.svg").write_text(rough_sea())
     (HERE / "land_rest.svg").write_text(resting())
+    (HERE / "early_rest.svg").write_text(resting_early())
+    (HERE / "coast_rest.svg").write_text(resting_coast())
     for old in HERE.glob("moon_*.svg"):
         old.unlink()
     for i in range(MOONS):
