@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -82,10 +81,10 @@ fun hoursText(minutes: Long): String {
 @Composable
 fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val today = today()
-    val day by remember(today) { library.watchDay(today) }.collectAsState(null)
+    val day by remember(today) { library.watchDay(today) }.collectKept(null)
     val settings by library.settings.data.collectAsState()
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
-    val nights by remember { library.store.watchNights(1) }.collectAsState(emptyList())
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
+    val nights by remember { library.store.watchNights(1) }.collectKept(emptyList())
     val now by remember { minuteTicks() }.collectAsState(nowMinute())
     val time = remember(now) { LocalTime.now() }
     val hour = time.hour + time.minute / 60f
@@ -144,7 +143,7 @@ fun DayScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
                         if (day?.measured == true)
                             StepsCard(day!!, hour.toInt()) { open(Route.Follow(Trend.STEPS)) }
                         if (day?.heartRate?.any { it != null } == true)
-                            HeartCard(day!!) { open(Route.Heart) }
+                            HeartCard(day!!, heartZones(library)) { open(Route.Heart) }
                         WeekGoals(library, day, settings) { open(Route.Follow(Trend.STEPS)) }
                         if (!morning && night != null)
                             NightCard(night) { open(Route.Main(Tab.SLEEP)) }
@@ -274,7 +273,7 @@ private fun TwoCards(
             val weight by remember {
                 library.store.watchBody(BodyKind.WEIGHT.name, 20)
             }
-                .collectAsState(emptyList())
+                .collectKept(emptyList())
             Card(Modifier.weight(1f).fillMaxHeight(), { open(Route.Main(Tab.BODY)) }) {
                 Quiet(stringResource(R.string.weight))
                 Number(
@@ -374,7 +373,7 @@ private fun DetectedCards(library: Library, open: (Route) -> Unit) {
     val found by remember {
         library.store.watchOpenDetected(nowMinute() - 2 * 24 * 60)
     }
-        .collectAsState(emptyList())
+        .collectKept(emptyList())
     val settings by library.settings.data.collectAsState()
     if (settings.addNoticed) return
     val scope = rememberCoroutineScope()
@@ -427,7 +426,7 @@ private fun StepsCard(day: DayResult, hour: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HeartCard(day: DayResult, onClick: () -> Unit) {
+private fun HeartCard(day: DayResult, zones: Bands?, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(
             stringResource(R.string.heart_today),
@@ -438,6 +437,7 @@ private fun HeartCard(day: DayResult, onClick: () -> Unit) {
             palette.heart,
             Modifier.padding(top = 10.dp),
             low = 40.0,
+            bands = zones,
         )
         HourLabels()
     }
@@ -453,7 +453,7 @@ private fun WeekGoals(
     val today = today()
     val monday = mondayOf(today)
     val before by
-        produceState(emptyList<Float>(), day?.steps, settings.stepGoal) {
+        produceKept(emptyList<Float>(), day?.steps, settings.stepGoal) {
             value =
                 (0L..6L).map { i ->
                     val date = monday.plusDays(i)

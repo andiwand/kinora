@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,36 +78,36 @@ private const val OVERLAP = 72
 fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val row by remember(id) { library.store.watchWorkout(id) }.collectAsState(null)
+    val row by remember(id) { library.store.watchWorkout(id) }.collectKept(null)
     val settings by library.settings.data.collectAsState()
     val result by
-        produceState<WorkoutResult?>(null, id, row?.copy(title = null, gear = null)) {
+        produceKept<WorkoutResult?>(null, id, row?.copy(title = null, gear = null)) {
             value = library.result(id)
         }
     val parts by
-        produceState(emptyList<RecordingRow>(), id, row) { value = library.store.recordingsOf(id) }
+        produceKept(emptyList<RecordingRow>(), id, row) { value = library.store.recordingsOf(id) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
     val neighbours by
-        produceState(emptyList<WorkoutRow>(), row) {
+        produceKept(emptyList<WorkoutRow>(), row) {
             value = row?.let { library.neighbours(it) }.orEmpty()
         }
     val before by
-        produceState(emptyList<WorkoutRow>(), row) {
+        produceKept(emptyList<WorkoutRow>(), row) {
             value = row?.let { library.before(it) }.orEmpty()
         }
-    val stretches by produceState(0, row) { value = library.stretchesOf(id).size }
+    val stretches by produceKept(0, row) { value = library.stretchesOf(id).size }
     val routeless by
-        produceState(emptyList<Library.Routeless>(), row) { value = library.routeless(id) }
+        produceKept(emptyList<Library.Routeless>(), row) { value = library.routeless(id) }
     val around by
-        produceState<SurroundingsRow?>(null, id, result, settings.askWeather) {
-            val shown = row ?: return@produceState
+        produceKept<SurroundingsRow?>(null, id, result, settings.askWeather) {
+            val shown = row ?: return@produceKept
             value = library.surroundings(shown)
             val track = result?.track.orEmpty()
-            if (!settings.askWeather || track.isEmpty()) return@produceState
-            if (value?.celsius != null && value?.place != null) return@produceState
+            if (!settings.askWeather || track.isEmpty()) return@produceKept
+            if (value?.celsius != null && value?.place != null) return@produceKept
             val middle = track[track.size / 2]
             Weather.ask(context, shown, middle.latitude, middle.longitude)
             value = library.surroundings(shown)
@@ -145,7 +144,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                         if (r.laps.isNotEmpty()) Laps(r, workout.kind, settings)
                         if (r.splits.size > 1) Splits(r, workout.kind)
                         BesideUsual(workout, before) { open(Route.Curve(id, it)) }
-                        Curves(workout, r) { open(Route.Curve(id, it)) }
+                        Curves(library, workout, r) { open(Route.Curve(id, it)) }
                         if (r.zonesMs.sum() > 0) Zones(r)
                         around?.takeIf { it.celsius != null }?.let { Sky(it) }
                         WorkoutGear(library, workout)
@@ -481,10 +480,16 @@ private fun Splits(result: WorkoutResult, sport: Sport) {
 
 /** All curves share one line to drag along the workout. A tap opens one large. */
 @Composable
-private fun Curves(row: WorkoutRow, result: WorkoutResult, open: (Metric) -> Unit) {
+private fun Curves(
+    library: Library,
+    row: WorkoutRow,
+    result: WorkoutResult,
+    open: (Metric) -> Unit,
+) {
     val metrics = remember(row, result) { metricsOf(row, result) }
     if (metrics.isEmpty()) return
     var marker by remember { mutableStateOf<Float?>(null) }
+    val zones = heartZones(library, row.startedAt)
     val moments = result.moments
     val at = marker?.let { moments.getOrNull((it * (moments.size - 1)).roundToInt()) }
     Quiet(
@@ -518,7 +523,8 @@ private fun Curves(row: WorkoutRow, result: WorkoutResult, open: (Metric) -> Uni
                             ?: Format.NONE
                     metric == Metric.ELEVATION ->
                         stringResource(R.string.climbed_m, (result.climbed ?: 0.0).roundToInt())
-                    whole != null -> stringResource(R.string.average_of, metric.text(whole))
+                    whole != null ->
+                        stringResource(R.string.average_of, metric.text(whole) + metric.suffix)
                     else -> ""
                 },
             )
@@ -530,6 +536,7 @@ private fun Curves(row: WorkoutRow, result: WorkoutResult, open: (Metric) -> Uni
                 low = axis.low,
                 high = axis.high,
                 upsideDown = metric.upsideDown,
+                bands = zones.takeIf { metric == Metric.HEART },
             )
         }
     }

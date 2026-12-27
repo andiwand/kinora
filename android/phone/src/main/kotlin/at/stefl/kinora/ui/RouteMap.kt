@@ -181,9 +181,14 @@ private fun LibreRoute(
                 onCreate(null)
                 getMapAsync { new ->
                     new.uiSettings.isLogoEnabled = false
-                    new.uiSettings.attributionGravity = Gravity.TOP or Gravity.END
-                    val top = if (follow) edge / 3 else edge * 2
-                    new.uiSettings.setAttributionMargins(0, top, edge / 3, 0)
+                    // At the top of a workout are the buttons, so there it stands above the card.
+                    if (follow) {
+                        new.uiSettings.attributionGravity = Gravity.TOP or Gravity.END
+                        new.uiSettings.setAttributionMargins(0, edge / 3, edge / 3, 0)
+                    } else {
+                        new.uiSettings.attributionGravity = Gravity.BOTTOM or Gravity.END
+                        new.uiSettings.setAttributionMargins(0, 0, edge / 3, under)
+                    }
                     new.uiSettings.isRotateGesturesEnabled = false
                     new.setStyle(Style.Builder().fromUri(STYLE)) { style ->
                         paint(style, p)

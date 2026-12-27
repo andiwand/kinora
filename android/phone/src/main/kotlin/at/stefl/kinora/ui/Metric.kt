@@ -2,10 +2,11 @@ package at.stefl.kinora.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Moment
 import at.stefl.kinora.core.Sport
-import at.stefl.kinora.core.axis
+import at.stefl.kinora.core.usualSpan
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Palette
 import at.stefl.kinora.shared.WorkoutRow
@@ -41,7 +42,7 @@ enum class Metric(val title: Int, val unit: Int, val what: Int) {
             BOUNCE -> moment.bounce?.let { it * 100 }
         }
 
-    /** The value of a whole workout. */
+    /** The value of a whole workout, as it was stated. */
     fun of(row: WorkoutRow): Double? =
         when (this) {
             PACE -> row.speed?.let { 1000 / it }
@@ -52,6 +53,17 @@ enum class Metric(val title: Int, val unit: Int, val what: Int) {
             STEP_LENGTH -> row.stepLength
             CONTACT -> row.contact
             BOUNCE -> row.bounce?.let { it * 100 }
+        }
+
+    /**
+     * The same for averages and comparisons: null when the workout counts standing still. Then its
+     * cadence is as wrong as its pace.
+     */
+    fun comparable(row: WorkoutRow): Double? =
+        of(row).takeIf {
+            this !in listOf(PACE, SPEED, CADENCE, STEP_LENGTH) ||
+                row.speed == null ||
+                row.steadySpeed != null
         }
 
     fun text(value: Double): String =
@@ -65,7 +77,9 @@ enum class Metric(val title: Int, val unit: Int, val what: Int) {
 
     /** The size of a difference, without a sign. A pace differs by seconds. */
     fun difference(value: Double): String =
-        if (this == PACE) "${abs(value).roundToInt()} s" else text(abs(value))
+        if (this != PACE) text(abs(value))
+        else if (abs(value) < 99.5) "${abs(value).roundToInt()} s"
+        else "${Format.clock(abs(value).roundToInt() * 1000L)} min"
 
     fun color(p: Palette): Color =
         when (this) {
@@ -82,12 +96,26 @@ enum class Metric(val title: Int, val unit: Int, val what: Int) {
     val color: Color
         @Composable get() = color(palette)
 
+    /** What follows a number when there is little room. Pace and heart rate are known without. */
+    val suffix: String
+        @Composable
+        get() =
+            when (this) {
+                PACE,
+                HEART -> ""
+                CADENCE -> stringResource(R.string.each_minute)
+                else -> Typography.nbsp + stringResource(unit)
+            }
+
     /** An axis around what is usual in these values: one stop would press everything else flat. */
-    fun axisOf(values: List<Double>, wide: Boolean = true): Axis {
+    fun axisOf(values: List<Double>, wide: Boolean = true, suffix: String = ""): Axis {
         val sorted = values.sorted()
         fun at(part: Double) = sorted[((sorted.size - 1) * part).roundToInt()]
-        var low = if (wide || this == ELEVATION) sorted.first() else at(0.03)
-        var high = if (wide || this == ELEVATION) sorted.last() else at(0.95)
+        val usual =
+            if (this == ELEVATION) sorted.first()..sorted.last()
+            else if (wide) usualSpan(values) else at(0.03)..at(0.97)
+        var low = usual.start
+        var high = usual.endInclusive
         // What hardly changes looks as if it hardly changed.
         val least =
             when (this) {
@@ -105,12 +133,22 @@ enum class Metric(val title: Int, val unit: Int, val what: Int) {
             low -= if (this == ELEVATION) 0.0 else missing / 2
             high += if (this == ELEVATION) missing else missing / 2
         }
-        val room = (high - low) * 0.08
-        low = if (this == ELEVATION) low - room else (low - room).coerceAtLeast(0.0)
-        high += room
+        if (this != ELEVATION) low = low.coerceAtLeast(0.0)
         val steps =
-            if (this == PACE) listOf(5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0) else emptyList()
-        return Axis(low, high, axis(low, high, steps = steps), upsideDown, ::text)
+            if (this == PACE) listOf(5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0)
+            else emptyList()
+        val smallest =
+            when (this) {
+                STEP_LENGTH -> 0.01
+                SPEED,
+                BOUNCE -> 0.1
+                else -> 1.0
+            }
+        val axis = roundAxis(low, high, smallest, steps, upsideDown) { text(it) + suffix }
+        val whole =
+            (this == SPEED || this == BOUNCE) && axis.ticks.all { abs(it - it.roundToInt()) < 0.01 }
+        return if (!whole) axis
+        else Axis(axis.low, axis.high, axis.ticks) { "${it.roundToInt()}" + suffix }
     }
 
     companion object {

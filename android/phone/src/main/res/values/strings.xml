@@ -355,7 +355,7 @@
     <string name="cadence_title">Cadence</string>
     <string name="step_length">Step length</string>
     <string name="ground_contact">Ground contact</string>
-    <string name="bounce">Up and down</string>
+    <string name="bounce">Vertical oscillation</string>
     <string name="climbed_title">Climbed</string>
     <string name="metres_climbed">m climbed</string>
     <string name="what_pace">How long a kilometre takes, from the corrected GPS track. Times you stood still are not in the average.</string>
@@ -376,6 +376,8 @@
     <string name="on_the_way">On the way</string>
     <string name="at_km">At km %1$s</string>
     <string name="chart_from_to">%1$s, from %2$s to %3$s</string>
+    <string name="each_minute">/min</string>
+    <string name="zones_hint">The lines are where your heart rate zones begin. Touch the chart to read a value.</string>
     <string name="touch_hint">Touch the chart to read a value.</string>
     <string name="dashed_average">The dashed line is the average.</string>
     <string name="dashed_goal">The dashed line is your goal.</string>
@@ -479,7 +481,7 @@
     <string name="same_as_12">About as in the 12 months before</string>
     <string name="each_week">Each point or bar is a week. Touch a chart to read it, and the others show the same week. An orange bar is the week that isn\'t over yet.</string>
     <string name="each_month">Each point or bar is a month. Touch a chart to read it, and the others show the same month. An orange bar is the month that isn\'t over yet.</string>
-    <string name="long_runs_count">In an average a long workout counts more than a short one. Gaps are times without a value.</string>
+    <string name="long_runs_count">In an average a long workout counts more than a short one. Gaps are times without a value. A pace or speed that can\'t be one of this sport is left out: some apps count standing still.</string>
     <string name="nothing_here">Nothing here yet</string>
     <string name="week_from">week from %1$s</string>
     <string name="average">average</string>

@@ -34,7 +34,6 @@ import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Expected
 import at.stefl.kinora.core.FoodGoal
 import at.stefl.kinora.core.Profile
-import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.energyOf
 import at.stefl.kinora.core.foodGoal
 import at.stefl.kinora.shared.FoodRow
@@ -56,14 +55,14 @@ fun about(kcal: Double): String = Format.count((kcal / 10).roundToInt() * 10)
 
 @Composable
 fun rememberExpected(library: Library, day: DayResult?): Expected? {
-    val expected by produceState<Expected?>(null, day) { value = day?.let { library.expected(it) } }
+    val expected by produceKept<Expected?>(null, day) { value = day?.let { library.expected(it) } }
     return expected
 }
 
 /** The profile with the last weight from a scale or Health Connect, when none was typed in. */
 @Composable
 fun rememberProfile(library: Library, settings: SettingsData): Profile {
-    val profile by produceState(settings.profile, settings.profile) { value = library.profile() }
+    val profile by produceKept(settings.profile, settings.profile) { value = library.profile() }
     return profile
 }
 
@@ -84,7 +83,7 @@ fun goalOf(
 @Composable
 fun EnergyScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
     val today = today()
-    val day by remember(today) { library.watchDay(today) }.collectAsState(null)
+    val day by remember(today) { library.watchDay(today) }.collectKept(null)
     val expected = rememberExpected(library, day)
     Page(stringResource(R.string.burned), onBack) {
         val now = day
@@ -157,7 +156,7 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
                     end to more
                 }
         }
-    val top = maxOf(soFar, expected?.likely ?: 0.0) * 1.05
+    val top = maxOf(soFar, expected?.likely ?: 0.0).coerceAtLeast(1.0)
     var marker by remember { mutableStateOf<Int?>(null) }
     val all = used + coming.drop(1)
     val at = marker?.let { all.getOrNull(it) }
@@ -184,7 +183,7 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
                 )
                 .takeIf { coming.isNotEmpty() },
         ),
-        Axis(0.0, top, axis(0.0, top)) { Format.count(it.roundToInt()) },
+        roundAxis(0.0, top, 1.0) { Format.count(it.roundToInt()) },
         listOf(0, 6, 12, 18, 24).map { it.toDouble() to "$it:00" },
         stringResource(
             R.string.chart_from_to,
@@ -208,8 +207,7 @@ private fun DayEnergy(day: DayResult, soFar: Double, expected: Expected?) {
 @Composable
 fun FoodCard(library: Library, day: DayResult?, settings: SettingsData, onClick: () -> Unit) {
     val today = today().toEpochDay()
-    val rows by
-        remember(today) { library.store.watchFood(today, today) }.collectAsState(emptyList())
+    val rows by remember(today) { library.store.watchFood(today, today) }.collectKept(emptyList())
     val goal =
         goalOf(settings, rememberProfile(library, settings), day, rememberExpected(library, day))
     Card(Modifier.fillMaxWidth(), onClick) {
@@ -264,8 +262,8 @@ fun FoodScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
     val number = date.toEpochDay()
     val settings by library.settings.data.collectAsState()
     val rows by
-        remember(number) { library.store.watchFood(number, number) }.collectAsState(emptyList())
-    val day by remember(date) { library.watchDay(date) }.collectAsState(null)
+        remember(number) { library.store.watchFood(number, number) }.collectKept(emptyList())
+    val day by remember(date) { library.watchDay(date) }.collectKept(null)
     val expected = if (back == 0L) rememberExpected(library, day) else null
     val profile = rememberProfile(library, settings)
     // Of a day that is over we know what it used.

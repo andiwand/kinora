@@ -57,7 +57,8 @@ recorded the same run, that is one workout with two recordings.
   the watch count, and parts of one device add up. In everyday life the source with more steps counts, for each quarter of an hour: the
   other one lay on a table.
 - **Height** comes from the barometer of one device, never of two mixed. Its level comes from the GPS of the same time.
-  What changes during a pause isn't climbed.
+  What changes during a pause isn't climbed. GPS needs up to a minute to know the height: in the first two minutes, what comes
+  before the last jump of more than 2 m/s (and 2 m) is left out.
 - **Pauses** come from the watch when both recorded, and from the phone after the watch was stopped. **Laps and steps** come from the device that followed a plan, else from the watch. Each recording's laps
   count from its own start to its own end, also when several become one workout.
 - **A gap is a gap.** Heart rate is never invented.
@@ -230,7 +231,7 @@ Only for sports on foot.
 - **Cadence** is the growth of the step counter over ten seconds, both feet counted. The average of a workout is all steps by the
   moving time.
 - **Step length** is speed divided by cadence. Values outside 0.2 to 2.5 m are no steps, and are left out.
-- **Ground contact** and **up and down** come from the watch, when it has them. Nothing replaces them: without them there is no curve.
+- **Ground contact** and **vertical oscillation** come from the watch, when it has them. Nothing replaces them: without them there is no curve.
 - **Beside your usual:** the average of the last thirty workouts of the same sport, without this one, and the range that leaves out
   a tenth at both ends. With fewer than three there is nothing to compare.
 
@@ -238,6 +239,9 @@ Only for sports on foot.
 
 - **An average** of a week or month counts each workout by its size: pace by the distance, so it is all the time by all the way;
   everything else by the moving time. Values of the body count the same for each day.
+- **A speed that can't be one of the sport** is left out of averages and comparisons, with its cadence and step length: some services state the
+  time with all standing still. Believed are 1.4 to 7.5 m/s for a run, 0.7 to 3 for a walk, 0.3 to 3 for a hike and 2 to 20 for a ride. The
+  workout itself still shows what was stated.
 - **A total** (distance, climbing, time) of a week or month without a workout is zero. With workouts that nobody measured it is unknown.
   A line stays open where there is no value.
 - **The highest heart rate** of a month is the highest of its workouts, not an average.

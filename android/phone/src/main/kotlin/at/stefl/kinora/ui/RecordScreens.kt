@@ -176,7 +176,7 @@ fun SetupScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
     val settings by library.settings.data.collectAsState()
     val memory = remember { context.getSharedPreferences("choices", Context.MODE_PRIVATE) }
     val today = today()
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
     val made = madeIn(mondayOf(today), workouts)
     // The one of the plan of today, else the one of the last time, until somebody chooses.
     var ownSport by rememberSaveable { mutableStateOf<Sport?>(null) }

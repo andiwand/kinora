@@ -48,7 +48,9 @@ fun vo2maxOf(result: WorkoutResult, sport: Sport, resting: Int, max: Int): Doubl
         val speed = speeds.average()
         if (speeds.any { abs(it - speed) > speed * 0.25 } || beats.max() - beats.min() > 15)
             continue
-        val rise = (window.last().altitude ?: 0.0) - (from.altitude ?: 0.0)
+        val top = window.last().altitude
+        val bottom = from.altitude
+        val rise = if (top == null || bottom == null) 0.0 else top - bottom
         val slope = rise / length
         if (abs(slope) > 0.06) continue
         vo2maxOf(speed, slope, beats.average(), resting, max)?.let { values += it }
@@ -164,6 +166,60 @@ fun axis(
     val last = floor(high / step + 1e-9).toLong()
     return (first..last).map { it * step }
 }
+
+/**
+ * Round numbers around all from [low] to [high]: the first and the last are the ends of an axis. Of
+ * the distances that give three to five parts it takes the one that leaves the least empty.
+ * [smallest] is the finest distance the numbers are written with, [steps] as for [axis].
+ */
+fun ticksAround(
+    low: Double,
+    high: Double,
+    smallest: Double = 0.0,
+    steps: List<Double> = emptyList(),
+): List<Double> {
+    val span = high - low
+    if (!span.isFinite() || span <= 0) return listOf(low, low + maxOf(1.0, smallest))
+    val size = 10.0.pow(floor(log10(span)))
+    val round =
+        steps
+            .ifEmpty { listOf(0.1, 0.2, 0.5, 1.0, 2.0, 5.0).map { it * size } }
+            .filter { it >= smallest * 0.999 }
+            .ifEmpty { listOf(smallest) }
+    fun first(step: Double) = floor(low / step + 1e-9).toLong()
+    fun last(step: Double) = ceil(high / step - 1e-9).toLong()
+    fun parts(step: Double) = last(step) - first(step)
+    val step =
+        round.filter { parts(it) in 3..5 }.minByOrNull { parts(it) * it }
+            ?: round.minBy { abs(parts(it) - 4) }
+    return (first(step)..last(step)).map { it * step }
+}
+
+/**
+ * The lowest and the highest of the values that belong together. A few that are far away, because
+ * something was measured wrong, would press all others flat. With few values nobody can tell.
+ */
+fun usualSpan(values: List<Double>): ClosedFloatingPointRange<Double> {
+    val sorted = values.sorted()
+    if (sorted.size < 8) return sorted.first()..sorted.last()
+    fun at(part: Double) = sorted[((sorted.size - 1) * part).toInt()]
+    val reach = maxOf(5 * (at(0.75) - at(0.25)), abs(at(0.5)) * 0.1)
+    val near = sorted.filter { it >= at(0.25) - reach && it <= at(0.75) + reach }
+    return near.first()..near.last()
+}
+
+/**
+ * Whether an average speed in m/s can be one of this sport. Services state runs of 900 m in 80
+ * minutes: they don't know how long somebody stood still, so the pace isn't known either.
+ */
+fun Sport.believes(speed: Double): Boolean =
+    when (this) {
+        Sport.RUN -> speed in 1.4..7.5
+        Sport.WALK -> speed in 0.7..3.0
+        Sport.HIKE -> speed in 0.3..3.0
+        Sport.RIDE -> speed in 2.0..20.0
+        else -> true
+    }
 
 /** The fastest stretch of [metres] inside a workout, in milliseconds. */
 fun bestEffort(track: List<CorrectedPoint>, metres: Double): Long? {

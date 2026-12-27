@@ -22,6 +22,7 @@ import at.stefl.kinora.core.PhaseSpan
 import at.stefl.kinora.core.RecordingInfo
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
+import at.stefl.kinora.core.believes
 import kotlinx.coroutines.flow.Flow
 
 /** One minute of everyday life, see [Minute]. */
@@ -128,6 +129,10 @@ data class WorkoutRow(
     /** Metres per second while moving, or null when it isn't known. */
     val speed: Double?
         get() = if (metres > 0 && measuredMs > 0) metres / (measuredMs / 1000.0) else null
+
+    /** The same for comparing workouts: null also when it can't be the speed of this sport. */
+    val steadySpeed: Double?
+        get() = speed?.takeIf { kind.believes(it) }
 }
 
 /** The main sleep that ended on [day], as days since 1970. */

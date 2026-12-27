@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +56,7 @@ private fun colorOf(readiness: Readiness) =
 @Composable
 fun ReadinessCard(library: Library, onClick: () -> Unit) {
     val today = today()
-    val all by remember(today) { library.watchReadiness(today) }.collectAsState(null)
+    val all by remember(today) { library.watchReadiness(today) }.collectKept(null)
     val known = all ?: return
     val now = known[today]
     Card(Modifier.fillMaxWidth(), onClick) {
@@ -74,7 +73,7 @@ fun ReadinessCard(library: Library, onClick: () -> Unit) {
 fun ReadinessScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
     val today = today()
     val scope = rememberCoroutineScope()
-    val all by remember(today) { library.watchReadiness(today.minusDays(29)) }.collectAsState(null)
+    val all by remember(today) { library.watchReadiness(today.minusDays(29)) }.collectKept(null)
     val known = all
     Page(stringResource(R.string.readiness), onBack) {
         if (known == null) return@Page

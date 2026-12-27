@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Advice
 import at.stefl.kinora.core.Form
-import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.form
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
@@ -50,7 +49,7 @@ import java.time.temporal.ChronoUnit
 
 @Composable
 fun TrainingScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(null)
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(null)
     val settings by library.settings.data.collectAsState()
     val rows = workouts ?: return
     LazyColumn(
@@ -100,7 +99,8 @@ private fun Week(rows: List<WorkoutRow>, goal: Int, onClick: () -> Unit) {
             )
         }
         Card(Modifier.fillMaxWidth(), onClick) {
-            val top = metres.max().coerceAtLeast(1.0)
+            // A short walk is no tall bar: it stands beside a fifth of the goal at least.
+            val top = metres.max().coerceAtLeast(goal * 200.0).coerceAtLeast(1.0)
             Row(
                 Modifier.fillMaxWidth().height(150.dp),
                 Arrangement.SpaceBetween,
@@ -141,7 +141,7 @@ private fun formOf(rows: List<WorkoutRow>, today: LocalDate): List<Form> {
 @Composable
 private fun FormCard(library: Library, rows: List<WorkoutRow>, onClick: () -> Unit) {
     val today = today()
-    val ready by remember(today) { library.watchReadiness(today) }.collectAsState(emptyMap())
+    val ready by remember(today) { library.watchReadiness(today) }.collectKept(emptyMap())
     val rest = ready[today]?.takeIf { it.advice == Advice.EASY || it.advice == Advice.REST }
     val all = remember(rows, today) { formOf(rows, today) }
     val shown = all.takeLast(42)
@@ -191,7 +191,7 @@ private fun FormCard(library: Library, rows: List<WorkoutRow>, onClick: () -> Un
 /** Both lines with numbers. They have the same unit, so they share the axis. */
 @Composable
 fun FormScreen(library: Library, onBack: () -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
     var marker by remember { mutableStateOf<Int?>(null) }
     val today = today()
     Page(stringResource(R.string.fitness_fatigue), onBack) {
@@ -212,7 +212,7 @@ fun FormScreen(library: Library, onBack: () -> Unit) {
                 Named(palette.lake, "${all[at].fitness.toInt()}", stringResource(R.string.fitness))
                 Named(palette.sun, "${all[at].fatigue.toInt()}", stringResource(R.string.fatigue))
             }
-            val top = all.maxOf { maxOf(it.fitness, it.fatigue) }.coerceAtLeast(10.0) * 1.05
+            val top = all.maxOf { maxOf(it.fitness, it.fatigue) }.coerceAtLeast(10.0)
             fun points(value: (Form) -> Double) = all.mapIndexed { i, f ->
                 days[i].toEpochDay().toDouble() to value(f)
             }
@@ -221,7 +221,7 @@ fun FormScreen(library: Library, onBack: () -> Unit) {
                     Series(points { it.fitness }, palette.lake),
                     Series(points { it.fatigue }, palette.sun),
                 ),
-                Axis(0.0, top, axis(0.0, top)) { "${it.toInt()}" },
+                roundAxis(0.0, top, 1.0) { "${it.toInt()}" },
                 (0..3).map {
                     val date = days[all.lastIndex * it / 3]
                     date.toEpochDay().toDouble() to date.format(format)

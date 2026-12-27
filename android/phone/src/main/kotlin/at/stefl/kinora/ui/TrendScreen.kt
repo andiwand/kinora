@@ -26,7 +26,6 @@ import at.stefl.kinora.core.DayResult
 import at.stefl.kinora.core.Gather
 import at.stefl.kinora.core.Per
 import at.stefl.kinora.core.Sport
-import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.periods
 import at.stefl.kinora.core.personal
 import at.stefl.kinora.shared.BodyKind
@@ -211,7 +210,7 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
         remember(trend, from) {
                 trend.values(library, from, if (months) Per.MONTH else Per.WEEK)
             }
-            .collectAsState(null)
+            .collectKept(null)
     var marker by remember(trend, days) { mutableStateOf<Int?>(null) }
     var weighing by rememberSaveable { mutableStateOf(false) }
     // Today isn't over, so it says nothing about the average or the lowest day.
@@ -283,7 +282,7 @@ fun TrendScreen(library: Library, trend: Trend, onBack: () -> Unit) {
         val last by remember {
             library.store.watchBody(BodyKind.WEIGHT.name, 1)
         }
-            .collectAsState(emptyList())
+            .collectKept(emptyList())
         WeighDialog(library, last.firstOrNull()) { weighing = false }
     }
 }
@@ -355,13 +354,24 @@ private fun TrendChart(
     val bars = trend.marks == Marks.BARS
     val axis =
         remember(values, goal) {
-            val low = if (bars) 0.0 else values.min()
-            val high = maxOf(values.max(), if (bars) goal ?: 0.0 else 0.0)
-            // One kilogram more or less is no mountain.
-            val room = if (bars) 0.0 else maxOf((high - low) * 0.12, high * 0.02)
-            val top = if (bars) high * 1.04 else high + room
+            val text = { value: Double -> trend.axisText(value) }
             val steps = if (trend == Trend.SLEEP) listOf(1.0, 2.0, 3.0) else emptyList()
-            Axis(low - room, top, axis(low - room, top, steps = steps)) { trend.axisText(it) }
+            val smallest = if (trend.decimals) 0.1 else 1.0
+            if (bars)
+                roundAxis(0.0, maxOf(values.max(), goal ?: 0.0, 1.0), smallest, steps, text = text)
+            else {
+                val usual = values.min()..values.max()
+                // One kilogram more or less is no mountain.
+                val missing = (usual.endInclusive * 0.04 - (usual.endInclusive - usual.start)) / 2
+                val room = missing.coerceAtLeast(0.0)
+                roundAxis(
+                    usual.start - room,
+                    usual.endInclusive + room,
+                    smallest,
+                    steps,
+                    text = text,
+                )
+            }
         }
     val points = known.map { (date, v) -> date.toEpochDay().toDouble() to v }
     // A line must not run through months nobody measured.
@@ -438,6 +448,19 @@ private fun TrendChart(
     )
 }
 
+/** Whether the numbers beside the chart have a digit after the point. */
+private val Trend.decimals: Boolean
+    get() =
+        when (this) {
+            Trend.WEIGHT,
+            Trend.FAT,
+            Trend.BREATHING,
+            Trend.OXYGEN,
+            Trend.SKIN,
+            Trend.WEEKS -> true
+            else -> false
+        }
+
 /** Without decimals where they are always zero. */
 private fun Trend.axisText(value: Double) =
     when (this) {
@@ -457,7 +480,7 @@ fun HeartScreen(library: Library, onBack: () -> Unit) {
     val today = today()
     var back by rememberSaveable { mutableLongStateOf(0) }
     val date = today.minusDays(back)
-    val day by remember(date) { library.watchDay(date) }.collectAsState(null)
+    val day by remember(date) { library.watchDay(date) }.collectKept(null)
     var marker by remember(date) { mutableStateOf<Int?>(null) }
     Page(stringResource(R.string.heart_title), onBack) {
         DaySwitch(today, back) { back = it }
@@ -476,13 +499,14 @@ fun HeartScreen(library: Library, onBack: () -> Unit) {
                         Modifier.padding(bottom = 3.dp),
                     )
                 }
+                val zones = heartZones(library)
                 val low = minOf(40.0, values.min())
                 val high = maxOf(120.0, values.max())
                 Chart(
                     listOf(
                         Series(line.mapIndexed { i, v -> i / 12.0 to v?.toDouble() }, palette.heart)
                     ),
-                    Axis(low, high, axis(low, high)) { "${it.roundToInt()}" },
+                    roundAxis(low, high, 1.0) { "${it.roundToInt()}" },
                     listOf(0, 6, 12, 18, 24).map { it.toDouble() to "$it:00" },
                     stringResource(
                         R.string.chart_from_to,
@@ -494,10 +518,14 @@ fun HeartScreen(library: Library, onBack: () -> Unit) {
                     from = 0.0,
                     to = 24.0,
                     marker = marker,
+                    bands = zones,
                 ) {
                     marker = it
                 }
-                Quiet(stringResource(R.string.touch_hint), Modifier.padding(top = 8.dp))
+                Quiet(
+                    stringResource(if (zones == null) R.string.touch_hint else R.string.zones_hint),
+                    Modifier.padding(top = 8.dp),
+                )
             }
             Card(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {

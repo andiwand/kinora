@@ -108,6 +108,9 @@ data class WorkoutResult(
 /** The lower ends of zones 2 to 5, as a part of the maximum heart rate. */
 private val ZONE_EDGES = doubleArrayOf(0.6, 0.7, 0.8, 0.9)
 
+/** Where zones 2 to 5 begin, in beats per minute. */
+fun zoneStarts(maxHeartRate: Int): List<Double> = ZONE_EDGES.map { it * maxHeartRate }
+
 /** 0 (very easy) to 4 (very hard). */
 fun zoneOf(heartRate: Double, maxHeartRate: Int): Int = ZONE_EDGES.count {
     heartRate >= it * maxHeartRate
@@ -156,9 +159,30 @@ private const val BREAK_MS = 5 * 60_000L
 
 /** Puts recordings of one workout on the clock of the first and into one. */
 fun merge(recordings: List<Recording>): Recording =
-    stretches(recordings) { it.info.startedAt..it.info.startedAt + it.durationMs }
+    // Before the devices are mixed: two of them never agree on the height.
+    stretches(recordings.map { it.copy(track = settled(it.track)) }) {
+            it.info.startedAt..it.info.startedAt + it.durationMs
+        }
         .map(::together)
         .reduce(::oneAfterTheOther)
+
+/**
+ * GPS needs up to a minute until it knows the height, and says something else before: often 30 m
+ * too much, or 0. What comes before the last jump nobody can climb is taken away.
+ */
+private fun settled(track: List<TrackPoint>): List<TrackPoint> {
+    val start = track.firstOrNull()?.timeMs ?: return track
+    val jump =
+        track.indices
+            .filter { track[it].altitude != null && track[it].timeMs - start <= 120_000 }
+            .zipWithNext()
+            .lastOrNull { (a, b) ->
+                val seconds = abs(track[b].timeMs - track[a].timeMs) / 1000.0
+                abs(track[b].altitude!! - track[a].altitude!!) > 2 * seconds + 2
+            }
+            ?.second ?: return track
+    return track.mapIndexed { i, p -> if (i < jump) p.copy(altitude = null) else p }
+}
 
 /** A longer time in between is a pause. In a shorter one the app was started again on the way. */
 private fun oneAfterTheOther(first: Recording, next: Recording): Recording {

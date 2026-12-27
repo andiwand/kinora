@@ -35,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -87,7 +86,7 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
     var restoring by remember { mutableStateOf<Uri?>(null) }
     val door = remember { HealthDoor(context) }
     var asked by remember { mutableIntStateOf(0) }
-    val more by produceState(false, settings.healthConnect, asked) { value = door.couldReadMore() }
+    val more by produceKept(false, settings.healthConnect, asked) { value = door.couldReadMore() }
 
     val health =
         rememberLauncherForActivityResult(

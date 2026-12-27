@@ -47,7 +47,6 @@ import at.stefl.kinora.ScaleEvent
 import at.stefl.kinora.core.Estimate
 import at.stefl.kinora.core.ScaleReading
 import at.stefl.kinora.core.Usual
-import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.estimate
 import at.stefl.kinora.core.raceTime
 import at.stefl.kinora.core.usual
@@ -79,14 +78,14 @@ fun vo2maxLine(rows: List<WorkoutRow>): List<Pair<Long, Estimate>> {
 @Composable
 private fun rows(library: Library, kind: BodyKind, count: Int = 90): List<BodyRow> {
     val rows by
-        remember(kind) { library.store.watchBody(kind.name, count) }.collectAsState(emptyList())
+        remember(kind) { library.store.watchBody(kind.name, count) }.collectKept(emptyList())
     return rows
 }
 
 @Composable
 fun BodyScreen(library: Library, bottom: Int, open: (Route) -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
-    val nights by remember { library.store.watchNights(28) }.collectAsState(emptyList())
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
+    val nights by remember { library.store.watchNights(28) }.collectKept(emptyList())
     val resting = rows(library, BodyKind.RESTING_HEART_RATE)
     val variability = rows(library, BodyKind.VARIABILITY)
     val weight = rows(library, BodyKind.WEIGHT)
@@ -254,8 +253,7 @@ private fun Measured(library: Library, open: (Route) -> Unit) {
             )
             .map { trend ->
                 val values by
-                    remember(trend, from) { trend.values(library, from) }
-                        .collectAsState(emptyList())
+                    remember(trend, from) { trend.values(library, from) }.collectKept(emptyList())
                 trend to values
             }
     for (pair in known.filter { it.second.isNotEmpty() }.chunked(2)) {
@@ -448,7 +446,7 @@ private val VO2MAX_RANGES =
 /** One value, explained: what it is, how sure, and from what. */
 @Composable
 fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
     val settings by library.settings.data.collectAsState()
     val line = remember(workouts) { vo2maxLine(workouts) }
     val now = line.lastOrNull()?.second
@@ -500,14 +498,14 @@ fun Vo2maxScreen(library: Library, onBack: () -> Unit) {
                             Format.orNone(e.high),
                         ),
                     )
-                    val low = minOf(now.low, shown.minOf { it.second.low }) - 1
-                    val high = maxOf(now.high, shown.maxOf { it.second.high }) + 1
+                    val low = minOf(now.low, shown.minOf { it.second.low })
+                    val high = maxOf(now.high, shown.maxOf { it.second.high })
                     val points = shown.map { (at, e) ->
                         dateOf(at).toEpochDay().toDouble() to e.value
                     }
                     Chart(
                         listOf(Series(points, p.lake)),
-                        Axis(low, high, axis(low, high)) { "${it.toInt()}" },
+                        roundAxis(low, high, 1.0) { Format.orNone(it) },
                         datesBelow(dateOf(shown.first().first), dateOf(shown.last().first)),
                         stringResource(
                             R.string.chart_from_to,

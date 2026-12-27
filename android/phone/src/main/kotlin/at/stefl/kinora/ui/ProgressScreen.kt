@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +24,6 @@ import at.stefl.kinora.core.Gather
 import at.stefl.kinora.core.Per
 import at.stefl.kinora.core.Period
 import at.stefl.kinora.core.Sport
-import at.stefl.kinora.core.axis
 import at.stefl.kinora.core.change
 import at.stefl.kinora.core.periods
 import at.stefl.kinora.shared.Format
@@ -84,7 +82,7 @@ private fun followed(metric: Metric): Followed {
                 Metric.SPEED -> row.measuredMs.toDouble()
                 else -> row.movingMs.toDouble()
             }
-        Dated(dateOf(row.startedAt), metric.of(row), weight)
+        Dated(dateOf(row.startedAt), metric.comparable(row), weight)
     }
 }
 
@@ -115,7 +113,8 @@ private fun followedIn(sport: Sport, rows: List<WorkoutRow>): List<Followed> {
                 Metric.ELEVATION,
             )
         else listOf(Metric.SPEED, Metric.HEART, Metric.ELEVATION)
-    val known = metrics.filter { metric -> rows.any { metric.of(it) != null } }.map(::followed)
+    val known =
+        metrics.filter { metric -> rows.any { metric.comparable(it) != null } }.map(::followed)
     return if (moving) known.take(1) + DISTANCE + known.drop(1) else listOf(TIME) + known
 }
 
@@ -136,7 +135,7 @@ fun ProgressCard(rows: List<WorkoutRow>, onClick: () -> Unit) {
             val own =
                 rows
                     .filter { it.kind == sport && !dateOf(it.startedAt).isBefore(from) }
-                    .map { Dated(dateOf(it.startedAt), it.speed, it.measuredMs.toDouble()) }
+                    .map { Dated(dateOf(it.startedAt), it.steadySpeed, it.measuredMs.toDouble()) }
             periods(own, Per.MONTH, Gather.AVERAGE, today).mapNotNull { it.value }
         }
     Card(Modifier.fillMaxWidth(), onClick) {
@@ -152,7 +151,7 @@ fun ProgressCard(rows: List<WorkoutRow>, onClick: () -> Unit) {
 /** How a sport changes over the months and years. */
 @Composable
 fun ProgressScreen(library: Library, onBack: () -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(null)
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(null)
     var chosen by rememberSaveable { mutableStateOf<Sport?>(null) }
     var span by rememberSaveable { mutableStateOf(Span.YEAR) }
     val today = today()
@@ -250,6 +249,9 @@ private fun FollowedCard(
         if (at != null) Quiet(stringResource(R.string.workout_count, at.count))
         else change?.before?.let { Quiet(compared(followed, change.now, it, span)) }
         val bars = followed.gather == Gather.TOTAL
+        // What was first measured years later needs no empty years before.
+        val begin = all.first { it.value != null }.start
+        val suffix = followed.metric?.suffix.orEmpty()
         Chart(
             listOf(
                 Series(
@@ -257,16 +259,15 @@ private fun FollowedCard(
                     followed.color(palette),
                 )
             ),
-            remember(followed, values) {
+            remember(followed, values, suffix) {
                 val metric = followed.metric
                 if (bars || metric == null) {
-                    val top = values.max().coerceAtLeast(1.0) * 1.04
-                    Axis(0.0, top, axis(0.0, top)) {
+                    roundAxis(0.0, values.max().coerceAtLeast(1.0), 0.1) {
                         if (it < 10) plain(it) else Format.count(it.roundToInt())
                     }
-                } else metric.axisOf(values)
+                } else metric.axisOf(values, suffix = suffix)
             },
-            datesBelow(all.first().start, all.last().start),
+            datesBelow(begin, all.last().start),
             stringResource(
                 R.string.chart_from_to,
                 stringResource(followed.title),
@@ -276,6 +277,7 @@ private fun FollowedCard(
             Modifier.padding(top = 10.dp),
             height = 180.dp,
             marks = if (bars) Marks.BARS else Marks.LINE,
+            from = begin.toEpochDay().toDouble(),
             chosen = all.lastIndex.takeIf { bars },
             marker = marker,
             onMark = onMark,
@@ -294,8 +296,9 @@ private fun compared(followed: Followed, now: Double, before: Double, span: Span
     val difference = now - before
     val metric = followed.metric
     val size =
-        if (metric == null || followed.gather == Gather.TOTAL) followed.text(abs(difference))
-        else metric.difference(difference)
+        if (metric == null || followed.gather == Gather.TOTAL)
+            followed.text(abs(difference)) + Typography.nbsp + stringResource(followed.unit)
+        else metric.difference(difference) + if (metric == Metric.PACE) "" else metric.suffix
     val quarter = span == Span.MONTHS_3
     if (abs(difference) < abs(before) * 0.005 || size.none { it in '1'..'9' })
         return stringResource(if (quarter) R.string.same_as_3 else R.string.same_as_12)

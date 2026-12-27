@@ -98,8 +98,8 @@ private fun doneIn(plan: Plan, week: Int, monday: LocalDate, workouts: List<Work
 /** The plan that is followed, week by week, and the ways to get one. */
 @Composable
 fun PlanScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
-    val rows by remember { library.store.watchPlans() }.collectAsState(null)
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(emptyList())
+    val rows by remember { library.store.watchPlans() }.collectKept(null)
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(emptyList())
     val scope = rememberCoroutineScope()
     val all = rows ?: return
     val row = all.firstOrNull { it.active }
@@ -340,7 +340,7 @@ fun TodayPlan(library: Library, workouts: List<WorkoutRow>, onClick: () -> Unit)
 /** The plan on the training page, or the way to one. */
 @Composable
 fun PlanCard(library: Library, workouts: List<WorkoutRow>, onClick: () -> Unit) {
-    val rows by remember { library.store.watchPlans() }.collectAsState(null)
+    val rows by remember { library.store.watchPlans() }.collectKept(null)
     val row = (rows ?: return).firstOrNull { it.active }
     val plan = remember(row) { row?.let { readPlan(it.text).plan } }
     Card(Modifier.fillMaxWidth(), onClick) {
@@ -413,7 +413,7 @@ private val GOALS =
 /** A few questions, then a plan. It is shown while the answers change. */
 @Composable
 fun MakePlanScreen(library: Library, onDone: () -> Unit, onBack: () -> Unit) {
-    val workouts by remember { library.store.watchWorkouts() }.collectAsState(null)
+    val workouts by remember { library.store.watchWorkouts() }.collectKept(null)
     val runs = workouts?.filter { it.sport == Sport.RUN.name } ?: return
     val today = today()
     var saving by remember { mutableStateOf(false) }

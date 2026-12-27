@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,8 +88,8 @@ private val GearSaver =
 /** Shoes and bikes: how far each has come, and whether shoes are near their usual end. */
 @Composable
 fun GearScreen(library: Library, onBack: () -> Unit) {
-    val rows by remember { library.store.watchGear() }.collectAsState(null)
-    val use by remember { library.store.watchGearUse() }.collectAsState(emptyList())
+    val rows by remember { library.store.watchGear() }.collectKept(null)
+    val use by remember { library.store.watchGearUse() }.collectKept(emptyList())
     var editing by rememberSaveable(stateSaver = GearSaver) { mutableStateOf<GearRow?>(null) }
     val all = rows ?: return
     fun new(kind: GearKind) {
@@ -130,8 +129,8 @@ fun GearScreen(library: Library, onBack: () -> Unit) {
 /** On the training page: what is in use, or how to begin. */
 @Composable
 fun GearCard(library: Library, onClick: () -> Unit) {
-    val rows by remember { library.store.watchGear() }.collectAsState(null)
-    val use by remember { library.store.watchGearUse() }.collectAsState(emptyList())
+    val rows by remember { library.store.watchGear() }.collectKept(null)
+    val use by remember { library.store.watchGearUse() }.collectKept(emptyList())
     val all = rows ?: return
     Card(Modifier.fillMaxWidth(), onClick) {
         CardTitle(stringResource(R.string.gear))
@@ -355,8 +354,8 @@ private fun Distance(label: String, value: String, change: (String) -> Unit) =
 /** On the page of a workout: which shoes or bike it was, and a way to change it. */
 @Composable
 fun WorkoutGear(library: Library, workout: WorkoutRow) {
-    val rows by remember { library.store.watchGear() }.collectAsState(emptyList())
-    val use by remember { library.store.watchGearUse() }.collectAsState(emptyList())
+    val rows by remember { library.store.watchGear() }.collectKept(emptyList())
+    val use by remember { library.store.watchGearUse() }.collectKept(emptyList())
     val fitting = rows.filter { workout.kind in it.type.sports }
     val own = rows.firstOrNull { it.id == workout.gear }
     var choosing by remember { mutableStateOf(false) }

@@ -96,7 +96,7 @@ private val largeFont: Boolean
 
 @Composable
 private fun SleepContent(library: Library, bottom: Int) {
-    val nights by remember { library.store.watchNights(14) }.collectAsState(null)
+    val nights by remember { library.store.watchNights(14) }.collectKept(null)
     val settings by library.settings.data.collectAsState()
     val rows = nights ?: return
     var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -263,7 +263,7 @@ private fun Measured(library: Library, day: Long) {
             .mapNotNull { (kind, trend) ->
                 val rows by
                     remember(kind) { library.store.watchBody(kind.name, 60) }
-                        .collectAsState(emptyList())
+                        .collectKept(emptyList())
                 rows.firstOrNull { dateOf(it.time).toEpochDay() == day }?.let { trend to it.value }
             }
     if (known.isEmpty()) return

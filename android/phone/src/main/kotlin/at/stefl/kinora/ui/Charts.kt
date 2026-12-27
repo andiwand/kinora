@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import at.stefl.kinora.core.ticksAround
 import at.stefl.kinora.shared.palette
 import kotlin.math.abs
 
@@ -56,6 +58,38 @@ class Axis(
     val upsideDown: Boolean = false,
     val text: (Double) -> String,
 )
+
+/** Colours by height: [edges] are where the second and every later one begins, from low to high. */
+class Bands(val edges: List<Double>, val colors: List<Color>) {
+    fun of(value: Double): Color = colors[edges.count { value >= it }]
+
+    /** The colours between [high] at the place [top] and [low] at the place [bottom]. */
+    fun brush(low: Double, high: Double, top: Float, bottom: Float): Brush {
+        // An edge right at the top begins above it.
+        val stops = mutableListOf(0f to colors[edges.count { it < high }])
+        for (i in edges.indices.reversed()) {
+            if (edges[i] <= low || edges[i] >= high) continue
+            val at = ((high - edges[i]) / (high - low)).toFloat()
+            stops += at to colors[i + 1]
+            stops += at to colors[i]
+        }
+        stops += 1f to of(low)
+        return Brush.verticalGradient(*stops.toTypedArray(), startY = top, endY = bottom)
+    }
+}
+
+/** An axis that begins and ends with a round number, and has room for all from [low] to [high]. */
+fun roundAxis(
+    low: Double,
+    high: Double,
+    smallest: Double = 0.0,
+    steps: List<Double> = emptyList(),
+    upsideDown: Boolean = false,
+    text: (Double) -> String,
+): Axis {
+    val ticks = ticksAround(low, high, smallest, steps)
+    return Axis(ticks.first(), ticks.last(), ticks, upsideDown, text)
+}
 
 private const val HOLD_MS = 200L
 
@@ -116,6 +150,8 @@ fun Chart(
     trend: List<Pair<Double, Double>> = emptyList(),
     chosen: Int? = null,
     marker: Int? = null,
+    /** Lines and colours for the zones of the heart. */
+    bands: Bands? = null,
     /** A soft area below the first line. */
     area: Boolean = series.size == 1,
     onMark: (Int) -> Unit = {},
@@ -123,7 +159,13 @@ fun Chart(
     val p = palette
     val measurer = rememberTextMeasurer()
     val style = Type.label.copy(fontSize = 14.sp, lineHeight = 17.sp, color = p.quiet)
-    val numbers = axis.ticks.map { it to measurer.measure(axis.text(it), style, maxLines = 1) }
+    val edges = bands?.edges.orEmpty().filter { it > axis.low && it < axis.high }
+    // Where a zone begins says more than a round number beside it.
+    val ticks =
+        axis.ticks.filter { tick ->
+            edges.none { abs(it - tick) < (axis.high - axis.low) * 0.09 }
+        } + edges
+    val numbers = ticks.map { it to measurer.measure(axis.text(it), style, maxLines = 1) }
     val names = below.map { it.first to measurer.measure(it.second, style, maxLines = 1) }
     val density = LocalDensity.current
     val gutter =
@@ -178,11 +220,12 @@ fun Chart(
         }
         for ((value, text) in numbers) {
             val at = y(value)
+            val edge = value in edges
             drawLine(
-                p.quiet.copy(alpha = 0.18f),
+                if (edge && bands != null) bands.of(value) else p.quiet.copy(alpha = 0.18f),
                 Offset(gutter, at),
                 Offset(size.width, at),
-                1.dp.toPx(),
+                (if (edge) 1.5.dp else 1.dp).toPx(),
             )
             drawText(
                 text,
@@ -213,6 +256,7 @@ fun Chart(
                     one.points.map { (at, v) -> v?.let { Offset(x(at), y(it)) } },
                     one.color,
                     if (area && i == 0) floor else null,
+                    bands?.brush(axis.low, axis.high, roof, floor),
                 )
             Marks.BARS -> {
                 val slot = wide / maxOf(1.0, length / smallestStep(main)).toFloat()
@@ -262,7 +306,8 @@ fun Chart(
                 for (one in series) one.points.getOrNull(marker)?.second?.let {
                     dot(
                         Offset(x(at.first), y(it)),
-                        if (marker == chosen) p.sun else one.color,
+                        if (marker == chosen) p.sun
+                        else bands?.of(one.points[marker].second ?: 0.0) ?: one.color,
                         p.card,
                     )
                 }
@@ -279,33 +324,46 @@ private fun DrawScope.dot(at: Offset, color: Color, ring: Color) {
 }
 
 /** Gaps stay open. With a [floor] there is a soft area below. */
-private fun DrawScope.line(points: List<Offset?>, color: Color, floor: Float?) {
+private fun DrawScope.line(
+    points: List<Offset?>,
+    color: Color,
+    floor: Float?,
+    bands: Brush? = null,
+) {
+    val ink = bands ?: SolidColor(color)
+    // An area below many short pieces would only be stripes.
+    val pieces = points.indices.count { points[it] != null && (it == 0 || points[it - 1] == null) }
+    val filled = floor.takeIf { points.count { it != null } >= 40 * pieces || pieces == 1 }
     var run = mutableListOf<Offset>()
     fun finish() {
-        if (run.size > 1) {
+        // Two or three values between gaps are no line yet, only a stroke that says nothing.
+        if (run.size in 1..3 && pieces > 1) for (at in run) drawCircle(ink, 3.dp.toPx(), at)
+        else if (run.size > 1) {
             val line = smooth(run)
-            if (floor != null) {
+            if (filled != null) {
                 val area =
                     Path().apply {
                         addPath(line)
-                        lineTo(run.last().x, floor)
-                        lineTo(run.first().x, floor)
+                        lineTo(run.last().x, filled)
+                        lineTo(run.first().x, filled)
                         close()
                     }
-                drawPath(
-                    area,
-                    Brush.verticalGradient(
-                        listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.02f)),
-                        endY = floor,
-                    ),
-                )
+                if (bands != null) drawPath(area, bands, alpha = 0.16f)
+                else
+                    drawPath(
+                        area,
+                        Brush.verticalGradient(
+                            listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.02f)),
+                            endY = filled,
+                        ),
+                    )
             }
             drawPath(
                 line,
-                color,
+                ink,
                 style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
-        } else if (run.size == 1) drawCircle(color, 2.4.dp.toPx(), run.first())
+        } else if (run.size == 1) drawCircle(ink, 3.dp.toPx(), run.first())
         run = mutableListOf()
     }
     for (point in points) if (point == null) finish() else run += point

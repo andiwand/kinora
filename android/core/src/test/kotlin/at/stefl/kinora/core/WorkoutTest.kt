@@ -339,6 +339,39 @@ class WorkoutTest {
     }
 
     @Test
+    fun theHeightBeforeGpsHasSettledIsNotClimbed() {
+        fun climbedFrom(first: Double) =
+            Recording(
+                    RecordingInfo("a", Source.IMPORT, Sport.RUN, 0, "UTC"),
+                    (0..600).map { i ->
+                        val height = if (i < 20) first else 440 + i * 0.02
+                        TrackPoint(i * 1000L, 48.0 + i * 3 * METRE, 16.0, height, 3.0)
+                    },
+                    marks = listOf(Mark(600_000, MarkType.END)),
+                )
+                .let { analyse(merge(listOf(it)), profile, 2026) }
+        for (first in listOf(0.0, 410.0, 480.0)) {
+            val result = climbedFrom(first)
+            assertTrue(result.climbed!! < 15)
+            assertTrue(result.moments.mapNotNull { it.altitude }.all { it in 439.0..453.0 })
+        }
+    }
+
+    @Test
+    fun twoDevicesThatDisagreeKeepTheirHeight() {
+        fun by(source: Source, height: Double) =
+            Recording(
+                RecordingInfo(source.name, source, Sport.RUN, 0, "UTC"),
+                (0..600).map { i ->
+                    TrackPoint(i * 1000L, 48.0 + i * 3 * METRE, 16.0, height + i * 0.1, 3.0)
+                },
+                marks = listOf(Mark(600_000, MarkType.END)),
+            )
+        val both = merge(listOf(by(Source.PHONE, 485.0), by(Source.WATCH, 440.0)))
+        assertEquals(1202, both.track.count { it.altitude != null })
+    }
+
+    @Test
     fun aHeightChangedInABreakIsNotClimbed() {
         fun up(from: Double) =
             (0..300).map { i ->
@@ -438,6 +471,14 @@ class WorkoutTest {
             180,
             born.copy(measuredMaxHeartRate = 191, maxHeartRate = 180).maxHeartRateOr(2026),
         )
+    }
+
+    @Test
+    fun aZoneBeginsWhereItsLineIs() {
+        for (max in listOf(180, 189, 200)) zoneStarts(max).forEachIndexed { i, start ->
+            assertEquals(i + 1, zoneOf(start, max))
+            assertEquals(i, zoneOf(start - 0.01, max))
+        }
     }
 
     @Test
@@ -611,5 +652,38 @@ class WorkoutTest {
         assertEquals(listOf(140.0, 160.0, 180.0), axis(131.0, 187.0, 3))
         assertEquals(listOf(300.0, 330.0, 360.0), axis(290.0, 365.0, 3, listOf(15.0, 30.0, 60.0)))
         assertEquals(listOf(5.0), axis(5.0, 5.0))
+    }
+
+    @Test
+    fun anAxisEndsWithRoundNumbersAroundAll() {
+        assertEquals(listOf(0.0, 500.0, 1000.0, 1500.0, 2000.0, 2500.0), ticksAround(0.0, 2260.0))
+        assertEquals(
+            listOf(300.0, 330.0, 360.0, 390.0),
+            ticksAround(302.0, 377.0, 1.0, listOf(15.0, 30.0, 60.0)),
+        )
+        // Whole numbers never come twice.
+        assertEquals(listOf(0.0, 1.0, 2.0), ticksAround(0.0, 2.0, 1.0))
+        for (low in listOf(0.0, 0.3, 53.0, 99.5)) for (span in
+            listOf(0.0, 0.2, 7.0, 81.0, 9400.0)) {
+            val ticks = ticksAround(low, low + span)
+            assertTrue(ticks.first() <= low + 1e-9 && ticks.last() >= low + span - 1e-9)
+            assertTrue(ticks.size in 2..7)
+        }
+    }
+
+    @Test
+    fun aFewWrongValuesDoNotStretchTheAxis() {
+        val pace = List(30) { 330.0 + it }
+        assertEquals(330.0..359.0, usualSpan(pace + listOf(3700.0, 11_000.0)))
+        assertEquals(330.0..359.0, usualSpan(pace))
+        assertEquals(1.0..900.0, usualSpan(listOf(1.0, 2.0, 900.0)))
+    }
+
+    @Test
+    fun aRunOfAnHourForAKilometreHasNoPace() {
+        assertFalse(Sport.RUN.believes(0.2))
+        assertTrue(Sport.RUN.believes(2.7))
+        assertFalse(Sport.RIDE.believes(0.1))
+        assertTrue(Sport.STRENGTH.believes(0.0))
     }
 }

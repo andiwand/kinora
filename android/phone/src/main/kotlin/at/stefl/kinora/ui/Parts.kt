@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
@@ -491,6 +492,8 @@ fun Curve(
     low: Double? = null,
     high: Double? = null,
     upsideDown: Boolean = false,
+    /** Lines and colours for the zones of the heart. */
+    bands: Bands? = null,
 ) {
     val ink = palette.text
     Canvas(modifier.fillMaxWidth().height(height)) {
@@ -498,6 +501,14 @@ fun Curve(
         if (known.size >= 2) {
             val bottom = low ?: known.min()
             val span = ((high ?: known.max()) - bottom).takeIf { it > 0 } ?: 1.0
+            val colors =
+                bands?.brush(bottom, bottom + span, size.height * 0.06f, size.height * 0.96f)
+            for (edge in bands?.edges.orEmpty()) {
+                val part = (edge - bottom) / span
+                if (part <= 0 || part >= 1) continue
+                val at = (size.height * (0.96 - 0.9 * part)).toFloat()
+                drawLine(bands!!.of(edge), Offset(0f, at), Offset(size.width, at), 1.dp.toPx())
+            }
             var run = mutableListOf<Offset>()
             fun finish() {
                 if (run.size > 1) {
@@ -509,15 +520,17 @@ fun Curve(
                             lineTo(run.first().x, size.height)
                             close()
                         }
-                    drawPath(
-                        area,
-                        Brush.verticalGradient(
-                            listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0.01f))
-                        ),
-                    )
+                    if (colors != null) drawPath(area, colors, alpha = 0.16f)
+                    else
+                        drawPath(
+                            area,
+                            Brush.verticalGradient(
+                                listOf(color.copy(alpha = 0.28f), color.copy(alpha = 0.01f))
+                            ),
+                        )
                     drawPath(
                         line,
-                        color,
+                        colors ?: SolidColor(color),
                         style =
                             Stroke(2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )

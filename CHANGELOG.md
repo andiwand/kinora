@@ -2,6 +2,17 @@
 
 What changed for people who use Kinora, newest first.
 
+## Unreleased
+
+- Going back leads to the place on the page where you were, not to its top, and the page is there at once while the other slides away.
+- Heart rate charts show your zones: a line where each begins, and the curve in their colours. Touch the curve of a workout to read the zone too.
+- Charts and averages of step length, ground contact, speed, elevation and cadence have their units. "Up and down" is now called vertical oscillation.
+- The (i) of the map no longer lies under the menu button.
+- Charts are readable with imported data: their axes begin and end with round numbers, a few wrong values no longer press everything else flat, and single
+  months between gaps are dots.
+- Imported workouts that count standing still, like a kilometre in an hour's run, no longer spoil the pace, cadence and step length of a month.
+- The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
+
 ## 0.2.0
 
 Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
