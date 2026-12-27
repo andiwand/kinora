@@ -2,7 +2,9 @@
 
 What changed for people who use Kinora, newest first.
 
-## Unreleased
+## 0.2.0
+
+Tested on emulators with made-up data. Real workouts, nights, straps and scales are still to be tried.
 
 - Months and years: on the Training page, see how each sport changes by week, month and year. Pace, distance, heart rate, step length, cadence, up and down, ground contact
   and climbing, each beside the time before. Touch one chart, and all show the same month.
