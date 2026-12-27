@@ -101,6 +101,8 @@ What follows from it:
 ### 2. Asked for, next
 
 - The new watch face on the real watch: is it readable in the sun, and what does the fuller face at rest cost in battery?
+- **A review of what Kinora costs in battery**, on phone and watch: the day without a workout, a night, a workout with GPS, a strap worn all day, the
+  watch face in use and at rest, and the sync between the two. Measure first. If it is worth it, a mode that saves battery, and say what it leaves out
 
 ### 3. Better numbers
 
