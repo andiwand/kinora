@@ -17,6 +17,7 @@ What changed for people who use Kinora, newest first.
   training two fingers zoom it and the zoom stays.
 - The watch face has places to choose from: the lake as before, a lighthouse by the sea, a beach in summer, Geneva with the Jet d'Eau and Mont Blanc, and Vienna with
   St. Stephen's, the Karlskirche and the Ferris wheel. Clouds and waves come with the weather. Hold the face and tap the pencil.
+- Swiping back while a menu is open closes the menu. Before, Kinora crashed.
 - The watch face moves while its screen is on: ships and boats pass, birds fly, the wheel turns. Under "Movement" you can let everything stand still.
 - When it snows, snow lies on the land of the watch face, and the lake freezes on a day of frost. Under "Snow and ice" you can have it always or never.
 - The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.

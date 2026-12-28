@@ -42,4 +42,10 @@ dependencies {
     api(libs.core.ktx)
     api(libs.coroutines)
     implementation(libs.play.wearable)
+
+    constraints {
+        // Compose brings an older one. With that a swipe back crashes when it closes a menu or a
+        // dialog.
+        api(libs.navigationevent)
+    }
 }
