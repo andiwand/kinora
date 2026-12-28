@@ -1,6 +1,7 @@
 package at.stefl.kinora.wear
 
 import android.Manifest
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
@@ -10,6 +11,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +42,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +64,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -69,6 +76,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -87,6 +95,9 @@ import androidx.wear.compose.material3.HorizontalPagerScaffold
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.ripple
+import at.stefl.kinora.core.Aim
+import at.stefl.kinora.core.Intervals
 import at.stefl.kinora.core.Phase
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
@@ -94,7 +105,10 @@ import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.WorkoutResult
+import at.stefl.kinora.core.metreStep
 import at.stefl.kinora.core.sideOf
+import at.stefl.kinora.core.timeStep
+import at.stefl.kinora.core.writeSteps
 import at.stefl.kinora.core.zoneOf
 import at.stefl.kinora.shared.Dive
 import at.stefl.kinora.shared.Format
@@ -119,6 +133,7 @@ import at.stefl.kinora.shared.drawRoute
 import at.stefl.kinora.shared.drawWater
 import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
+import at.stefl.kinora.shared.intervalsOf
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.leftOf
 import at.stefl.kinora.shared.livePages
@@ -135,6 +150,7 @@ import at.stefl.kinora.shared.shoreAt
 import at.stefl.kinora.shared.shortTarget
 import at.stefl.kinora.shared.summary
 import at.stefl.kinora.shared.target
+import at.stefl.kinora.shared.today
 import at.stefl.kinora.shared.usual
 import java.time.Instant
 import java.time.LocalDate
@@ -419,35 +435,51 @@ private fun StartPage(library: Library, shown: Boolean, open: (String) -> Unit) 
                         else ExerciseService.start(context, sport)
                     }
                 }
-                Row(
-                    Modifier.clip(CircleShape)
-                        .clickable(role = Role.Button) { open(SETTINGS) }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (settings.strapAddress != null) {
-                        val beating = strap.rate
-                        val here = strap.connected
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Intervals and what is planned, for every sport.
+                    Box(
+                        Modifier.clip(CircleShape)
+                            .background(palette.pale)
+                            .clickable(role = Role.Button) { open(CHOOSE) }
+                            .padding(horizontal = 15.dp, vertical = 8.dp)
+                    ) {
                         Icon(
-                            if (here) Icons.Heart else Icons.Body,
-                            stringResource(R.string.strap),
-                            Modifier.size(17.dp),
-                            if (here) palette.heart else palette.quiet,
-                        )
-                        Text(
-                            beating?.toString() ?: if (here) "" else "…",
-                            Modifier.padding(start = 4.dp, end = 12.dp),
-                            color = palette.text,
-                            style = type(16.sp),
+                            Icons.Lap,
+                            stringResource(R.string.follow),
+                            Modifier.size(20.dp),
+                            palette.text,
                         )
                     }
-                    Icon(
-                        Icons.Gear,
-                        stringResource(R.string.settings),
-                        Modifier.size(20.dp),
-                        // Something is missing there.
-                        if (missing) palette.sun else palette.quiet,
-                    )
+                    Row(
+                        Modifier.clip(CircleShape)
+                            .clickable(role = Role.Button) { open(SETTINGS) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (settings.strapAddress != null) {
+                            val beating = strap.rate
+                            val here = strap.connected
+                            Icon(
+                                if (here) Icons.Heart else Icons.Body,
+                                stringResource(R.string.strap),
+                                Modifier.size(17.dp),
+                                if (here) palette.heart else palette.quiet,
+                            )
+                            Text(
+                                beating?.toString() ?: if (here) "" else "…",
+                                Modifier.padding(start = 4.dp, end = 12.dp),
+                                color = palette.text,
+                                style = type(16.sp),
+                            )
+                        }
+                        Icon(
+                            Icons.Gear,
+                            stringResource(R.string.settings),
+                            Modifier.size(20.dp),
+                            // Something is missing there.
+                            if (missing) palette.sun else palette.quiet,
+                        )
+                    }
                 }
             }
         }
@@ -594,20 +626,21 @@ private fun WorkoutsPage(library: Library, list: ScalingLazyListState, open: (St
     }
 }
 
-/** What to do today: the plan, one's own workouts, or just going. One tap starts. */
+/**
+ * What to do today: the plan, intervals, one's own workouts, or just going. One tap starts.
+ *
+ * @param sport null shows what there is for every sport.
+ */
 @Composable
-fun ChooseScreen(library: Library, sport: Sport, onDone: () -> Unit) {
+fun ChooseScreen(library: Library, sport: Sport?, open: (String) -> Unit, onDone: () -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val settings by library.settings.data.collectAsState()
     var buzz by remember { mutableStateOf(settings.splitBuzz) }
     var voice by remember { mutableStateOf(settings.splitVoice) }
-    fun start(workout: PlannedWorkout?) {
-        ExerciseService.start(context, sport, workout, buzz, voice)
-        onDone()
-    }
     BackHandler { onDone() }
-    val usual = settings.usual(sport)
+    val usual = if (sport != null) settings.usual(sport) else settings.today()
+    val all = if (sport != null) settings.choices(sport) else SPORTS.flatMap(settings::choices)
     val list = rememberScalingLazyListState()
     ScreenScaffold(list) {
         ScalingLazyColumn(
@@ -616,45 +649,291 @@ fun ChooseScreen(library: Library, sport: Sport, onDone: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item { Small(stringResource(sport.label)) }
-            val all = settings.choices(sport)
-            for (workout in listOfNotNull(usual) + all.filter { it != usual }) item {
-                val first = workout == usual
+            item { Small(stringResource(sport?.label ?: R.string.follow)) }
+            fun follow(workout: PlannedWorkout) = item {
+                val steps = resources.summary(workout)
                 Wide(
                     workout.title,
-                    back = if (first) Color(0xFF1C626B) else palette.pale,
-                    below = resources.summary(workout),
+                    back = if (workout == usual) STRONG else palette.pale,
+                    below =
+                        if (sport != null) steps
+                        else stringResource(workout.sport.label) + ": " + steps,
                 ) {
-                    start(workout)
+                    ExerciseService.start(context, workout.sport, workout, buzz, voice)
+                    onDone()
                 }
             }
-            item { Wide(stringResource(R.string.just_go)) { start(null) } }
-            item {
-                Wide(
-                    stringResource(R.string.cues),
-                    below =
-                        stringResource(
-                            when {
-                                buzz && voice -> R.string.cues_both
-                                buzz -> R.string.cues_buzz
-                                voice -> R.string.cues_voice
-                                else -> R.string.cues_none
-                            }
-                        ),
-                ) {
-                    // Four states, one after the other.
-                    when {
-                        buzz && !voice -> voice = true
-                        buzz -> buzz = false
-                        voice -> voice = false
-                        else -> buzz = true
+            if (usual != null) follow(usual)
+            if (sport == null || sport in INTERVAL_SPORTS)
+                item {
+                    Wide(
+                        stringResource(R.string.intervals),
+                        back = if (sport == null && usual == null) STRONG else palette.pale,
+                        below = stringResource(R.string.intervals_hint),
+                    ) {
+                        open(INTERVALS + sport?.name.orEmpty())
                     }
+                }
+            for (workout in all) if (workout != usual) follow(workout)
+            if (sport != null)
+                item {
+                    Wide(stringResource(R.string.just_go)) {
+                        ExerciseService.start(context, sport, null, buzz, voice)
+                        onDone()
+                    }
+                }
+            item {
+                Cues(buzz, voice) { b, v ->
+                    buzz = b
+                    voice = v
                 }
             }
         }
     }
 }
 
+@Composable
+private fun Cues(buzz: Boolean, voice: Boolean, change: (Boolean, Boolean) -> Unit) =
+    Wide(
+        stringResource(R.string.cues),
+        below =
+            stringResource(
+                when {
+                    buzz && voice -> R.string.cues_both
+                    buzz -> R.string.cues_buzz
+                    voice -> R.string.cues_voice
+                    else -> R.string.cues_none
+                }
+            ),
+    ) {
+        // Four states, one after the other.
+        when {
+            buzz && !voice -> change(true, true)
+            buzz -> change(false, true)
+            voice -> change(false, false)
+            else -> change(true, false)
+        }
+    }
+
+/**
+ * Puts intervals together on the watch alone. The last ones of each sport are remembered, so the
+ * same again is one tap.
+ *
+ * @param given null lets one choose the sport here.
+ */
+@Composable
+fun IntervalsScreen(library: Library, given: Sport?, onBack: () -> Unit, onStarted: () -> Unit) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val memory = remember { context.getSharedPreferences("intervals", Context.MODE_PRIVATE) }
+    val settings by library.settings.data.collectAsState()
+    var sport by rememberSaveable { mutableStateOf(given ?: Sport.RUN) }
+    var value by
+        rememberSaveable(sport) {
+            mutableStateOf(memory.getString(sport.name, null)?.let(::intervalsOf) ?: Intervals())
+        }
+    var buzz by rememberSaveable { mutableStateOf(settings.splitBuzz) }
+    var voice by rememberSaveable { mutableStateOf(settings.splitVoice) }
+    val workout = PlannedWorkout(stringResource(R.string.intervals), sport, value.blocks())
+    BackHandler { onBack() }
+    val list = rememberScalingLazyListState()
+    ScreenScaffold(list) {
+        ScalingLazyColumn(
+            Modifier.fillMaxSize().background(palette.background),
+            state = list,
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item { Small(stringResource(R.string.intervals)) }
+            item {
+                Wide(
+                    stringResource(R.string.start),
+                    back = STRONG,
+                    below = resources.summary(workout),
+                ) {
+                    memory.edit { putString(sport.name, writeSteps(value.blocks())) }
+                    ExerciseService.start(context, sport, workout, buzz, voice)
+                    onStarted()
+                }
+            }
+            if (given == null)
+                item {
+                    Wide(stringResource(sport.label), below = stringResource(R.string.sport)) {
+                        sport = INTERVAL_SPORTS.after(sport)
+                    }
+                }
+            item {
+                Turn(stringResource(R.string.repeats), "${value.times} ×", value.times, 1, 1..40) {
+                    value = value.copy(times = it)
+                }
+            }
+            item {
+                Wide(
+                    stringResource(if (value.byMetres) R.string.by_metres else R.string.by_time),
+                    below = stringResource(R.string.measured_by),
+                ) {
+                    value = value.copy(byMetres = !value.byMetres)
+                }
+            }
+            item {
+                val each = stringResource(R.string.each)
+                val shown = resources.amount(value.work)
+                if (value.byMetres)
+                    Turn(each, shown, value.metres, metreStep(value.metres), 50..20_000) {
+                        value = value.copy(metres = it)
+                    }
+                else
+                    Turn(each, shown, value.seconds, timeStep(value.seconds), 15..7200) {
+                        value = value.copy(seconds = it)
+                    }
+            }
+            item {
+                val rest = value.restSeconds
+                Turn(
+                    stringResource(R.string.rest_between),
+                    Format.clock(rest * 1000L),
+                    rest,
+                    timeStep(rest),
+                    0..1200,
+                ) {
+                    value = value.copy(restSeconds = it)
+                }
+            }
+            item {
+                val minutes = value.warmUpMinutes
+                Turn(
+                    stringResource(R.string.warm_up),
+                    stringResource(R.string.minutes_short, minutes),
+                    minutes,
+                    5,
+                    0..60,
+                ) {
+                    value = value.copy(warmUpMinutes = it)
+                }
+            }
+            item {
+                val minutes = value.coolDownMinutes
+                Turn(
+                    stringResource(R.string.cool_down),
+                    stringResource(R.string.minutes_short, minutes),
+                    minutes,
+                    5,
+                    0..60,
+                ) {
+                    value = value.copy(coolDownMinutes = it)
+                }
+            }
+            item {
+                Wide(
+                    stringResource(
+                        when (value.aim) {
+                            Aim.NONE -> R.string.aim_none
+                            Aim.PACE -> R.string.aim_pace
+                            Aim.ZONE -> R.string.aim_zone
+                        }
+                    ),
+                    below = stringResource(R.string.aim),
+                ) {
+                    value = value.copy(aim = Aim.entries.after(value.aim))
+                }
+            }
+            if (value.aim == Aim.PACE)
+                item {
+                    val pace = value.pace
+                    Turn(
+                        stringResource(R.string.per_km),
+                        Format.clock(pace * 1000L),
+                        pace,
+                        5,
+                        150..900,
+                    ) {
+                        value = value.copy(pace = it)
+                    }
+                }
+            if (value.aim == Aim.ZONE)
+                item {
+                    Turn(stringResource(R.string.zone), "${value.zone}", value.zone, 1, 1..5) {
+                        value = value.copy(zone = it)
+                    }
+                }
+            item {
+                Cues(buzz, voice) { b, v ->
+                    buzz = b
+                    voice = v
+                }
+            }
+        }
+    }
+}
+
+private fun <T> List<T>.after(one: T): T = this[(indexOf(one) + 1) % size]
+
+/** A number between less and more. Holding a side goes on by itself. */
+@Composable
+private fun Turn(
+    label: String,
+    shown: String,
+    value: Int,
+    step: Int,
+    range: IntRange,
+    change: (Int) -> Unit,
+) =
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // To the next round number, so that 50 m more than 400 m does not lead to 550 m.
+        Side("−", stringResource(R.string.less, label)) {
+            change(((value - 1).floorDiv(step) * step).coerceIn(range))
+        }
+        Column(
+            Modifier.weight(1f).padding(horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(shown, color = palette.text, style = type(21.sp), textAlign = TextAlign.Center)
+            Small(label)
+        }
+        Side("+", stringResource(R.string.more, label)) {
+            change(((value.floorDiv(step) + 1) * step).coerceIn(range))
+        }
+    }
+
+@Composable
+private fun Side(sign: String, says: String, onStep: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    val pressed by touch.collectIsPressedAsState()
+    val step by rememberUpdatedState(onStep)
+    var held by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) {
+        if (!pressed) return@LaunchedEffect
+        held = false
+        delay(500)
+        held = true
+        while (true) {
+            step()
+            delay(130)
+        }
+    }
+    Box(
+        Modifier.size(48.dp)
+            .clip(CircleShape)
+            .background(palette.pale)
+            // Letting go after holding is no step more.
+            .clickable(touch, ripple(), role = Role.Button) { if (!held) step() }
+            .semantics { contentDescription = says },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            sign,
+            Modifier.clearAndSetSemantics {},
+            color = palette.text,
+            style = type(24.sp),
+        )
+    }
+}
+
+/** For the one that is most likely wanted. */
+private val STRONG = Color(0xFF1C626B)
+private val INTERVAL_SPORTS = SPORTS - Sport.STRENGTH
+
+const val INTERVALS = "intervals-"
 const val CHOOSE = "choose-"
 const val STRAP = "strap"
 const val SETTINGS = "settings"

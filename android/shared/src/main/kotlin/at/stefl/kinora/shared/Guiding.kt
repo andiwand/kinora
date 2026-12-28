@@ -1,6 +1,7 @@
 package at.stefl.kinora.shared
 
 import android.content.res.Resources
+import at.stefl.kinora.core.Intervals
 import at.stefl.kinora.core.PlanException
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Progress
@@ -10,6 +11,7 @@ import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.doneOf
 import at.stefl.kinora.core.paceText
+import at.stefl.kinora.core.readSteps
 import at.stefl.kinora.core.readWorkout
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -20,6 +22,14 @@ import kotlin.math.roundToInt
 fun workoutOf(line: String): PlannedWorkout? =
     try {
         readWorkout(line)
+    } catch (_: PlanException) {
+        null
+    }
+
+/** Intervals that were remembered as text, or null when a few numbers can't say them. */
+fun intervalsOf(text: String): Intervals? =
+    try {
+        Intervals.of(readSteps(text))
     } catch (_: PlanException) {
         null
     }
@@ -61,6 +71,10 @@ fun SettingsData.usual(
     leftOver(today, done)
         .firstOrNull { (day, w) -> day == today && w.sport == sport && w.steps.isNotEmpty() }
         ?.second ?: usualWorkout?.let(::workoutOf)?.takeIf { it.sport == sport }
+
+/** What the plan has for today, whatever the sport. */
+fun SettingsData.today(today: LocalDate = LocalDate.now()): PlannedWorkout? =
+    planned().firstOrNull { (day, w) -> day == today && w.steps.isNotEmpty() }?.second
 
 /** 800 m, 2 km, 90 s, 10 min. */
 fun Resources.amount(step: Step): String {

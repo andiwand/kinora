@@ -98,6 +98,10 @@ private fun WatchTheme(content: @Composable () -> Unit) {
     }
 }
 
+/** The sport behind the name of a page, or null when it is for all of them. */
+private fun sportIn(page: String, name: String): Sport? =
+    page.removePrefix(name).takeIf { it.isNotEmpty() }?.let(Sport::valueOf)
+
 @Composable
 private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
     val settings by library.settings.data.collectAsState()
@@ -128,10 +132,17 @@ private fun Kinora(library: Library, wish: MutableStateFlow<String?>) {
         asked == MainActivity.PAGE_WHY -> WhyScreen { wish.value = null }
         !settings.welcomed -> WelcomeScreen(library)
         page?.startsWith(CHOOSE) == true ->
-            ChooseScreen(library, Sport.valueOf(page!!.removePrefix(CHOOSE))) {
+            ChooseScreen(library, sportIn(page!!, CHOOSE), { page = it }) {
                 wish.value = MainActivity.PAGE_START
                 page = null
             }
+        page?.startsWith(INTERVALS) == true -> {
+            val sport = sportIn(page!!, INTERVALS)
+            IntervalsScreen(library, sport, { page = CHOOSE + sport?.name.orEmpty() }) {
+                wish.value = MainActivity.PAGE_START
+                page = null
+            }
+        }
         page == STRAP -> StrapScreen(library) { page = SETTINGS }
         page == SETTINGS ->
             SettingsScreen(library, { page = it }) {

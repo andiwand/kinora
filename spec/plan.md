@@ -60,6 +60,8 @@ Give it this, with your own words in the first line:
 
 - On the phone, intervals can be put together right before the start, from a few numbers (`Intervals.kt`). They become the same steps as
   a line of text. The last ones of each sport are remembered as text, and are only among one's own workouts, also on the watch, once they are saved.
+- **On the watch** the same numbers can be set, without the phone. It remembers the last ones of each sport itself and sends them nowhere; the workout carries
+  its steps along when it is recorded. The flag on the start page leads there and to everything one can follow, for all sports.
 - A saved workout opens as numbers again when these can say all of it, otherwise as text.
 - **Each step begins with a lap.** The recording keeps the workout in a line of its own (`w`), and the laps say which step it is. So a recording that was cut off
   goes on in the right step, and afterwards each step has its time, distance and pace beside what was wanted.

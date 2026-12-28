@@ -21,6 +21,8 @@ What changed for people who use Kinora, newest first.
 - The watch face moves while its screen is on: ships and boats pass, birds fly, the water of the Jet d'Eau rises and falls, and the Ferris wheel
   turns with its cabins upright. Under "Movement" you can let everything stand still.
 - When it snows, snow lies on the land of the watch face, and the lake freezes on a day of frost. Under "Snow and ice" you can have it always or never.
+- Set up intervals on the watch, without the phone: tap the flag below the sports. The plan of today and of this week and your own workouts are there too,
+  for all sports.
 - The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.
 - The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
 

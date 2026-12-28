@@ -10,6 +10,12 @@ enum class Aim {
     ZONE,
 }
 
+/** Fine steps for short times, coarse ones for long times. In seconds. */
+fun timeStep(seconds: Int): Int = if (seconds >= 180) 60 else 15
+
+/** The same for distances, in metres. */
+fun metreStep(metres: Int): Int = if (metres >= 2000) 500 else if (metres >= 400) 100 else 50
+
 /**
  * Intervals as a few numbers to turn up and down: a warm-up, the same hard part some times with a
  * rest behind each, and a cool-down. Everything else needs the text of spec/plan.md.

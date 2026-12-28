@@ -12,9 +12,8 @@ import androidx.compose.ui.unit.dp
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Aim
 import at.stefl.kinora.core.Intervals
-
-/** Fine steps for short times, coarse ones for long times. */
-private fun stepOf(seconds: Int) = if (seconds >= 180) 60 else 15
+import at.stefl.kinora.core.metreStep
+import at.stefl.kinora.core.timeStep
 
 /** The parts of intervals, to turn up and down. */
 @Composable
@@ -36,7 +35,7 @@ fun IntervalSteppers(value: Intervals, change: (Intervals) -> Unit) {
         Stepper(
             stringResource(R.string.each_metres),
             value.metres,
-            if (value.metres >= 2000) 500 else if (value.metres >= 400) 100 else 50,
+            metreStep(value.metres),
             50..20_000,
         ) {
             change(value.copy(metres = it))
@@ -45,7 +44,7 @@ fun IntervalSteppers(value: Intervals, change: (Intervals) -> Unit) {
         Stepper(
             stringResource(R.string.each_time),
             value.seconds,
-            stepOf(value.seconds),
+            timeStep(value.seconds),
             15..7200,
             Shape.CLOCK,
         ) {
@@ -54,7 +53,7 @@ fun IntervalSteppers(value: Intervals, change: (Intervals) -> Unit) {
     Stepper(
         stringResource(R.string.rest_between),
         value.restSeconds,
-        stepOf(value.restSeconds),
+        timeStep(value.restSeconds),
         0..1200,
         Shape.CLOCK,
     ) {

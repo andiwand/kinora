@@ -87,14 +87,12 @@ import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.R
 import at.stefl.kinora.RecordService
 import at.stefl.kinora.core.Intervals
-import at.stefl.kinora.core.PlanException
 import at.stefl.kinora.core.PlannedWorkout
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
 import at.stefl.kinora.core.StepKind
 import at.stefl.kinora.core.Target
 import at.stefl.kinora.core.placeOf
-import at.stefl.kinora.core.readSteps
 import at.stefl.kinora.core.sideOf
 import at.stefl.kinora.core.writeSteps
 import at.stefl.kinora.core.writeWorkout
@@ -118,6 +116,7 @@ import at.stefl.kinora.shared.drawLive
 import at.stefl.kinora.shared.drawWater
 import at.stefl.kinora.shared.fast
 import at.stefl.kinora.shared.icon
+import at.stefl.kinora.shared.intervalsOf
 import at.stefl.kinora.shared.label
 import at.stefl.kinora.shared.leftOf
 import at.stefl.kinora.shared.leftOver
@@ -414,13 +413,6 @@ fun SetupScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
 
 /** Stands for the intervals put together on this page. No line of a workout looks like it. */
 private const val INTERVALS = "intervals|"
-
-private fun intervalsOf(text: String): Intervals? =
-    try {
-        Intervals.of(readSteps(text))
-    } catch (_: PlanException) {
-        null
-    }
 
 /** Asks what to call the intervals. [usual] is taken when nothing is written. */
 @Composable
