@@ -81,6 +81,9 @@ Hold the face, then edit. It is one face with settings and not several faces, so
 - **In Vienna** the water is only the Danube Canal, and the numbers stand on the park at its near bank. So the sun and the moon have no glitter there, which would lie on the lawn.
 - **What moves** is drawn as a picture of its own (`m_*`), and its place is calculated from the second of the day, twelve pictures a second. It moves only while the screen is on.
   At rest and while the watch is locked nothing moves.
+- **The jet and the wheel** are 24 pictures each, twelve a second (`m_jet_*_01` and so on; the first has no number and is also the one that stands still). The water
+  flows in a round of two seconds, and a drop falls for three rounds. The wheel turns from one cabin to the next in that time, once round in half a minute, so its cabins can hang upright.
+  They start when the face appears and again with each minute: a face that was just chosen misses the first start, and would stand still until the screen was off once.
 
 ## What the picture means
 
@@ -107,6 +110,7 @@ Hold the face, then edit. It is one face with settings and not several faces, so
 
 The format draws neither vector drawables nor the light weight of a variable font. The sources are in
 `assets/watchface/`: SVG files, those of the lake and the moon written by `draw.py`, and a page for the digits. `render.sh` runs `draw.py` and makes the PNG files.
+The pictures of the jet and the wheel are drawn into `frames/`, which is not in the repository.
 
 ## Room for text
 

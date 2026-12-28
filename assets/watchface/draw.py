@@ -11,10 +11,14 @@ import random
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# The many pictures of what flows or turns. Only the PNG files of them are in the repository.
+MOVING = HERE / "frames"
 LAND = HERE / "../../android/shared/src/main/kotlin/at/stefl/kinora/shared/Land.kt"
 WATER = 265
 MOONS = 30
 MOON_RADIUS = 17
+# So many pictures of the jet and of the wheel, twelve a second. Same in watchface.xml.
+FRAMES = 24
 # How much of the light each layer of the shadow takes, and how much the earth lights the dark part.
 SHADE = 0.36
 EARTHSHINE = 0.16
@@ -586,46 +590,71 @@ def palm_crown(name):
     return picture(120, 120, out)
 
 
-def jet(name):
-    """The Jet d'Eau, 145 high. It leans with the wind, and its mist falls to the right."""
+# How many rounds of the pictures a drop of the jet falls: more is slower.
+FALL = 3
+
+
+def jet(name, frame=0):
+    """The Jet d'Eau, 145 high. The water shoots up in its column, and falls to the right as drops and mist.
+
+    After [FRAMES] pictures it begins again. A drop falls for [FALL] rounds, so there are as many of each, evenly apart."""
     colour = {NIGHT: "CFE6F2", DAY: "FFFFFF", WARM: "FFEBD6"}[name]
+    now = frame / FRAMES
+    wave = 2 * math.pi * now
     defs = (
-        gradient("up", [(0, colour), (1, colour)], 4, 146, (0.35, 0.95))
-        + gradient("fall", [(0, colour), (0.55, colour), (1, colour)], 6, 140, (0.5, 0.26, 0.05))
+        gradient("up", [(0, colour), (1, colour)], 4, 146, (0.3, 0.85))
+        + gradient("fall", [(0, colour), (0.55, colour), (1, colour)], 6, 140, (0.42, 0.2, 0.04))
         + soft("spray", colour, 0.5)
+        + '<clipPath id="column"><path d="M22.6,146L20.2,44C19.8,26 19.6,12 21.6,4C24.6,8 26,24 26,44L25.4,146Z"/></clipPath>'
+    )
+    # Thicker water in the column, six times as it goes up.
+    surges = "".join(
+        f'<ellipse cx="23" cy="{146 - 24 * (i + now):.1f}" rx="3.4" ry="7" fill="url(#spray)"/>' for i in range(-1, 7)
     )
     pick = random.Random(5)
-    drops = "".join(
-        f'<circle cx="{24 + 22 * t + pick.uniform(-4, 5):.1f}" cy="{12 + 108 * t ** 1.4 + pick.uniform(-6, 6):.1f}" '
-        f'r="{pick.uniform(0.5, 1.2):.2f}" fill="#{colour}" fill-opacity="{0.75 - 0.6 * t:.2f}"/>'
-        for t in (pick.random() for _ in range(46))
-    )
+    drops, mist = "", ""
+    for i in range(30):
+        start, aside, size, late = pick.random(), pick.uniform(-1, 1), pick.uniform(0.5, 1.25), pick.uniform(-4, 4)
+        for part in range(FALL):
+            t = (start + (part + now) / FALL) % 1
+            x = 23 + (6 + 17 * t) * t ** 0.5 + aside * (2 + 8 * t)
+            y = 7 + 134 * t ** 1.6 + late * t
+            fade = min(1, t * 8) * min(1, (1 - t) * 6)
+            drops += f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{size:.2f}" fill="#{colour}" fill-opacity="{(0.85 - 0.45 * t) * fade:.2f}"/>'
+            if i % 6 == 0:
+                mist += f'<ellipse cx="{min(x, 49):.1f}" cy="{y:.1f}" rx="{4 + 6 * t:.1f}" ry="{8 + 9 * t:.1f}" fill="url(#spray)" fill-opacity="{0.6 * fade:.2f}"/>'
+    crown = [(24, 12 + 1.2 * math.sin(wave), 9 + 0.8 * math.cos(wave), 9, 0.7)]
+    foot = [(27, 145, 18 + 1.6 * math.sin(wave), 4.6 + 0.5 * math.cos(wave), 1)]
     return picture(
         60, 150,
-        shape("M21,7C31,3 41,18 45,48C48,76 50,108 51,141C42,143 33,143 24,144C24,96 25,46 21,7Z", "url(#fall)")
+        shape("M21,7C31,3 41,18 45,48C48,76 50,108 51,141C42,143 33,143 24,144C24,96 25,46 21,7Z", "url(#fall)") + mist
         + shape("M22.6,146L20.2,44C19.8,26 19.6,12 21.6,4C24.6,8 26,24 26,44L25.4,146Z", "url(#up)")
-        + drops + ellipses([(27, 145, 18, 4.6, 1), (24, 12, 9, 9, 0.7)], "url(#spray)"),
+        + f'<g clip-path="url(#column)">{surges}</g>'
+        + drops + ellipses(foot + crown, "url(#spray)"),
         defs,
     )
 
 
 WHEEL = 32
+CABINS = 15
 
 
-def wheel(name):
-    """The Riesenrad around 40, 40. The face turns it, so everything on it looks the same all round."""
+def wheel(name, frame=0):
+    """The Riesenrad around 40, 40. Its cabins always hang upright.
+
+    [FRAMES] pictures turn it from one cabin to the next, and then it looks as at the beginning."""
     c = CITY[name]
     out = (
         f'<circle cx="40" cy="40" r="{WHEEL - 1.5}" fill="none" stroke="{c["iron"]}" stroke-width="1.7"/>'
         f'<circle cx="40" cy="40" r="{WHEEL - 5.5}" fill="none" stroke="{c["iron"]}" stroke-width="0.8"/>'
     )
-    for i in range(15):
-        turn = 2 * math.pi * i / 15
+    for i in range(CABINS):
+        turn = 2 * math.pi * (i + frame / FRAMES) / CABINS
         x, y = math.cos(turn), math.sin(turn)
         out += outline(f"M40,40L{40 + (WHEEL - 1.5) * x:.2f},{40 + (WHEEL - 1.5) * y:.2f}", c["iron"], 0.55, 0.8)
         out += (
-            f'<rect x="-2.9" y="-2.3" width="5.8" height="4.6" rx="1.3" fill="{c["cabin"]}" '
-            f'transform="translate({40 + (WHEEL + 1.4) * x:.2f} {40 + (WHEEL + 1.4) * y:.2f}) rotate({24 * i + 90})"/>'
+            f'<rect x="{40 + (WHEEL + 1.4) * x - 2.9:.2f}" y="{40 + (WHEEL + 1.4) * y - 2.3:.2f}" width="5.8" height="4.6" rx="1.3" '
+            f'fill="{c["cabin"]}"/>'
         )
         if c["lights"]:
             out += f'<circle cx="{40 + (WHEEL - 5.5) * x:.2f}" cy="{40 + (WHEEL - 5.5) * y:.2f}" r="0.9" fill="#FFD38A"/>'
@@ -1091,6 +1120,9 @@ def kotlin():
 
 
 def main():
+    MOVING.mkdir(exist_ok=True)
+    for old in MOVING.glob("*.svg"):
+        old.unlink()
     for name in SKIES:
         (HERE / f"sky_{name}.svg").write_text(sky(name))
     for name in LIGHT:
@@ -1107,6 +1139,10 @@ def main():
         moving = dict(ship=ship, sail=sailing_boat, steamer=steamer, barge=river_boat, surf=surf, palm=palm_crown, jet=jet, wheel=wheel)
         for thing, draw in moving.items():
             (HERE / f"m_{thing}_{name}.svg").write_text(draw(name))
+        # The first one is the picture above, which also stands for it when nothing moves.
+        for i in range(1, FRAMES):
+            for thing, draw in (("jet", jet), ("wheel", wheel)):
+                (MOVING / f"m_{thing}_{name}_{i:02}.svg").write_text(draw(name, i))
     (HERE / "beach_lights.svg").write_text(camp_fire())
     (HERE / "geneva_lights.svg").write_text(lights([(410.5, 241.8, 14, 11, 1), (347, 240, 30, 16, 0.6), (52, 262, 26, 8, 0.8)]))
     (HERE / "vienna_lights.svg").write_text(lights([(66, 226, 22, 46, 0.6), (221, 244, 34, 22, 0.8), (384, 256, 34, 14, 0.8)] + [(x, 285, 11, 10, 0.9) for x in LAMPS]))

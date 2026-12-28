@@ -8,9 +8,10 @@ out=../../android/watchface/src/main/res/drawable-nodpi
 chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 mkdir -p "$out"
 python3 draw.py
-rm -f "$out"/moon_*.png
-for svg in *.svg; do
-    rsvg-convert "$svg" -o "$out/${svg%.svg}.png"
+rm -f "$out"/moon_*.png "$out"/m_jet_*_[0-9]*.png "$out"/m_wheel_*_[0-9]*.png
+for svg in *.svg frames/*.svg; do
+    name=$(basename "$svg" .svg)
+    rsvg-convert "$svg" -o "$out/$name.png"
 done
 # Digit, name, width. The width is the one of the font, 6 pixels tighter. Same in watchface.xml.
 while read -r digit name width; do
