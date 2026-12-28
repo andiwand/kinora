@@ -727,22 +727,44 @@ CITY = {
                wall=("#C99C80", "#D9AC8C", "#B08871"), roof="#7A5149", stone="#C39C84", shade="#8C7068", copper="#6E8A80", tile=("#D9A24E", "#6F6A5C"), windows=0.7),
 }
 
-# From the Rade one sees the Mont Blanc over the Môle, between the Voirons and the Salève.
+# The view of Mont Blanc from Geneva, drawn after photos. The needles are on the left. Then the massif rises in three steps to
+# the summit on the right, and the long Salève cuts in front of its foot.
 ALPS = (
-    "M40,265L58,250L70,246L80,238L87,241L96,232L103,236L111,227.6L116,232L124,223L129,227.6L136,217.6L140,222.4L146,214.4"
-    "L151,220L157,211L161.4,217.4L168,207.6L172.6,214L180,209L188,211.4L197,206C205,202.6 212,200 221,199.2C230,198.8 237,201.6 243,206.4"
-    "L252,209.4L259,216L268,213.6L277,221L287,219.4L296,226L305,224.4L315,231L326,229.4L338,236L350,235L364,242L380,246L400,265Z"
+    "M17.5,240.1L25.1,236.4L30.4,237.7L35.5,233.5L41.2,236.6L49.8,237.7L57.4,234.7L63.1,237.3L72.6,236.1L80.2,235.4"
+    "L84.9,233.1L88.7,235.4L92,238.3L95,235.4L98.8,227.8L102.6,224.2L105.8,226.9L108.7,226.4L114,231.2L116.7,228.3"
+    "L125.8,227.8L130,228.5L137.2,227.4L143.8,229.2L148.6,230.1L155.2,230.6L160,228.2L165.3,225.4L171.4,227.8L175.2,230.1"
+    "L183.7,231.2L192.3,231.2L195.5,228.8L200.3,222.1L205.6,219.3L211.7,217.4L216,219.8L220.8,221.1L228.4,221.1L233.1,217.4"
+    "L235,215.5L238.8,215.5L242.6,212.6L247.4,214.9L255.9,215.9L262.2,216L263.7,213L267.3,212.1L271.1,212.1L275.9,208.8"
+    "L281.6,206L285,205L289.2,207.3L294.9,210.2L301.5,212.2L307.2,214.5L311.6,219.8L315.8,220.2L323.2,217.1L327.2,219.5"
+    "L331.9,224L342.4,265H8Z"
 )
+# The sides away from the light.
 ALPS_SHADE = (
-    "M96,232L103,236L106,246L98,243ZM111,227.6L116,232L119,243L110,238ZM124,223L129,227.6L131,240L122,234ZM136,217.6L140,222.4L143,237L134,229Z"
-    "M146,214.4L151,220L154,234L145,227ZM157,211L161.4,217.4L166,232L156,224ZM168,207.6L172.6,214L179,229L168,221ZM197,206L194,214L202,221L196,232L187,221L188,211.4Z"
-    "M221,199.2L226,207L220,214L230,222L227,231L240,235L252,242L247,228L255,223L246,217L243,206.4C237,201.6 230,198.8 221,199.2Z"
-    "M268,213.6L266,222L276,232L284,240L281,228L277,221ZM296,226L297,235L308,241L305,232ZM326,229.4L327,237L340,242L338,236Z"
+    "M102.6,224.2L105.8,226.9L108.7,226.4L114,231.2L112.5,236.4L109.1,232.5L107.9,238.3L104.9,231.6L103.4,235.4L101.8,228.8"
+    "ZM84.9,233.1L88.7,235.4L92,238.3L89.7,240.1L86.6,237.7ZM116.7,228.3L119.3,228.2L120.8,233.5L124.3,236.4L120.1,235.4"
+    "L117.8,238.3L115.5,232.5ZM137.2,227.4L143.8,229.2L145.7,234.5L141.4,232.5L139.5,236.4L137.2,231.6ZM165.3,225.4"
+    "L171.4,227.8L175.2,230.1L177.5,234.7L172.9,232.3L170.6,236.4L166.8,231.2L163.8,234.7L164.2,229ZM211.7,217.4L216,219.8"
+    "L220.8,221.1L222.3,227.8L220.4,233.5L217.4,228.8L215.5,233.9L213.2,227.8L214.3,223ZM200.3,222.1L203.7,220.6"
+    "L201.8,225.9L203.3,231.2L199.1,228.8L196.5,231.6L197.2,226.9ZM242.6,212.6L247.4,214.9L248.1,218.3L245.1,219.8L247,224"
+    "L243.2,222.1L240.9,227.8L237.9,223L240.9,218.7ZM235,215.5L238.8,215.5L237.1,219.8L238.3,224L234.5,222.1L232.2,218.7Z"
+    "M285,205L289.2,207.3L294.9,210.2L301.5,212.2L307.2,214.5L311.6,219.8L306.3,218.7L302.9,220.6L298.7,216.4L295.3,218.7"
+    "L291.5,213.3L288.4,213L286.9,209.2ZM263.7,213L267.3,212.1L269,214.9L266.4,217.1L263,216.4ZM323.2,217.1L327.2,219.5"
+    "L331.9,224L327.2,224.4L324.5,220.9Z"
 )
-VOIRONS = "M0,265V236C18,229 38,227 58,231C82,236 100,243 124,250C142,255 156,258 170,265Z"
-MOLE = "M124,265C146,259 160,250 172,243.4C178,240 183,240.4 188,243.6C204,253 226,259 250,265Z"
-SALEVE = "M262,265C276,255 288,246 300,238L322,231L352,227.4L388,225L420,226.6L450,231V265Z"
-STRATA = "M304,241L330,235L360,232L392,230.4L424,232L450,236M296,247L326,241.6L358,239L392,237.6L426,239M322,231L318,239M352,227.4L349,236M388,225L390,234M420,226.6L424,236"
+# The bare bands of rock below the snow, and the woods at the foot.
+ALPS_ROCK = (
+    "M149.5,248.3L160,244.9L171.4,241.5L183.7,238.5L194.2,237.7L203.7,235L213.2,233.1L219.8,233.9L225.5,237.7L232.2,239.6"
+    "L239.8,234.7L247.4,229L256.9,226.6L268.3,224.4L280.6,222.8L285.4,224L275.9,227.1L266.4,230.1L257.8,234.7L251.2,239.6"
+    "L247.4,247.2L243.6,254.4L213.2,265.8L137.2,265.8Z"
+)
+FOOTHILLS = (
+    "M144.8,251.5L160,247.2L175.2,246.4L186.6,249.1L196.1,247.2L205.6,249.9L217,247.2L226.5,249.9L236,243L243.6,239.6"
+    "L251.2,238L258.8,239.2L270.2,244.9L270.2,265.8L137.2,265.8Z"
+)
+VOIRONS = "M0,265V237C14,231.6 32,231 48,235.4C66,241 84,249.4 104,255C116,258.4 126,261 136,265Z"
+PETIT_SALEVE = "M62,265C84,256 100,249 114,243C122,239.6 132,237.4 141,240C154,244 168,254 190,265Z"
+SALEVE = "M196,265C212,259 226,252 242,245C262,236 282,229.4 304,224.8C324,221 344,220.4 362,219.6L392,217.6L420,218.4L450,217V265Z"
+STRATA = "M232,253C254,243 280,235.4 306,231.6L330,229M244,255.6C266,247.4 290,241.4 318,238M362,227L392,225L420,226.2L450,225M366,234.6L396,232.4L424,234L450,232.8M108,250L130,246.4L150,248"
 
 VIENNA_WOODS = "M0,265V240C22,233 48,231 72,236C96,241 112,238 134,232C158,226 180,229 202,236C228,244 252,240 276,235C304,229 332,234 356,240C386,247 420,241 450,236V265Z"
 NEARER_WOODS = "M0,265V250C30,245 62,247 96,250C140,254 176,247 214,248C260,249 300,254 340,250C380,246 420,248 450,250V265Z"
@@ -791,7 +813,7 @@ def trees(places, seed, colour, cap=None):
     return out
 
 
-def city_on_water(name, c, defs, behind, front, night_glow=()):
+def city_on_water(name, c, defs, behind, front, night_glow=(), near=""):
     """The city, once more upside down in the water, and what lights there are on it."""
     defs += (
         gradient("water", c["water"], WATER, 450)
@@ -809,7 +831,7 @@ def city_on_water(name, c, defs, behind, front, night_glow=()):
     for x in night_glow:
         for i, half in enumerate((3, 2.2, 3, 1.6)):
             body += outline(f"M{x - half},{269 + 4 * i}H{x + half}", "#FFC46B", 1.2, round(0.5 - 0.11 * i, 2))
-    return svg(450, defs, body)
+    return svg(450, defs, body + near)
 
 
 def geneva(name, snowy=False):
@@ -818,17 +840,18 @@ def geneva(name, snowy=False):
     snow = {NIGHT: ("8FB0BC", "5F8491"), DAY: ("FFFFFF", "D6EAEC"), WARM: ("FFE9D2", "E8B494")}[name]
     shade = {NIGHT: "#3C5E6A", DAY: "#8DB9C4", WARM: "#A98482"}[name]
     defs = (
-        gradient("alps", [(0, snow[0]), (0.45, snow[1]), (1, c["far"][0])], 199, 262)
+        gradient("alps", [(0, snow[0]), (0.5, snow[1]), (1, c["far"][0])], 197, 264)
         + gradient("far", list(zip((0, 1), c["far"])), 222, WATER)
         + gradient("mid", list(zip((0, 1), c["mid"])), 225, WATER)
     )
     behind = (
-        shape(ALPS, "url(#alps)") + shape(ALPS_SHADE, shade, 0.5)
-        + shape(MOLE, "url(#mid)", 0.85) + shape(VOIRONS, "url(#mid)", 0.95) + shape(SALEVE, "url(#mid)")
+        shape(ALPS, "url(#alps)") + shape(ALPS_ROCK, shade, 0.45) + shape(ALPS_SHADE, shade, 0.62)
+        + shape(FOOTHILLS, "url(#far)", 0.8)
+        + shape(VOIRONS, "url(#mid)", 0.85) + shape(PETIT_SALEVE, "url(#mid)", 0.95) + shape(SALEVE, "url(#mid)")
         + outline(STRATA, "#" + c["lit"][0], 1.1, c["lit"][1])
     )
     if snowy:
-        behind += shape("M172,243.4C178,240 183,240.4 188,243.6L194,247.4L186,246L180,248.6L174,246L166,247Z", c["cap"], 0.9)
+        behind += shape("M114,243C122,239.6 132,237.4 141,240L152,244.6L143,244L136,246.6L128,244L120,246L108,246Z", c["cap"], 0.9)
     green = "#" + {NIGHT: "0F2C32", DAY: "3C7F6C", WARM: "33504C"}[name]
     stone, dark, copper = c["stone"], c["shade"], c["copper"]
     cap = c["cap"] if snowy else copper
@@ -857,12 +880,41 @@ STEFFL = "M66,150L67.4,170L69.8,172L70.4,190L72.8,193L73.4,214L75.6,217V265H56.4
 STEFFL_LINES = "M60.6,265V196M66,265V176M71.4,265V196M58.6,214H73.4M59.2,193H72.8M56.4,236H75.6"
 
 
+# The numbers stand on the park, so it is never brighter than the water of the other places.
+PARK = {
+    NIGHT: dict(lawn=("12353A", "0D272D", "07171C"), white=("2F525D", "17363F", "07171C"), tree="#0A2329", trunk="#081A1F", path=0.05),
+    DAY: dict(lawn=("3A8168", "1F5B52", "0A262B"), white=("6E9CA6", "2B5C66", "0A262B"), tree="#285F50", trunk="#4A4A40", path=0.1),
+    WARM: dict(lawn=("4C6553", "28443F", "0B1F24"), white=("A48A80", "4A5355", "0B1F24"), tree="#2A433E", trunk="#2B302E", path=0.08),
+}
+LAMPS = (60, 165, 285, 390)
+
+
+def park(name, c, snowy):
+    """The near bank of the Danube Canal: a quay, lamps, a lawn with a path, and old trees at both sides."""
+    p = PARK[name]
+    lawn = p["white"] if snowy else p["lawn"]
+    out = shape("M0,283.4C130,281.4 320,281.4 450,283.4V291H0Z", c["shade"]) + outline("M0,283.4C130,281.4 320,281.4 450,283.4", c["cap"] if snowy else c["stone"], 1.8)
+    out += shape("M0,288C130,286 320,286 450,288V450H0Z", "url(#lawn)")
+    out += shape("M232,286.6H246C250,300 226,318 214,342C200,372 214,410 236,450H150C140,410 152,366 182,336C206,312 236,302 232,286.6Z", "#FFFFFF", p["path"])
+    for x in LAMPS:
+        out += outline(f"M{x},306V287M{x - 2.4},306H{x + 2.4}", c["iron"], 1.2)
+        out += shape(f"M{x - 1.9},287.4L{x - 2.6},282.4H{x + 2.6}L{x + 1.9},287.4Z", c["glow"] if c["lights"] else c["white"]) + shape(f"M{x - 3.1},282.4L{x},279.8L{x + 3.1},282.4Z", c["iron"])
+    for x, y, r in ((7, 280, 15), (27, 289, 9.5), (443, 280, 15), (422, 289, 9.5)):
+        out += shape(f"M{x - r * 0.1:.1f},{y}H{x + r * 0.1:.1f}V{y + r * 1.5:.1f}H{x - r * 0.1:.1f}Z", p["trunk"])
+        for dx, dy, part in ((-0.55, 0.25, 0.62), (0.55, 0.25, 0.62), (0, -0.3, 0.78), (0, 0.35, 0.7)):
+            out += f'<circle cx="{x + dx * r:.1f}" cy="{y + dy * r:.1f}" r="{part * r:.1f}" fill="{p["tree"]}"/>'
+        if snowy:
+            out += f'<ellipse cx="{x}" cy="{y - r * 0.72:.1f}" rx="{r * 0.62:.1f}" ry="{r * 0.3:.1f}" fill="{c["cap"]}"/>'
+    return out
+
+
 def vienna(name, snowy=False):
     c = LIGHT[name] | (SNOWY[name] if snowy else {}) | CITY[name]
     c["cap"] = "#" + SNOWY[name]["cap"]
     defs = (
         gradient("far", list(zip((0, 1), c["far"])), 226, WATER)
         + gradient("mid", list(zip((0, 1), c["mid"])), 244, WATER)
+        + gradient("lawn", list(zip((0, 0.3, 1), PARK[name]["white" if snowy else "lawn"])), 286, 450)
     )
     stone, dark, copper, iron = c["stone"], c["shade"], c["copper"], c["iron"]
     cap = c["cap"] if snowy else copper
@@ -899,15 +951,16 @@ def vienna(name, snowy=False):
         + trees(((342, 432, 5.6), (4, 50, 3.6), (130, 194, 3.4)), 9, green, c["cap"] if snowy else None)
         + shape("M0,266V262.8H450V266Z", c["cap"] if snowy else dark)
     )
-    return city_on_water(name, c, defs, behind, front, (66, 150, 221, 290, 384) if c["lights"] else ())
+    return city_on_water(name, c, defs, behind, front, (66, 150, 221, 290, 384) if c["lights"] else (), park(name, c, snowy))
 
 
 def resting_geneva():
     line = "#63B3B1"
-    ridge = ALPS.replace("M96,265L", "M").replace("L350,265Z", "")
+    ridge = ALPS[:ALPS.index("L342.4,265")]
     return svg(
         450, "",
         outline(ridge, line, 1.6, 0.75) + outline("M20,265H430M70,275H380", line, 1.3, 0.35)
+        + outline("M210,259C226,252 242,245 262,236.6C282,229.4 304,224.8 329,221.6M366,219.4L392,217.6L420,218.4L444,217.4", line, 1.3, 0.45)
         + outline("M52,264V122C60,120 72,140 77,172C80,200 81,230 82,258", "#CFE6F2", 1.5, 0.75)
         + outline("M331,265V229.6H338.6V265M355,265V229.6H362.6V265M344.4,240L347.2,214L350,240M338.6,240H355", line, 1.3, 0.75),
     )
@@ -1056,7 +1109,7 @@ def main():
             (HERE / f"m_{thing}_{name}.svg").write_text(draw(name))
     (HERE / "beach_lights.svg").write_text(camp_fire())
     (HERE / "geneva_lights.svg").write_text(lights([(410.5, 241.8, 14, 11, 1), (347, 240, 30, 16, 0.6), (52, 262, 26, 8, 0.8)]))
-    (HERE / "vienna_lights.svg").write_text(lights([(66, 226, 22, 46, 0.6), (221, 244, 34, 22, 0.8), (384, 256, 34, 14, 0.8)]))
+    (HERE / "vienna_lights.svg").write_text(lights([(66, 226, 22, 46, 0.6), (221, 244, 34, 22, 0.8), (384, 256, 34, 14, 0.8)] + [(x, 285, 11, 10, 0.9) for x in LAMPS]))
     (HERE / "m_gull.svg").write_text(gull())
     (HERE / "m_boat.svg").write_text(rowing_boat())
     (HERE / "boat.svg").write_text(boat())

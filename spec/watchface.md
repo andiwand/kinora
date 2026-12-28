@@ -78,6 +78,7 @@ Hold the face, then edit. It is one face with settings and not several faces, so
 - **Clouds** come with clouds, rain and snow everywhere but at the lake, and high waves at the coast and the beach with wind, heavy rain and storms.
 - **Lights are pictures of their own** (`*_lights`), on from dusk to dawn: the tower, the camp fire, the windows of the towns. In the picture of the night they would shine
   through the one of the day.
+- **In Vienna** the water is only the Danube Canal, and the numbers stand on the park at its near bank. So the sun and the moon have no glitter there, which would lie on the lawn.
 - **What moves** is drawn as a picture of its own (`m_*`), and its place is calculated from the second of the day, twelve pictures a second. It moves only while the screen is on.
   At rest and while the watch is locked nothing moves.
 

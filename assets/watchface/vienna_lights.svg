@@ -1,4 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="450" height="450" viewBox="0 0 450 450">
   <defs><radialGradient id="lamp"><stop offset="0" stop-color="#FFC46B" stop-opacity="0.55"/><stop offset="0.5" stop-color="#FFC46B" stop-opacity="0.303"/><stop offset="1" stop-color="#FFC46B" stop-opacity="0"/></radialGradient></defs>
-  <ellipse cx="66" cy="226" rx="22" ry="46" fill="url(#lamp)" fill-opacity="0.6"/><ellipse cx="221" cy="244" rx="34" ry="22" fill="url(#lamp)" fill-opacity="0.8"/><ellipse cx="384" cy="256" rx="34" ry="14" fill="url(#lamp)" fill-opacity="0.8"/>
+  <ellipse cx="66" cy="226" rx="22" ry="46" fill="url(#lamp)" fill-opacity="0.6"/><ellipse cx="221" cy="244" rx="34" ry="22" fill="url(#lamp)" fill-opacity="0.8"/><ellipse cx="384" cy="256" rx="34" ry="14" fill="url(#lamp)" fill-opacity="0.8"/><ellipse cx="60" cy="285" rx="11" ry="10" fill="url(#lamp)" fill-opacity="0.9"/><ellipse cx="165" cy="285" rx="11" ry="10" fill="url(#lamp)" fill-opacity="0.9"/><ellipse cx="285" cy="285" rx="11" ry="10" fill="url(#lamp)" fill-opacity="0.9"/><ellipse cx="390" cy="285" rx="11" ry="10" fill="url(#lamp)" fill-opacity="0.9"/>
 </svg>
