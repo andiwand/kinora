@@ -8,7 +8,7 @@ out=../../android/watchface/src/main/res/drawable-nodpi
 chrome="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 mkdir -p "$out"
 python3 draw.py
-rm -f "$out"/moon_*.png "$out"/m_jet_*_[0-9]*.png "$out"/m_wheel_*_[0-9]*.png
+rm -f "$out"/moon_*.png "$out"/m_jet_*_[0-9]*.png "$out"/m_wheel_*_[0-9]*.png "$out"/m_fire_[0-9]*.png
 for svg in *.svg frames/*.svg; do
     name=$(basename "$svg" .svg)
     rsvg-convert "$svg" -o "$out/$name.png"

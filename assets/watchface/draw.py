@@ -17,7 +17,7 @@ LAND = HERE / "../../android/shared/src/main/kotlin/at/stefl/kinora/shared/Land.
 WATER = 265
 MOONS = 30
 MOON_RADIUS = 17
-# So many pictures of the jet and of the wheel, twelve a second. Same in watchface.xml.
+# So many pictures of the jet, of the wheel and of the camp fire, twelve a second. Same in watchface.xml.
 FRAMES = 24
 # How much of the light each layer of the shadow takes, and how much the earth lights the dark part.
 SHADE = 0.36
@@ -455,6 +455,34 @@ def beam():
     )
 
 
+# What turns: the light goes round once in twelve seconds. watchface.xml makes the beam narrow, and mirrors it to the right.
+
+def turning_beam():
+    """The beam to the left, 184 x 48, with the lamp in the middle of its right edge."""
+    return picture(
+        184, 48, shape("M396,195.4L215,176V218L396,198.4Z", "url(#left)"),
+        '<linearGradient id="left" gradientUnits="userSpaceOnUse" x1="396" x2="215" y1="0" y2="0">'
+        '<stop offset="0" stop-color="#FFE3A8" stop-opacity="0.42"/>'
+        '<stop offset="1" stop-color="#FFE3A8" stop-opacity="0"/></linearGradient>',
+        left=212, top=173,
+    )
+
+
+def coast_lamps():
+    """The lights of the coast that stay: the lamp of the tower and the window of the cottage."""
+    return picture(72, 60, ellipses([(396, 197, 17, 15, 1), (423.5, 238, 9, 7, 0.7)], "url(#lamp)"), soft("lamp", "FFD38A", 0.75), left=372, top=180)
+
+
+def flash():
+    """The lamp while its beam points at us."""
+    return picture(96, 96, ellipses([(48, 48, 46, 46, 0.75), (48, 48, 15, 15, 1)], "url(#lamp)"), soft("lamp", "FFF1CF", 0.8))
+
+
+def ship_light():
+    """The lantern of the two-master, which sails with it."""
+    return picture(72, 46, ellipses([(128, 254, 5, 4, 0.7)], "url(#lamp)"), soft("lamp", "FFD38A", 0.75), left=74, top=225)
+
+
 def heavy_clouds():
     return svg(450, soft("heavy", "3A5964", 1), ellipses(HEAVY, "url(#heavy)"))
 
@@ -465,6 +493,11 @@ def rough_sea():
         (266, 9, 14, 6, 0.95), (273, 8, 18, 8, 0.85), (283, 7, 23, 10, 0.55), (412, 5, 32, 11, 0.16),
     )
     return svg(450, "", crests(rows, 11, "EAF5F6", 0.75, 1.9))
+
+
+def rough_beach():
+    """The same between the horizon and the sand of the beach."""
+    return svg(450, "", crests(((243, 9, 12, 4, 0.8), (251, 8, 17, 6, 0.9), (262, 7, 22, 8, 0.8)), 11, "EAF5F6", 0.75, 1.8))
 
 
 # ---- What moves. The face shifts these pictures, so the land behind them has none of it. ----
@@ -559,15 +592,19 @@ def river_boat(name):
     )
 
 
+# The edge of the sea on the beach. It goes further than the face, because the foam runs to and fro.
+SURF_LINE = "M-24,269C10,267 44,272 84,279C126,286 160,281 204,285C250,289.4 292,283.6 336,279C384,274 424,266 474,269"
+
+
 def surf(name):
-    """The edge of the sea on the sand. It is wider than the face, because it runs to and fro."""
+    """The last wave on the sand, and a fainter one that comes behind it."""
     foam = COAST[name]["foam"]
-    line = "M-14,275.5C20,279 46,273 78,275C108,277 128,272.5 158,269.6M476,277C446,280 414,275 384,275.6C352,276 332,272 300,269.4"
+    strong = min(1, foam[1] + 0.35)
     return picture(
-        490, 20,
-        outline(line, "#" + foam[0], 2.4, min(1, foam[1] + 0.35))
-        + outline(line, "#" + foam[0], 6, foam[1] * 0.4),
-        left=-20, top=265,
+        490, 44,
+        f'<g transform="translate(0 -9)">{outline(SURF_LINE, "#" + foam[0], 1.3, round(strong * 0.45, 2))}</g>'
+        + outline(SURF_LINE, "#" + foam[0], 6, round(foam[1] * 0.45, 2)) + outline(SURF_LINE, "#" + foam[0], 2.4, strong),
+        left=-20, top=250,
     )
 
 
@@ -665,58 +702,79 @@ def wheel(name, frame=0):
 # ---- The beach ----
 
 BEACH = {
-    NIGHT: dict(sand=("4A5A5E", "2C4046"), wet="223840", bush="0C242A", trunk="#14292E", leaf=("#0E2E31", "#153A3B"),
+    NIGHT: dict(sand=[(0, "5A696B"), (0.12, "435458"), (0.3, "283A40"), (1, "0A161A")], wet="223840", trunk="#14292E", leaf=("#0E2E31", "#153A3B"),
                 cloth=("#6E4A4C", "#93A3A7"), wood="#1A3036"),
-    DAY: dict(sand=("F6E3B8", "E6C287"), wet="C39B68", bush="2F7A68", trunk="#7A5A40", leaf=("#1F6B57", "#2F8A6A"),
+    DAY: dict(sand=[(0, "F6E3B8"), (0.1, "E2BF88"), (0.2, "A98458"), (0.36, "705138"), (0.65, "473325"), (1, "231A15")], wet="B08A5A", trunk="#7A5A40", leaf=("#1F6B57", "#2F8A6A"),
               cloth=("#E0604A", "#FFF8EC"), wood="#8A6444"),
-    WARM: dict(sand=("F3C592", "C88F64"), wet="8F6A56", bush="2C4A48", trunk="#3B3434", leaf=("#20403F", "#2C504A"),
+    WARM: dict(sand=[(0, "EDBB8A"), (0.1, "C08A64"), (0.2, "85604B"), (0.36, "553E36"), (0.65, "35292A"), (1, "181517")], wet="7D5A4A", trunk="#3B3434", leaf=("#20403F", "#2C504A"),
                cloth=("#B94F3E", "#FFE4C8"), wood="#4A3A36"),
 }
-DUNES = (
-    "M0,243C22,240 44,245 70,249C100,253.6 126,261 162,268.4C130,271 108,275 78,273.4C46,271.6 22,277 0,274Z",
-    "M450,246C430,243 410,247 388,250.6C358,255.4 330,262 296,268.2C330,270.6 352,274.6 384,274C414,273.4 432,278 450,275Z",
-)
-BUSHES = "M0,247V232C6,227 13,230 15,235C21,232 28,236 29,242C34,241 38,244 39,247.6C26,246 12,246 0,247ZM450,249V235C444,231 437,234 435,239C429,238 424,242 423,247C432,246 442,247 450,249Z"
+# On the beach we stand on the sand and look out to sea. The horizon is higher than elsewhere, so there is room for the sea.
+HORIZON = 238
+FAR_ISLAND = "M250,238C266,233.4 284,231 302,232.4C318,233.8 330,236 342,238Z"
 # The palms: the crowns stand at the upper ends.
-TRUNKS = "M67,252C64,234 57,216 46.6,204.6L49.6,202.8C61,214 69,233 72.4,252ZM26,248C27,238 25,229 20.6,221.4L23,220C28.6,228 31,238 30.4,248Z"
+TRUNKS = "M63,289C64,258 58,222 46.6,204.6L49.6,202.8C62,220 70,256 69.4,289ZM23,287C27,262 25,238 20.6,221.4L23,220C29,236 31.6,262 28.4,287Z"
 
 
 def beach(name):
     c = LIGHT[name] | COAST[name] | BEACH[name]
     sea = {
-        DAY: [(0, "7FD3CF"), (0.1, "43AEB6"), (0.3, "1D7488"), (0.6, "0F4459"), (1, "07202D")],
-        NIGHT: c["water"], WARM: c["water"],
+        DAY: [(0, "2F8FA3"), (0.45, "3FAEB6"), (1, "8ADAD2")],
+        NIGHT: [(0, "163F4D"), (0.5, "1D4A59"), (1, "2A5C68")],
+        WARM: [(0, "8F7468"), (0.4, "5F6E74"), (1, "9A8478")],
     }[name]
-    sand = "url(#sand)"
     defs = (
-        gradient("water", sea, WATER, 450)
-        + gradient("far", list(zip((0, 1), c["far"])), 246, WATER)
-        + gradient("sand", list(zip((0, 1), c["sand"])), 243, 274)
-        + gradient("mist", [(0, c["mist"][0]), (1, c["mist"][0])], 238, WATER, (0, c["mist"][1]))
+        gradient("water", sea, HORIZON, 288)
+        + gradient("far", list(zip((0, 1), c["far"])), 230, HORIZON)
+        # The sand gets dark towards us, because the numbers stand on it.
+        + gradient("sand", c["sand"], 266, 450)
+        + gradient("mist", [(0, c["mist"][0]), (1, c["mist"][0])], 212, HORIZON, (0, c["mist"][1]))
         + soft("cloud", *c["cloud"])
     )
     red, white = c["cloth"]
-    wood = c["wood"]
+    sand = SURF_LINE + "V450H-24Z"
+    pick = random.Random(5)
+    grains = "".join(
+        f'<circle cx="{pick.uniform(4, 446):.1f}" cy="{pick.uniform(294, 440):.1f}" r="{pick.uniform(0.5, 1):.2f}" fill="#{c["sand"][0][1]}" fill-opacity="{pick.uniform(0.12, 0.3):.2f}"/>'
+        for _ in range(70)
+    )
+    ripples = crests(((316, 4, 24, 2, 0.5), (358, 4, 30, 2.4, 0.4), (412, 3, 36, 3, 0.35)), 4, c["sand"][0][1], 0.2, 1.4)
     body = (
         ellipses(CLOUDS, "url(#cloud)")
-        + shape(ISLAND, "url(#far)", 0.7)
-        + shape(f"M0,238H450V{WATER}H0Z", "url(#mist)")
-        + shape(f"M0,{WATER}H450V450H0Z", "url(#water)")
-        + crests(((270, 7, 10, 1.4, 0.8), (281, 7, 15, 2, 0.55), (412, 4, 26, 3, 0.18)), 8, c["foam"][0], c["foam"][1], 1.2)
-        # Wet sand shines through the water below the dry one.
-        + "".join(f'<g transform="translate(0 3.4)">{shape(d, "#" + c["wet"], 0.55)}</g>' + shape(d, sand) for d in DUNES)
-        + shape(BUSHES, "#" + c["bush"]) + shape(TRUNKS, c["trunk"])
-        # A parasol, a deck chair, a towel and a ball.
+        + shape(FAR_ISLAND, "url(#far)", 0.8)
+        + shape(f"M0,212H450V{HORIZON}H0Z", "url(#mist)")
+        + shape(f"M0,{HORIZON}H450V300H0Z", "url(#water)")
+        + crests(((243, 8, 8, 1, 0.6), (251, 7, 12, 1.5, 0.7), (261, 6, 16, 2, 0.7)), 8, c["foam"][0], c["foam"][1], 1.1)
+        + shape(sand, "url(#sand)")
+        # The sand is wet where the waves reach it.
+        + outline(SURF_LINE, "#" + c["wet"], 11, 0.5)
+        + grains + ripples
+        + shape("M8,292C22,286 60,285 84,291C60,295 30,295.6 8,292Z", "#" + c["wet"], 0.5)
+        + shape("M362,288.6C376,285.4 402,285.8 414,289C400,291.8 376,291.8 362,288.6Z", "#" + c["wet"], 0.5)
+        # A ball.
+        + f'<circle cx="292" cy="295" r="3.8" fill="{white}"/>' + shape("M292,291.2A3.8,3.8 0 0 1 295.8,295L292,295ZM292,298.8A3.8,3.8 0 0 1 288.2,295L292,295Z", red)
+    )
+    return svg(450, defs, body)
+
+
+def beach_front(name):
+    """What stands on the beach. A picture of its own, because the foam runs behind it."""
+    c = BEACH[name]
+    red, white = c["cloth"]
+    wood = c["wood"]
+    return svg(
+        450, "",
+        shape(TRUNKS, c["trunk"])
+        # A parasol and a deck chair.
+        + '<g transform="translate(10 24)">'
         + outline("M371,263L365.4,228", wood, 1.8)
         + shape("M341.4,238.6C343,226 354,218.8 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", white)
         + shape("M341.4,238.6C343,226 354,218.8 364.6,218.6C358,223 353,230 352.2,236.9ZM363.2,235.2C361.8,228 362.4,222 364.6,218.6C369.6,221.8 373.4,227.4 374.6,233.4ZM383,232.2C379.6,225 372,220 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", red)
         + outline("M364.6,218.6L364.2,216", wood, 1.4)
         + outline("M383,262.4L394.6,255.6M386.6,266L401,257.4M398,252L404.4,266M394.6,255.6L402,247.6", wood, 1.6)
         + outline("M385,261.6L395,255.4L402.4,247", white, 2.6)
-        + shape("M334,266L350,263.4L356,265.6L339,268.6Z", red) + shape("M338.8,265.3L342.6,264.7L348,267.1L343.8,267.8Z", white)
-        + f'<circle cx="104" cy="262.4" r="3.6" fill="{white}"/>' + shape("M104,258.8A3.6,3.6 0 0 1 107.6,262.4L104,262.4ZM104,266A3.6,3.6 0 0 1 100.4,262.4L104,262.4Z", red)
+        + "</g>",
     )
-    return svg(450, defs, body)
 
 
 def lights(places, colour="FFC46B", strength=0.55, body=""):
@@ -724,13 +782,39 @@ def lights(places, colour="FFC46B", strength=0.55, body=""):
     return svg(450, soft("lamp", colour, strength), ellipses(places, "url(#lamp)") + body)
 
 
-def camp_fire():
-    return lights(
-        [(128, 259, 32, 16, 1)], "FF9E4A", 0.62,
-        outline("M122.6,265.4L133.4,262.6M122.8,262.6L133.2,265.4", "#241E1E", 1.8)
-        + shape("M128,251.6C132.6,256 133,261.4 128,263.4C123,261.6 123.6,257.4 126,255.6C126.4,257 127.8,256 128,251.6Z", "#FFB65A")
-        + shape("M128.2,257C130.4,259.2 130.2,262 128,262.8C125.8,262 126,260 128.2,257Z", "#FFF0C4"),
+def fire(frame):
+    """The camp fire while it burns. Every movement in it fits a whole number of times into the [FRAMES] pictures."""
+    def sway(times, start=0.0):
+        return math.sin(2 * math.pi * times * frame / FRAMES + start)
+
+    tall = 11.8 + 1.5 * sway(3) + 1.1 * sway(5, 1.3)
+    lean = 1.3 * sway(2, 0.6) + 0.8 * sway(5, 2.1)
+    fork = 7.4 + 1.2 * sway(4, 0.9)
+    heart = 5.8 + 0.9 * sway(4, 2.4)
+    top = 263.4 - tall
+    glow = 0.58 + 0.05 * sway(3) + 0.04 * sway(5, 1.3)
+    body = ellipses([(128, 259, round(31 + sway(3), 2), 16, 1)], "url(#lamp)")
+    body += outline("M122.6,265.4L133.4,262.6M122.8,262.6L133.2,265.4", "#241E1E", 1.8)
+    body += shape(
+        f"M{128 + lean:.2f},{top:.2f}C{131.6 + lean / 2:.2f},{top + tall * 0.4:.2f} 133,261.4 128,263.4"
+        f"C123,261.6 123.4,258 {125.8 + lean / 3:.2f},{263.4 - fork:.2f}"
+        f"C126.4,{264.6 - fork:.2f} {127.6 + lean / 2:.2f},{top + tall * 0.42:.2f} {128 + lean:.2f},{top:.2f}Z", "#FFB65A",
     )
+    body += shape(f"M{128.2 + lean / 3:.2f},{262.8 - heart:.2f}C130.4,259.2 130.2,262 128,262.8C125.8,262 126,260 {128.2 + lean / 3:.2f},{262.8 - heart:.2f}Z", "#FFF0C4")
+    # Sparks: each rises once in a round, and is gone at the top.
+    for start, aside in ((0.1, 3.2), (0.45, -2.6), (0.75, 1.0)):
+        way = (frame / FRAMES + start) % 1
+        x = 128 + aside * way + 0.9 * math.sin(7 * way + start)
+        body += f'<circle cx="{x:.2f}" cy="{255 - 17 * way:.2f}" r="0.75" fill="#FFC46B" fill-opacity="{math.sin(math.pi * way) * 0.9:.2f}"/>'
+    return picture(72, 44, body, soft("lamp", "FF9E4A", round(glow, 3)), left=92, top=233)
+
+
+def camp_fire():
+    """The fire that stands still, on the whole face."""
+    return svg(450, soft("lamp", "FF9E4A", 0.58), '<g transform="translate(36 36)">' + ellipses([(128, 259, 32, 16, 1)], "url(#lamp)")
+        + outline("M122.6,265.4L133.4,262.6M122.8,262.6L133.2,265.4", "#241E1E", 1.8)
+        + shape("M128,251.6C132.6,256 133,261.4 128,263.4C123,261.6 123.6,257.4 126,255.6C126.4,257 127.8,256 128,251.6Z", "#FFB65A")
+        + shape("M128.2,257C130.4,259.2 130.2,262 128,262.8C125.8,262 126,260 128.2,257Z", "#FFF0C4") + "</g>")
 
 
 def resting_beach():
@@ -738,10 +822,10 @@ def resting_beach():
     leaves = "M48,203Q30,192 16,208M48,203Q36,186 24,192M48,203Q52,184 66,190M48,203Q66,193 80,209M48,203Q58,200 64,216"
     return svg(
         450, "",
-        outline("M0,243C22,240 44,245 70,249C100,253.6 126,261 162,268.4M450,246C430,243 410,247 388,250.6C358,255.4 330,262 296,268.2", line, 1.6, 0.75)
-        + outline("M69,250C66,234 59,216 48,203" + leaves, line, 1.4, 0.75)
-        + outline("M371,263L365.4,228M341.4,238.6C343,226 354,218.8 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", line, 1.4, 0.75)
-        + outline("M166,265H292M100,277H350", line, 1.3, 0.35),
+        outline(SURF_LINE, line, 1.6, 0.75)
+        + outline("M66,276C66,250 59,218 48,203" + leaves, line, 1.4, 0.75)
+        + f'<g transform="translate(10 24)">{outline("M371,263L365.4,228M341.4,238.6C343,226 354,218.8 364.6,218.6C376,218.6 387.4,224.4 390.6,231Z", line, 1.4, 0.75)}</g>'
+        + outline(f"M84,{HORIZON}H440", line, 1.3, 0.35),
     )
 
 
@@ -1133,6 +1217,7 @@ def main():
         (HERE / f"ice_{name}.svg").write_text(ice(name))
     for name in LIGHT:
         (HERE / f"beach_{name}.svg").write_text(beach(name))
+        (HERE / f"beach_front_{name}.svg").write_text(beach_front(name))
         for place, draw in (("geneva", geneva), ("vienna", vienna)):
             (HERE / f"{place}_{name}.svg").write_text(draw(name))
             (HERE / f"{place}_{name}_snow.svg").write_text(draw(name, snowy=True))
@@ -1144,6 +1229,13 @@ def main():
             for thing, draw in (("jet", jet), ("wheel", wheel)):
                 (MOVING / f"m_{thing}_{name}_{i:02}.svg").write_text(draw(name, i))
     (HERE / "beach_lights.svg").write_text(camp_fire())
+    (HERE / "m_fire.svg").write_text(fire(0))
+    for i in range(1, FRAMES):
+        (MOVING / f"m_fire_{i:02}.svg").write_text(fire(i))
+    (HERE / "m_beam.svg").write_text(turning_beam())
+    (HERE / "m_lamps.svg").write_text(coast_lamps())
+    (HERE / "m_flash.svg").write_text(flash())
+    (HERE / "m_ship_light.svg").write_text(ship_light())
     (HERE / "geneva_lights.svg").write_text(lights([(410.5, 241.8, 14, 11, 1), (347, 240, 30, 16, 0.6), (52, 262, 26, 8, 0.8)]))
     (HERE / "vienna_lights.svg").write_text(lights([(66, 226, 22, 46, 0.6), (221, 244, 34, 22, 0.8), (384, 256, 34, 14, 0.8)] + [(x, 285, 11, 10, 0.9) for x in LAMPS]))
     (HERE / "m_gull.svg").write_text(gull())
@@ -1152,6 +1244,7 @@ def main():
     (HERE / "coast_beam.svg").write_text(beam())
     (HERE / "coast_clouds.svg").write_text(heavy_clouds())
     (HERE / "coast_rough.svg").write_text(rough_sea())
+    (HERE / "beach_rough.svg").write_text(rough_beach())
     (HERE / "land_rest.svg").write_text(resting())
     (HERE / "beach_rest.svg").write_text(resting_beach())
     (HERE / "geneva_rest.svg").write_text(resting_geneva())
