@@ -80,6 +80,10 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # Google Play rejects a face that fails here, so nothing may be uploaded then.
+      - name: Check the watch face with Google's validator
+        run: ../scripts/check-watchface.sh
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # build.gradle.kts reads KINORA_VERSION and the signing variables KINORA_*.

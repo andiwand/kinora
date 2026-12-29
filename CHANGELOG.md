@@ -25,6 +25,7 @@ What changed for people who use Kinora, newest first.
 - Set up intervals on the watch, without the phone: tap the flag below the sports. The plan of today and of this week and your own workouts are there too,
   for all sports.
 - The button to start a workout stands beside the four pages at the bottom and no longer between them. It opens a page of its own, where Start is always in reach.
+- The watch face now follows all rules of its format. Google Play had rejected the one of 0.2.0.
 - The height at the start of a workout, before GPS has settled, no longer counts as climbed. Kinora works out all workouts again once.
 
 ## 0.2.0

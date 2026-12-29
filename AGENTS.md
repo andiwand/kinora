@@ -53,6 +53,8 @@ Planned: `server/` (see PLAN.md).
   (`JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`) and `ANDROID_HOME`.
 - `cd android && ./gradlew build spotlessCheck` builds, tests and lints everything;
   `./gradlew spotlessApply` formats (ktfmt, Kotlin style). Versions are in `gradle/libs.versions.toml`.
+- `scripts/check-watchface.sh` checks the watch face with Google's validator, as Google Play does. Run it after every change to
+  `watchface.xml`: neither the build nor a watch notices every mistake. CI runs it too, before a release is built.
 - Install on an emulator only (`ANDROID_SERIAL`), because a phone or a watch can be connected. Real
   devices only when the user asks: they hold real health data.
 - For a real device build `assembleRelease -PdebugKey`: signed with the debug key, so it goes over an installed debug build

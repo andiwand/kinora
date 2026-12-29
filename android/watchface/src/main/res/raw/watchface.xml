@@ -920,9 +920,7 @@
         </PartText></Compare>
                 <Default><PartText x="60" y="314" width="90" height="42" name="no_heart_rate">
             <Text align="CENTER">
-                <Font family="hanken" size="34" weight="NORMAL" color="#FFFFFFFF">
-                    <Template>–</Template>
-                </Font>
+                <Font family="hanken" size="34" weight="NORMAL" color="#FFFFFFFF">–</Font>
             </Text>
         </PartText></Default>
             </Condition>

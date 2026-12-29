@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["android/**", "spec/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "spec/**", "scripts/check-watchface.sh", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "spec/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "spec/**", "scripts/check-watchface.sh", ".github/workflows/android.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -29,6 +29,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Check the watch face with Google's validator
+        run: ../scripts/check-watchface.sh
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
