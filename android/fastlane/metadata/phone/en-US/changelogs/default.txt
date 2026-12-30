@@ -1,6 +1,7 @@
-New: Months and years. See how each sport changes over time: pace, distance, heart rate, step length and more. Body trends go back over all your years.
-• Intervals right before the start
-• Type numbers by tapping on them
-• Read the night and the day's energy by touch
-• A lake with more to see, and the real moon
-• Many fixes for syncing watch and phone, pauses and imports
+New: Share a workout as a picture or text, and open its map on the whole screen.
+• Heart rate charts show your zones
+• A button to start a workout, always in reach
+• On the watch: set up intervals and start planned workouts without the phone
+• Charts are easier to read, with units and round numbers
+• The height before GPS settles no longer counts as climbed
+• Swiping back with an open menu no longer crashes

@@ -88,6 +88,8 @@ Kinora belongs to the private developer account of Andreas Stefl on Google Play,
    and fills the listings. Its head says which secrets it needs.
 3. Move it on to more testers or to everyone in the Play Console.
 
+- While Google reviews an app, leave it out with the repository variable `PLAY_APPS` (for example `watchface`): an upload cancels
+  the review and starts it again.
 - The version code is `(major * 10000 + minor * 100 + patch) * 10`, for the watch app one more. The tag gives the version.
 - A release can be tried with a manual run of the workflow: track `none` uploads nothing.
 - **Changing the signature deletes the data.** Android installs an app only over one with the same signature. There are three: the debug

@@ -11,6 +11,10 @@
 # repository variable PLAY_RELEASE_STATUS is draft (the default; an app that was never published
 # takes only drafts) or completed.
 #
+# The repository variable PLAY_APPS says which apps go to Google Play, by default "phone wear watchface".
+# An upload cancels a review of the same app that is under way and starts it again, so leave an app out
+# while Google reviews it. The phone and the watch app are one app there.
+#
 # A manual run with listing_only fills the listings again and builds nothing.
 name: android-release
 
@@ -158,8 +162,9 @@ jobs:
           VERSION: ${{ steps.app.outputs.version }}
           TRACK: ${{ steps.app.outputs.track }}
           RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          APPS: ${{ vars.PLAY_APPS || 'phone wear watchface' }}
         run: |
-          for app in phone wear watchface; do
+          for app in ${APPS}; do
             bundle exec fastlane deploy "app:${app}" "version:${VERSION}" "folder:${PWD}/out" \
               "track:${TRACK}" "release_status:${RELEASE_STATUS}"
           done
@@ -198,7 +203,11 @@ jobs:
           SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
           TRACK: ${{ needs.apps.outputs.track || 'internal' }}
           RELEASE_STATUS: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
+          APPS: ${{ vars.PLAY_APPS || 'phone wear watchface' }}
         run: |
-          for app in phone watchface; do
-            bundle exec fastlane listing "app:${app}" "track:${TRACK}" "release_status:${RELEASE_STATUS}"
+          for app in ${APPS}; do
+            # The listing of the watch app is the one of the phone.
+            if [ "${app}" != wear ]; then
+              bundle exec fastlane listing "app:${app}" "track:${TRACK}" "release_status:${RELEASE_STATUS}"
+            fi
           done

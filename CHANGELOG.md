@@ -2,7 +2,7 @@
 
 What changed for people who use Kinora, newest first.
 
-## Unreleased
+## 0.3.0
 
 - Going back leads to the place on the page where you were, not to its top, and the page is there at once while the other slides away.
 - Heart rate charts show your zones: a line where each begins, and the curve in their colours. Touch the curve of a workout to read the zone too.
