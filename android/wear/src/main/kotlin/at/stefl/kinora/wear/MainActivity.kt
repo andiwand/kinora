@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.foundation.LocalAmbientModeManager
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.foundation.pager.rememberPagerState
@@ -76,13 +75,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WatchTheme(content: @Composable () -> Unit) {
-    val p = Palette.Dark
+    val p = Palette.Watch
     MaterialTheme(
         colorScheme =
             ColorScheme(
                 primary = p.lake,
                 onPrimary = p.onLake,
-                background = Color.Black,
+                background = p.background,
                 onBackground = p.text,
                 onSurface = p.text,
                 onSurfaceVariant = p.quiet,

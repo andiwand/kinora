@@ -2,6 +2,10 @@
 
 What changed for people who use Kinora, newest first.
 
+## 0.3.1
+
+- The pages of the watch app are black behind their numbers and lists, as Google Play asks for.
+
 ## 0.3.0
 
 - Going back leads to the place on the page where you were, not to its top, and the page is there at once while the other slides away.

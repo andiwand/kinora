@@ -24,7 +24,7 @@ class PreviewActivity : ComponentActivity() {
         val active = if (usual || plan != null) DemoLive.USUAL else DemoLive.ACTIVE
         setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalPalette provides Palette.Dark) {
+                CompositionLocalProvider(LocalPalette provides Palette.Watch) {
                     Fixed { LiveContent(page, live, active, 190) {} }
                 }
             }

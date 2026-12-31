@@ -85,6 +85,8 @@ data class Palette(
                 dusk = Color(0xFF93A8DE),
                 deep = Color(0xFF4C6BB5),
             )
+        /** The watch. Google Play accepts only apps with a black background there. */
+        val Watch = Dark.copy(background = Color.Black)
     }
 }
 
