@@ -39,6 +39,9 @@ data class SettingsData(
     val agenda: List<String> = emptyList(),
     /** Asks the internet for the weather and the place of a workout. */
     val askWeather: Boolean = false,
+    /** The electronic shifting of the bike. */
+    val shifterAddress: String? = null,
+    val shifterName: String? = null,
 )
 
 private fun lines(text: String?) = text?.lines().orEmpty().filter { it.isNotBlank() }
@@ -104,6 +107,8 @@ class Settings private constructor(private val preferences: SharedPreferences) {
                 preferences.getString("usualWorkout", null),
                 lines(preferences.getString("agenda", null)),
                 flag("askWeather", d.askWeather),
+                preferences.getString("shifterAddress", null),
+                preferences.getString("shifterName", null),
             )
         }
 
@@ -138,6 +143,8 @@ class Settings private constructor(private val preferences: SharedPreferences) {
             putString("usualWorkout", d.usualWorkout)
             putString("agenda", d.agenda.joinToString("\n"))
             putBoolean("askWeather", d.askWeather)
+            putString("shifterAddress", d.shifterAddress)
+            putString("shifterName", d.shifterName)
         }
         state.value = d
     }

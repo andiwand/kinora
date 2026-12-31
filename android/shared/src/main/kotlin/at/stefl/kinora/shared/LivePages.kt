@@ -46,7 +46,9 @@ enum class LiveValue(@param:StringRes val label: Int) {
     HIGHEST_HEART(R.string.live_highest_heart),
     ENERGY(R.string.live_energy),
     LAP_TIME(R.string.live_lap_time),
-    LAP_DISTANCE(R.string.live_lap_distance);
+    LAP_DISTANCE(R.string.live_lap_distance),
+    GEAR(R.string.live_gear),
+    SHIFTER_BATTERY(R.string.live_shifter_battery);
 
     /** [active] is the time without pauses. No data is a dash, never a zero. */
     fun text(live: LiveState, active: Long): String {
@@ -80,6 +82,8 @@ enum class LiveValue(@param:StringRes val label: Int) {
             LAP_DISTANCE ->
                 if (live.located) Format.kilometres(live.distance - live.lapStartMetres)
                 else Format.NONE
+            GEAR -> live.gears?.let(Format::gears) ?: Format.NONE
+            SHIFTER_BATTERY -> live.shifterBattery?.let { "$it %" } ?: Format.NONE
         }
     }
 }
@@ -106,8 +110,27 @@ sealed interface LivePage {
 }
 
 /** What matters depends on what one does. With a plan, the step comes first. */
-fun livePages(sport: Sport, guided: Boolean = false): List<LivePage> =
-    (if (guided) listOf(LivePage.Guide) else emptyList()) + pagesOf(sport)
+fun livePages(
+    sport: Sport,
+    guided: Boolean = false,
+    shifter: Boolean = false,
+): List<LivePage> {
+    val pages = pagesOf(sport)
+    return (if (guided) listOf(LivePage.Guide) else emptyList()) +
+        if (shifter && sport == Sport.RIDE) pages.take(1) + GEARS + pages.drop(1) else pages
+}
+
+private val GEARS =
+    LivePage.Numbers(
+        listOf(
+            LiveValue.GEAR,
+            LiveValue.SPEED,
+            LiveValue.HEART,
+            LiveValue.CLIMBED,
+            LiveValue.DISTANCE,
+            LiveValue.SHIFTER_BATTERY,
+        )
+    )
 
 private fun pagesOf(sport: Sport): List<LivePage> =
     when (sport) {

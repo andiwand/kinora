@@ -30,6 +30,7 @@ import at.stefl.kinora.core.writeWorkout
 import at.stefl.kinora.shared.Announcer
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Recorder
+import at.stefl.kinora.shared.ShifterLink
 import at.stefl.kinora.shared.StrapEvent
 import at.stefl.kinora.shared.StrapLink
 import at.stefl.kinora.shared.Sync
@@ -167,6 +168,12 @@ class RecordService : LifecycleService(), SensorEventListener, LocationListener 
                     if (it is StrapEvent.Beat && it.beat.contact)
                         recorder.heartRate(it.beat.heartRate, Source.STRAP, it.beat.intervalsMs)
                 }
+            }
+        }
+        if (settings.shifterAddress != null && recorder.info.sport == Sport.RIDE) {
+            recorder.expectShifter()
+            lifecycleScope.launch {
+                ShifterLink.now(context).collect { recorder.shifter(it.gears, it.battery) }
             }
         }
         // After a crash the choice for this workout is lost, and the usual one counts.

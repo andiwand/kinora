@@ -47,6 +47,8 @@ sealed interface Route {
 
     data object Strap : Route
 
+    data object Shifter : Route
+
     data object Vo2max : Route
 
     data object Readiness : Route

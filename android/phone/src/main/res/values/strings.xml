@@ -275,6 +275,25 @@
     <string name="max_usual">Highest heart rate: %1$d, usual for your age, until a workout shows a higher one. Type your own to use that instead.</string>
     <string name="max_unknown">Without your year of birth Kinora takes the highest heart rate from your workouts.</string>
     <string name="strap_hint">Switch on your strap or armband and put it on. A Polar Verity Sense must be in heart rate mode: press its button until the light next to the heart is on.</string>
+    <string name="shifter">Electronic shifting</string>
+    <string name="shifter_hint">For a Shimano Di2 with wireless shifters. Press a shift button to wake it up. Kinora only reads the gear and the battery. It changes nothing on your bike.</string>
+    <string name="shifter_searching">Looking for it. Press a shift button to wake it up.</string>
+    <string name="shifter_ready">Connected</string>
+    <string name="shifter_battery">Connected, %1$d %% charged</string>
+    <string name="shifter_low">Only %1$d %% charged. Time to charge it.</string>
+    <string name="shifter_wrong">This one doesn\'t tell its gear. Forget it and choose another one.</string>
+    <string name="shifter_gear">In gear %1$s</string>
+    <string name="shifter_shift_once">Shift once, and the gear appears.</string>
+    <string name="shifter_bluetooth_off">Bluetooth is off. Switch it on to find your shifting.</string>
+    <string name="gear_times">Time in each gear</string>
+    <string name="chainring">Chainring %1$d</string>
+    <string name="cog">Cog %1$d</string>
+    <string name="cog_hint">Cog 1 is the largest, for climbing.</string>
+    <string name="shifter_battery_after">Afterwards the battery of the shifting had %1$d %%.</string>
+    <plurals name="shifts">
+        <item quantity="one">%1$d shift</item>
+        <item quantity="other">%1$d shifts</item>
+    </plurals>
     <string name="allow_bluetooth">Allow Bluetooth</string>
     <string name="searching">Searching…</string>
     <string name="bluetooth_off">Bluetooth is off. Switch it on to find a strap.</string>

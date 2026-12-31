@@ -1,5 +1,6 @@
 package at.stefl.kinora.shared
 
+import at.stefl.kinora.core.Gears
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -34,6 +35,9 @@ object Format {
     }
 
     fun speed(speed: Double?): String = if (speed == null) NONE else decimal(speed * 3.6, 1)
+
+    /** 2-7 is the second chainring and the seventh cog. */
+    fun gears(gears: Gears): String = listOfNotNull(gears.front, gears.rear).joinToString("-")
 
     fun hours(minutes: Long): Pair<Long, Long> = minutes / 60 to minutes % 60
 

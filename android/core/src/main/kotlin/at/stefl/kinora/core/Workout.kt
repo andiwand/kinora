@@ -99,6 +99,8 @@ data class WorkoutResult(
     val track: List<CorrectedPoint>,
     /** Empty when nobody pressed the lap button and no plan was followed. */
     val laps: List<Lap> = emptyList(),
+    /** Null when no electronic shifting was connected. */
+    val shifting: Shifting? = null,
 ) {
     /** Metres per second while moving. */
     val averageSpeed: Double
@@ -219,6 +221,15 @@ private fun oneAfterTheOther(first: Recording, next: Recording): Recording {
     )
 }
 
+private val ALONE =
+    setOf(
+        Stream.STEPS,
+        Stream.PRESSURE,
+        Stream.REAR_GEAR,
+        Stream.FRONT_GEAR,
+        Stream.SHIFTER_BATTERY,
+    )
+
 /** Recordings of the same time, from several devices. */
 private fun together(recordings: List<Recording>): Recording {
     val ordered = recordings.sortedBy { it.info.startedAt }
@@ -235,7 +246,8 @@ private fun together(recordings: List<Recording>): Recording {
     val streams = mutableMapOf<Stream, List<Sample>>()
     for (stream in Stream.entries) {
         // Counts are never added across devices, and two barometers never agree: one device alone.
-        val alone = stream == Stream.STEPS || stream == Stream.PRESSURE
+        // Two that listen to the same shifting would count every shift twice.
+        val alone = stream in ALONE
         val having = ordered.filter { it.streams[stream]?.isNotEmpty() == true }
         val from =
             if (!alone) having
@@ -485,6 +497,7 @@ fun analyse(recording: Recording, profile: Profile, year: Int): WorkoutResult {
         moments = moments(duration, track, heart, altitudes, cadences, contacts, bounces),
         track = track,
         laps = laps(recording, pauses, track, heart),
+        shifting = shiftingOf(recording),
     )
 }
 

@@ -199,6 +199,8 @@ fun SetupScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
             }
     }
     val strap by StrapLink.now.collectAsState()
+    val shifter =
+        shifterNow(sport == Sport.RIDE && settings.shifterAddress != null && bluetooth.granted)
     val hour = LocalTime.now().let { it.hour + it.minute / 60f }
 
     // What is planned today is chosen by itself. A tap changes it for this time only.
@@ -323,6 +325,16 @@ fun SetupScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
                                 strap.connected,
                             ) {
                                 if (bluetooth.granted) open(Route.Strap) else bluetooth.ask()
+                            }
+                            if (sport == Sport.RIDE && settings.shifterAddress != null) {
+                                Line()
+                                Ready(
+                                    settings.shifterName ?: stringResource(R.string.shifter),
+                                    shifterState(shifter),
+                                    shifter.connected && (shifter.battery ?: 100) > SHIFTER_LOW,
+                                ) {
+                                    open(Route.Shifter)
+                                }
                             }
                         }
                         if (sport != Sport.STRENGTH || choices.isNotEmpty())
@@ -597,7 +609,7 @@ internal fun LiveBody(
     val density = LocalDensity.current
     val sport = live.info.sport
     val guided = live.plan != null
-    val pages = remember(sport, guided) { livePages(sport, guided) }
+    val pages = remember(sport, guided, live.shifter) { livePages(sport, guided, live.shifter) }
     val pager = rememberPagerState(page) { pages.size }
     val rate = live.heartRate
     val first = pager.currentPage == 0

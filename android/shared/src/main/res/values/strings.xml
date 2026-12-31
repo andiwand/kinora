@@ -26,6 +26,8 @@
     <string name="live_energy">kcal</string>
     <string name="live_lap_time">this lap</string>
     <string name="live_lap_distance">km this lap</string>
+    <string name="live_gear">gear</string>
+    <string name="live_shifter_battery">shifter battery</string>
     <string name="zone_0">Very easy</string>
     <string name="zone_1">Easy</string>
     <string name="zone_2">Steady</string>

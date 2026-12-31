@@ -28,6 +28,9 @@ the database need a migration**. No real workout or night has been checked yet.
 - Walks, runs and rides nobody started become workouts; workouts can be joined and taken apart
 - The maximum heart rate learned from the workouts, unless the user gives one
 - Shoes and bikes with their distance, and the usual life of shoes
+- **Electronic shifting:** gear, shifts and battery of a Shimano Di2 on the phone, live and recorded. **Open:** try it on the real bike: whether the
+  chainring is read right, whether the gear is known before the first shift, and whether a bike computer can listen at the same time
+  (spec/shifting.md). Then the watch, and gears beside slope and heart rate
 - Import, backup and restore: tried on the emulator, with damaged and foreign files too
 - A strap that is on is used all day. Tried with a made-up strap between two emulators; what it costs in battery is open
 - What the day will probably burn, a goal for food, and a food diary with protein, carbohydrate and fat, typed in by hand

@@ -2,6 +2,12 @@
 
 What changed for people who use Kinora, newest first.
 
+## Unreleased
+
+- Connect the electronic shifting of your bike, a Shimano Di2 with wireless shifters, under Settings, Devices. On a ride the phone shows the gear and
+  the battery of the shifting, and says before the start when it needs charging. Afterwards you see how long you rode in each gear and how often you shifted.
+  Kinora only reads and changes nothing on the bike. Not yet tried on a real one.
+
 ## 0.3.1
 
 - The pages of the watch app are black behind their numbers and lists, as Google Play asks for.

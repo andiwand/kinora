@@ -44,7 +44,13 @@ enum class Stream(val key: Char) {
     /** How long the foot stays on the ground in one step, in milliseconds. */
     CONTACT('c'),
     /** How far the body goes up and down in one step, in metres. */
-    BOUNCE('o');
+    BOUNCE('o'),
+    /** The cog of an electronic shifting, 1 is the largest. 0: not known from here on. */
+    REAR_GEAR('r'),
+    /** The chainring, counted as the bike does. 0: not known from here on. */
+    FRONT_GEAR('f'),
+    /** How full the battery of the shifting is, in percent. */
+    SHIFTER_BATTERY('a');
 
     companion object {
         fun of(key: Char) = entries.firstOrNull { it.key == key }

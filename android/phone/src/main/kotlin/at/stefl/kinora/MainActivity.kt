@@ -72,6 +72,7 @@ import at.stefl.kinora.ui.Route
 import at.stefl.kinora.ui.SettingsScreen
 import at.stefl.kinora.ui.SetupScreen
 import at.stefl.kinora.ui.ShareScreen
+import at.stefl.kinora.ui.ShifterScreen
 import at.stefl.kinora.ui.SleepScreen
 import at.stefl.kinora.ui.StrapScreen
 import at.stefl.kinora.ui.Tab
@@ -172,6 +173,7 @@ private fun Kinora(library: Library, wish: MutableStateFlow<Route?>) {
             }
             Route.Settings -> navigation.navigate("settings")
             Route.Strap -> navigation.navigate("strap")
+            Route.Shifter -> navigation.navigate("shifter")
             Route.Vo2max -> navigation.navigate("vo2max")
             Route.Readiness -> navigation.navigate("readiness")
             Route.Gear -> navigation.navigate("gear")
@@ -356,6 +358,7 @@ private fun Pages(
         page(navigation, "progress") { _, back -> ProgressScreen(library, back) }
         page(navigation, "settings") { _, back -> SettingsScreen(library, open, back) }
         page(navigation, "strap") { _, back -> StrapScreen(library, back) }
+        page(navigation, "shifter") { _, back -> ShifterScreen(library, back) }
         page(navigation, "gear") { _, back -> GearScreen(library, back) }
         page(navigation, "privacy") { _, back -> PrivacyScreen(back) }
         page(navigation, "licences") { _, back -> LicencesScreen(back) }

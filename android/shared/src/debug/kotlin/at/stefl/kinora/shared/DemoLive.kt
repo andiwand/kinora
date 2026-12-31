@@ -1,5 +1,6 @@
 package at.stefl.kinora.shared
 
+import at.stefl.kinora.core.Gears
 import at.stefl.kinora.core.RecordingInfo
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
@@ -58,6 +59,9 @@ object DemoLive {
                 lapStartMs = USUAL - 97_000,
                 lapStartMetres = 5310.0 - 310,
             )
+
+    fun LiveState.withShifter() =
+        copy(shifter = true, gears = Gears(12, 12, 2, 2), shifterBattery = 100)
 
     private fun way(metres: Double) = (0..400).map { DemoLoop.at(metres * it / 401) }
 

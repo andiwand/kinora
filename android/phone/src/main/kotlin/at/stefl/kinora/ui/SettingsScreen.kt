@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +49,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import at.stefl.kinora.BuildConfig
 import at.stefl.kinora.Files
 import at.stefl.kinora.HealthDoor
@@ -56,9 +60,13 @@ import at.stefl.kinora.PhoneSteps
 import at.stefl.kinora.R
 import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.Sex
+import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
 import at.stefl.kinora.shared.SKY_INK
+import at.stefl.kinora.shared.ShifterLink
+import at.stefl.kinora.shared.ShifterNow
+import at.stefl.kinora.shared.Shifters
 import at.stefl.kinora.shared.Straps
 import at.stefl.kinora.shared.palette
 import at.stefl.kinora.shared.summary
@@ -186,6 +194,13 @@ fun SettingsScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) 
                 else stringResource(R.string.connected_change),
             ) {
                 open(Route.Strap)
+            }
+            Choice(
+                settings.shifterName ?: stringResource(R.string.shifter),
+                if (settings.shifterAddress == null) stringResource(R.string.strap_connect)
+                else stringResource(R.string.connected_change),
+            ) {
+                open(Route.Shifter)
             }
             settings.scaleAddress?.let {
                 Choice(settings.scaleName ?: "RENPHO", stringResource(R.string.scale_forget)) {
@@ -482,6 +497,96 @@ fun StrapScreen(library: Library, onBack: () -> Unit) {
             }
     }
 }
+
+/** The electronic shifting of the bike: finds it, and shows what it says. */
+@Composable
+fun ShifterScreen(library: Library, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val settings by library.settings.data.collectAsState()
+    val found = remember { mutableStateListOf<Nearby>() }
+    val permission = rememberPermission(PERMISSIONS_BLUETOOTH)
+    val bluetooth = bluetoothOn()
+    val now = shifterNow(settings.shifterAddress != null && permission.granted)
+    LaunchedEffect(permission.granted, bluetooth) {
+        if (permission.granted && bluetooth)
+            Shifters(context).nearby().collect { new ->
+                if (found.none { it.address == new.address }) found += new
+            }
+    }
+    Page(stringResource(R.string.shifter), onBack) {
+        Card(Modifier.fillMaxWidth()) {
+            Quiet(stringResource(R.string.shifter_hint))
+            if (!permission.granted) {
+                Spacer(Modifier.height(14.dp))
+                Pill(
+                    stringResource(R.string.allow_bluetooth),
+                    strong = true,
+                    onClick = permission.ask,
+                )
+            }
+        }
+        if (settings.shifterAddress != null && permission.granted)
+            Card(Modifier.fillMaxWidth()) {
+                Text(settings.shifterName.orEmpty(), style = Type.title)
+                Quiet(shifterState(now), Modifier.padding(top = 4.dp))
+                if (now.connected)
+                    Quiet(
+                        now.gears?.let { stringResource(R.string.shifter_gear, Format.gears(it)) }
+                            ?: stringResource(R.string.shifter_shift_once),
+                        Modifier.padding(top = 4.dp),
+                    )
+            }
+        val others = found.filter { it.address != settings.shifterAddress }
+        if (permission.granted && (settings.shifterAddress == null || others.isNotEmpty()))
+            Card(Modifier.fillMaxWidth()) {
+                if (!bluetooth) Quiet(stringResource(R.string.shifter_bluetooth_off))
+                else if (others.isEmpty()) Quiet(stringResource(R.string.searching))
+                for (shifter in others) Choice(
+                    shifter.name,
+                    stringResource(R.string.tap_to_use),
+                ) {
+                    library.settings.change {
+                        it.copy(shifterAddress = shifter.address, shifterName = shifter.name)
+                    }
+                }
+            }
+        if (settings.shifterAddress != null)
+            Pill(stringResource(R.string.strap_forget, settings.shifterName ?: "")) {
+                library.settings.change { it.copy(shifterAddress = null, shifterName = null) }
+            }
+    }
+}
+
+/** What the shifting says while the page is on the screen and [wanted]. */
+@Composable
+internal fun shifterNow(wanted: Boolean): ShifterNow {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val now by
+        produceState(ShifterNow(), wanted) {
+            value = ShifterNow()
+            if (wanted)
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    ShifterLink.now(context).collect { value = it }
+                }
+        }
+    return now
+}
+
+@Composable
+internal fun shifterState(now: ShifterNow): String {
+    val battery = now.battery
+    return when {
+        now.wrong -> stringResource(R.string.shifter_wrong)
+        !now.connected -> stringResource(R.string.shifter_searching)
+        battery == null -> stringResource(R.string.shifter_ready)
+        battery <= SHIFTER_LOW -> stringResource(R.string.shifter_low, battery)
+        else -> stringResource(R.string.shifter_battery, battery)
+    }
+}
+
+/** Percent. From here on the app says to charge it. */
+internal const val SHIFTER_LOW = 20
 
 /** The first start: what Kinora needs, and why, one tap for all of it. */
 @Composable

@@ -36,8 +36,8 @@ fun shortUuid(id: Int): UUID =
 
 private val HEART_RATE_SERVICE = shortUuid(0x180D)
 private val HEART_RATE = shortUuid(0x2A37)
-private val BATTERY_SERVICE = shortUuid(0x180F)
-private val BATTERY = shortUuid(0x2A19)
+internal val BATTERY_SERVICE = shortUuid(0x180F)
+internal val BATTERY = shortUuid(0x2A19)
 val NOTIFICATIONS: UUID = shortUuid(0x2902)
 
 fun Context.mayUseBluetooth(): Boolean =
@@ -53,6 +53,34 @@ fun Context.bluetoothOn(): Boolean =
     getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
 
 data class Nearby(val address: String, val name: String)
+
+/**
+ * What is switched on, near, and has one of [services]. What tells no name is left out, or called
+ * [unnamed]. Callers check [mayUseBluetooth] first.
+ */
+@SuppressLint("MissingPermission")
+internal fun Context.nearby(services: List<UUID>, unnamed: String? = null): Flow<Nearby> =
+    callbackFlow {
+        val scanner = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner
+        if (scanner == null || !mayUseBluetooth()) {
+            close()
+            return@callbackFlow
+        }
+        val callback =
+            object : ScanCallback() {
+                override fun onScanResult(callbackType: Int, result: ScanResult) {
+                    val name =
+                        result.scanRecord?.deviceName ?: result.device.name ?: unnamed ?: return
+                    trySend(Nearby(result.device.address, name))
+                }
+            }
+        scanner.startScan(
+            services.map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() },
+            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
+            callback,
+        )
+        awaitClose { if (bluetoothOn()) scanner.stopScan(callback) }
+    }
 
 sealed interface StrapEvent {
     data class Connected(val battery: Int?) : StrapEvent
@@ -71,26 +99,7 @@ class Straps(private val context: Context) {
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
 
     /** Straps that are switched on and near. */
-    fun nearby(): Flow<Nearby> = callbackFlow {
-        val scanner = adapter?.bluetoothLeScanner
-        if (scanner == null || !context.mayUseBluetooth()) {
-            close()
-            return@callbackFlow
-        }
-        val callback =
-            object : ScanCallback() {
-                override fun onScanResult(callbackType: Int, result: ScanResult) {
-                    val name = result.scanRecord?.deviceName ?: result.device.name ?: return
-                    trySend(Nearby(result.device.address, name))
-                }
-            }
-        scanner.startScan(
-            listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(HEART_RATE_SERVICE)).build()),
-            ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(),
-            callback,
-        )
-        awaitClose { if (context.bluetoothOn()) scanner.stopScan(callback) }
-    }
+    fun nearby(): Flow<Nearby> = context.nearby(listOf(HEART_RATE_SERVICE))
 
     /** The beats of one strap. Comes back by itself when the connection was lost. */
     fun beats(address: String): Flow<StrapEvent> = callbackFlow {

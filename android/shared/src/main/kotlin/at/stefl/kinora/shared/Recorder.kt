@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import at.stefl.kinora.core.Coach
 import at.stefl.kinora.core.Cue
+import at.stefl.kinora.core.Gears
 import at.stefl.kinora.core.LiveStats
 import at.stefl.kinora.core.LiveTrack
 import at.stefl.kinora.core.Mark
@@ -61,6 +62,11 @@ data class LiveState(
     val stats: Stats = Stats(),
     /** The workout to follow. Each lap is one of its steps. */
     val plan: PlannedWorkout? = null,
+    /** The user has an electronic shifting, connected or not. */
+    val shifter: Boolean = false,
+    /** Null as long as it isn't known. */
+    val gears: Gears? = null,
+    val shifterBattery: Int? = null,
     /** The storage is full: not everything is written. */
     val failing: Boolean = false,
     private val startedAt: Long = SystemClock.elapsedRealtime(),
@@ -111,6 +117,7 @@ private constructor(
     private var nextSplit = 1000.0
     private var splitStart = 0L
     private var lastSplitMs: Long? = null
+    private var lastBattery: Int? = null
     private var finished = false
 
     init {
@@ -131,7 +138,11 @@ private constructor(
                 Stream.PRESSURE -> events += s.timeMs to { pressure(s.value, at) }
                 Stream.BEAT_INTERVAL,
                 Stream.CONTACT,
-                Stream.BOUNCE -> Unit
+                Stream.BOUNCE,
+                // Which gear it is in now, only the shifting itself can say.
+                Stream.REAR_GEAR,
+                Stream.FRONT_GEAR,
+                Stream.SHIFTER_BATTERY -> Unit
             }
         }
         for (mark in before.marks) {
@@ -153,6 +164,11 @@ private constructor(
         // A kilometre from before is no news.
         state.value = state.value.copy(split = null)
         replaying = false
+        // Nobody listened to the shifting since.
+        for (stream in listOf(Stream.REAR_GEAR, Stream.FRONT_GEAR)) if (
+            (before.streams[stream]?.lastOrNull()?.value ?: 0.0) > 0
+        )
+            record { out.sample(stream, Sample(before.durationMs, 0.0, source)) }
     }
 
     private fun now() = SystemClock.elapsedRealtime() - started
@@ -281,6 +297,25 @@ private constructor(
         if (at >= started) out.sample(stream, Sample(at - started, value, source))
     }
 
+    /** The user has an electronic shifting: its page is there from the start. */
+    fun expectShifter() = record { state.value = state.value.copy(shifter = true) }
+
+    /** What the shifting says. Null for [gears] when it is out of reach: nothing is guessed. */
+    fun shifter(gears: Gears?, battery: Int?) = record {
+        val time = now()
+        val last = state.value
+        fun write(stream: Stream, value: Int?, before: Int?) {
+            if (value != before) out.sample(stream, Sample(time, (value ?: 0).toDouble(), source))
+        }
+        write(Stream.REAR_GEAR, gears?.rear, last.gears?.rear)
+        write(Stream.FRONT_GEAR, gears?.front, last.gears?.front)
+        if (battery != null && battery != lastBattery) {
+            out.sample(Stream.SHIFTER_BATTERY, Sample(time, battery.toDouble(), source))
+            lastBattery = battery
+        }
+        state.value = last.copy(gears = gears, shifterBattery = battery)
+    }
+
     /** On a full storage the mark is lost, but the buttons and the steps still work. */
     private fun mark(at: Long, type: MarkType) {
         if (replaying) return
@@ -392,6 +427,8 @@ private constructor(
 
     /** Ends the recording and returns its workout. */
     suspend fun finish(): String? {
+        // Another recording may follow in the same workout, and the gear ends with this one.
+        shifter(null, null)
         if (!close(end = true)) return null
         library.ended(info.id)
         return library.addEnded(info.id)

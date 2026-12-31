@@ -19,7 +19,10 @@ class PreviewActivity : ComponentActivity() {
         val plan = intent.getStringExtra("plan")
         val live =
             if (plan != null) DemoLive.guided(plan, intent.getIntExtra("lap", 1))
-            else if (usual) DemoLive.usual() else DemoLive.state(sport)
+            else if (usual) DemoLive.usual()
+            else if (intent.getBooleanExtra("shifter", false))
+                with(DemoLive) { state(sport).withShifter() }
+            else DemoLive.state(sport)
         val active = if (usual || plan != null) DemoLive.USUAL else DemoLive.ACTIVE
         setContent {
             KinoraTheme {

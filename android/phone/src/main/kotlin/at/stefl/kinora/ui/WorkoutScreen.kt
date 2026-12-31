@@ -42,12 +42,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import at.stefl.kinora.Files
 import at.stefl.kinora.R
 import at.stefl.kinora.Weather
+import at.stefl.kinora.core.Shifting
 import at.stefl.kinora.core.SkyKind
 import at.stefl.kinora.core.Source
 import at.stefl.kinora.core.Sport
@@ -173,6 +175,7 @@ fun WorkoutScreen(library: Library, id: String, open: (Route) -> Unit, onBack: (
                         BesideUsual(workout, before) { open(Route.Curve(id, it)) }
                         Curves(library, workout, r) { open(Route.Curve(id, it)) }
                         if (r.zonesMs.sum() > 0) Zones(r)
+                        r.shifting?.let { GearTimes(it) }
                         around?.takeIf { it.celsius != null }?.let { Sky(it) }
                         WorkoutGear(library, workout)
                         Origin(r, parts, routeless)
@@ -586,6 +589,43 @@ private fun Zones(result: WorkoutResult) {
                 82.dp,
             )
         }
+    }
+}
+
+/** How long in each gear, and how often it was changed. */
+@Composable
+private fun GearTimes(shifting: Shifting) {
+    val shifts = shifting.rearShifts + shifting.frontShifts
+    Card(Modifier.fillMaxWidth()) {
+        CardTitle(
+            stringResource(R.string.gear_times),
+            pluralStringResource(R.plurals.shifts, shifts, shifts),
+        )
+        for ((times, name) in
+            listOf(
+                // One chainring alone says nothing.
+                shifting.frontMs.takeIf { it.size > 1 }.orEmpty() to R.string.chainring,
+                shifting.rearMs to R.string.cog,
+            )) {
+            if (times.isEmpty()) continue
+            Spacer(Modifier.height(6.dp))
+            val longest = times.values.max().coerceAtLeast(1)
+            for ((gear, ms) in times) BarRow(
+                stringResource(name, gear),
+                Format.clock(ms),
+                ms.toFloat() / longest,
+                if (ms == longest) palette.sun else palette.shallow,
+                96.dp,
+            )
+        }
+        Quiet(
+            listOfNotNull(
+                    if (shifting.rearMs.isEmpty()) null else stringResource(R.string.cog_hint),
+                    shifting.battery?.let { stringResource(R.string.shifter_battery_after, it) },
+                )
+                .joinToString(" "),
+            Modifier.padding(top = 8.dp),
+        )
     }
 }
 

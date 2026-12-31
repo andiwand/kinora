@@ -97,6 +97,9 @@ s <ms> <steps since the start> <source>
 p <ms> <air pressure in hPa> <source>
 c <ms> <time the foot is on the ground in one step, in ms> <source>
 o <ms> <up and down of the body in one step, in m> <source>
+r <ms> <cog of an electronic shifting, 1 is the largest, 0 is unknown from here on> <source>
+f <ms> <its chainring, 0 is unknown from here on> <source>
+a <ms> <charge of its battery in percent> <source>
 m <ms> PAUSE | RESUME | LAP | END
 w 0 <the planned workout, see plan.md>
 ```
@@ -290,6 +293,13 @@ that aren't deleted. It is added up when shown, never stored.
   shops commonly say, and they disagree; weight, style and ground matter more. With a limit of the user's own, the
   look begins at 80 % of it.
 - A bike has no such number, because its parts wear out one by one.
+
+## Electronic shifting
+
+The phone listens to a Shimano Di2 during a ride ([shifting.md](shifting.md)) and writes a line whenever the gear or the charge changes.
+A gear lasts until the next line. When the connection breaks, the app was cut off or the recording ends, a 0 is written, so
+no time is given to a gear nobody saw. Time in each gear leaves out pauses. A shift is a change from one known gear to another;
+over several cogs at once it counts as one. When two devices listened, one of them counts alone.
 
 ## Sync
 

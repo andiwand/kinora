@@ -28,7 +28,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Six made-up weeks of an invented person, for looking at the apps on an emulator. With `--ez years
- * true` also the runs and nights of the four years before.
+ * true` also the runs and nights of the four years before, and with `--ez ride true` a ride of
+ * yesterday with an electronic shifting.
  */
 class DemoReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -39,6 +40,7 @@ class DemoReceiver : BroadcastReceiver() {
             val library = Library.of(context)
             fill(library)
             if (intent.getBooleanExtra("years", false)) fillYears(library)
+            if (intent.getBooleanExtra("ride", false)) library.import(ride())
             Log.i("Kinora", "demo data ready")
             pending.finish()
         }
@@ -223,6 +225,36 @@ class DemoReceiver : BroadcastReceiver() {
                 library.import(workout(back, start, random))
         }
         library.recalculateAll()
+    }
+
+    /** An hour of cycling, with a shift about every half a minute. */
+    private fun ride(): Recording {
+        val random = Random(11)
+        val start = System.currentTimeMillis() - 24 * 3_600_000L
+        val rear = mutableListOf<Sample>()
+        val front = mutableListOf(Sample(0, 2.0, Source.PHONE))
+        var gear = 6
+        for (s in 0 until 3600 step 30) {
+            gear = (gear + random.nextInt(3) - 1).coerceIn(1, 12)
+            if (rear.lastOrNull()?.value?.toInt() != gear)
+                rear += Sample(s * 1000L, gear.toDouble(), Source.PHONE)
+            if (s == 1200) front += Sample(s * 1000L, 1.0, Source.PHONE)
+            if (s == 1800) front += Sample(s * 1000L, 2.0, Source.PHONE)
+        }
+        return Recording(
+            RecordingInfo("demo-ride", Source.PHONE, Sport.RIDE, start, "America/New_York"),
+            (0..3600 step 2).map {
+                val metres = it * 7.4
+                val (latitude, longitude) = DemoLoop.at(metres)
+                TrackPoint(it * 1000L, latitude, longitude, DemoLoop.height(metres), 3.5)
+            },
+            mapOf(
+                Stream.REAR_GEAR to rear,
+                Stream.FRONT_GEAR to front,
+                Stream.SHIFTER_BATTERY to listOf(Sample(0, 80.0, Source.PHONE)),
+            ),
+            listOf(Mark(3_600_000, MarkType.END)),
+        )
     }
 
     private fun bump(hour: Double, at: Double) = exp(-(hour - at) * (hour - at) / 0.8)
