@@ -59,12 +59,12 @@ def nodes():
     return found
 
 
-def find(text, seconds=30):
-    """Waits for a text that begins so. Fails when it does not come, so no wrong picture is kept."""
+def find(text, seconds=30, ends=False):
+    """Waits for a text that begins so, or ends so. Fails when it does not come, so no wrong picture is kept."""
     until = time.time() + seconds
     while time.time() < until:
         for node in nodes():
-            if node[0].startswith(text):
+            if node[0].endswith(text) if ends else node[0].startswith(text):
                 return node
         time.sleep(1)
     sys.exit(f"not on the screen: {text!r}; there is: {[name for name, _, _ in nodes()]}")
@@ -198,7 +198,8 @@ def watch(out):
         middle = str(height // 2)
         shell("input", "swipe", str(int(width * 0.85)), middle, str(int(width * 0.15)), middle, "300")
         time.sleep(2.5)
-    find("7 h")
+    # How long the invented night is depends on the date.
+    find(" deep", ends=True)
     picture(out, "05-night")
     for name, page, text in (
         ("01-run", 0, "per km"),
