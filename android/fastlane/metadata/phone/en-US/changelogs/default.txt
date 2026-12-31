@@ -2,6 +2,7 @@ New: Share a workout as a picture or text, and open its map on the whole screen.
 • Heart rate charts show your zones
 • A button to start a workout, always in reach
 • On the watch: set up intervals and start planned workouts without the phone
+• The watch app is black behind numbers and lists
 • Charts are easier to read, with units and round numbers
 • The height before GPS settles no longer counts as climbed
 • Swiping back with an open menu no longer crashes

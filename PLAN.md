@@ -131,9 +131,11 @@ What follows from it:
 - Food: scan a barcode. The open databases would learn what one eats, so ask first, or keep a list on the phone
 - Energy that a planned workout will use, in what one will probably burn
 - The parts of a bike: chain, tyres, brake pads, each with its own distance
-- **Google Play:** 0.2.0 of Kinora was sent to Google for review on 2026-12-27, for everyone, and goes public by itself once approved. The
-  watch face of 0.2.0 was rejected for a syntax error, and 0.3.0 was sent in its place on 2026-12-30. Open: the answers of both reviews, and then
-  0.3.0 of Kinora, which waits so that the review doesn't start again (delete the variable `PLAY_APPS` first).
+- **Google Play:** 0.2.0 of Kinora was rejected on 2026-12-31: the watch app was not black, the listing named neither the tile nor the
+  complications, and the privacy policy had no such heading. 0.3.1 changes all three. Open: move it to production, for the phone and the
+  watch, and send it for review. The lake behind the four main pages of the watch stays for now (decided on 2026-12-31); if Google objects
+  to it, make them black. The watch face of 0.2.0 was rejected for a syntax error, and 0.3.0 was sent in its place on 2026-12-30. Open: its
+  answer; until then a release must leave the face out (`PLAY_APPS`).
   Then move the real devices over, with a backup first (AGENTS.md, Releasing)
 
 ### 5. Import, backup and server

@@ -21,7 +21,10 @@ ALL DAY AND ALL NIGHT
 • A food diary, if you want one
 
 ON YOUR WATCH
-Kinora for Wear OS records without the phone and hands over when they meet. There is also a watch face of its own, "Kinora Watch Face".
+Kinora for Wear OS records without the phone and hands over when they meet.
+• A tile with your steps, your goal and a button to start a workout
+• Complications for your watch face: calories, floors, last night's sleep, the heart rate of a strap, sun and moon, the next alarm
+There is also a watch face of its own, "Kinora Watch Face".
 
 WORKS WITH
 Heart rate straps over Bluetooth, RENPHO scales and Health Connect. Bring your GPX and TCX files, or a whole Google Takeout. Take your workouts with you as GPX, and everything as one backup file.
