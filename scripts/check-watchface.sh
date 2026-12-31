@@ -12,7 +12,7 @@ manifest=android/watchface/src/main/AndroidManifest.xml
 
 url=https://github.com/google/watchface/releases/download/release/wff-validator.jar
 # Google replaces the file under the same address. Then look at the new one and change the sum.
-sum=f5b3d8f762eda9b16afad9154893af0db97671938a7245c72aa18db754edbf00
+sum=d1c3dfc422bfb031d3a8be107e3f5c8c49584ec3317c596f4bb23c73c469cf6e
 
 version="$(grep -A1 'com.google.wear.watchface.format.version' "${manifest}" | sed -n 's/.*android:value="\([0-9]*\)".*/\1/p')"
 if [ -z "${version}" ]; then
