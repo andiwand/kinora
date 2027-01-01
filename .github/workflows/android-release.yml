@@ -149,7 +149,7 @@ jobs:
           fi
           echo "upload=${upload}" >> "${GITHUB_OUTPUT}"
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         if: steps.play.outputs.upload == 'true'
         with:
           ruby-version: "3.4"
@@ -193,7 +193,7 @@ jobs:
           name: store-pictures
           path: android/fastlane/metadata/phone/en-US/images
 
-      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
         with:
           ruby-version: "3.4"
           bundler-cache: true
