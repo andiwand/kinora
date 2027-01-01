@@ -331,7 +331,7 @@ fun SetupScreen(library: Library, open: (Route) -> Unit, onBack: () -> Unit) {
                                 Ready(
                                     settings.shifterName ?: stringResource(R.string.shifter),
                                     shifterState(shifter),
-                                    shifter.connected && (shifter.battery ?: 100) > SHIFTER_LOW,
+                                    shifterFine(shifter),
                                 ) {
                                     open(Route.Shifter)
                                 }

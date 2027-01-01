@@ -39,6 +39,32 @@ class ShiftingTest {
     }
 
     @Test
+    fun shiftersTellTheirCharge() {
+        val left = WirelessShifter(WirelessShifter.Side.LEFT, CellCharge.HIGH)
+        val right = WirelessShifter(WirelessShifter.Side.RIGHT, CellCharge.HIGH)
+        // The slots come in either order.
+        assertEquals(listOf(left, right), Di2.parseShifters(bytes("06 12 11 00 00 0F")))
+        assertEquals(listOf(left, right), Di2.parseShifters(bytes("06 11 12 00 00 0F")))
+        // The right one is in the first slot and low, the left one in the second and medium.
+        assertEquals(
+            listOf(left.copy(charge = CellCharge.MEDIUM), right.copy(charge = CellCharge.LOW)),
+            Di2.parseShifters(bytes("06 12 11 00 00 09")),
+        )
+    }
+
+    @Test
+    fun anUnknownChargeStaysUnknown() {
+        assertEquals(
+            listOf(WirelessShifter(WirelessShifter.Side.LEFT, null), WirelessShifter(null, null)),
+            Di2.parseShifters(bytes("06 11 50 00 00 00")),
+        )
+        assertEquals(emptyList<WirelessShifter>(), Di2.parseShifters(bytes("06 00 00 00 00 FF")))
+        assertNull(Di2.parseShifters(bytes("04 FF FF")))
+        assertNull(Di2.parseShifters(bytes("05 12 11 00 00 0F")))
+        assertNull(Di2.parse(bytes("06 12 11 00 00 0F")))
+    }
+
+    @Test
     fun theIdSpellsItsMaker() =
         assertEquals("000018ef-5348-494d-414e-4f5f424c4500", Di2.uuid(Di2.SERVICE))
 

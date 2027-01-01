@@ -58,8 +58,10 @@ import at.stefl.kinora.HealthDoor
 import at.stefl.kinora.KinoraApp
 import at.stefl.kinora.PhoneSteps
 import at.stefl.kinora.R
+import at.stefl.kinora.core.CellCharge
 import at.stefl.kinora.core.Profile
 import at.stefl.kinora.core.Sex
+import at.stefl.kinora.core.WirelessShifter
 import at.stefl.kinora.shared.Format
 import at.stefl.kinora.shared.Library
 import at.stefl.kinora.shared.Nearby
@@ -535,6 +537,18 @@ fun ShifterScreen(library: Library, onBack: () -> Unit) {
                             ?: stringResource(R.string.shifter_shift_once),
                         Modifier.padding(top = 4.dp),
                     )
+                for (shifter in now.shifters) Quiet(
+                    stringResource(
+                        when (shifter.charge) {
+                            CellCharge.HIGH -> R.string.shifter_cell_high
+                            CellCharge.MEDIUM -> R.string.shifter_cell_medium
+                            CellCharge.LOW -> R.string.shifter_cell_low
+                            null -> R.string.shifter_cell_unknown
+                        },
+                        shifterSide(shifter),
+                    ),
+                    Modifier.padding(top = 4.dp),
+                )
             }
         val others = found.filter { it.address != settings.shifterAddress }
         if (permission.granted && (settings.shifterAddress == null || others.isNotEmpty()))
@@ -576,14 +590,32 @@ internal fun shifterNow(wanted: Boolean): ShifterNow {
 @Composable
 internal fun shifterState(now: ShifterNow): String {
     val battery = now.battery
+    val low = now.shifters.firstOrNull { it.charge == CellCharge.LOW }
     return when {
         now.wrong -> stringResource(R.string.shifter_wrong)
         !now.connected -> stringResource(R.string.shifter_searching)
+        battery != null && battery <= SHIFTER_LOW -> stringResource(R.string.shifter_low, battery)
+        low != null -> stringResource(R.string.shifter_cell_low, shifterSide(low))
         battery == null -> stringResource(R.string.shifter_ready)
-        battery <= SHIFTER_LOW -> stringResource(R.string.shifter_low, battery)
         else -> stringResource(R.string.shifter_battery, battery)
     }
 }
+
+@Composable
+private fun shifterSide(shifter: WirelessShifter) =
+    stringResource(
+        when (shifter.side) {
+            WirelessShifter.Side.LEFT -> R.string.shifter_left
+            WirelessShifter.Side.RIGHT -> R.string.shifter_right
+            null -> R.string.shifter_other
+        }
+    )
+
+/** Connected, and no battery that needs something before the ride. */
+internal fun shifterFine(now: ShifterNow) =
+    now.connected &&
+        (now.battery ?: 100) > SHIFTER_LOW &&
+        now.shifters.none { it.charge == CellCharge.LOW }
 
 /** Percent. From here on the app says to charge it. */
 internal const val SHIFTER_LOW = 20

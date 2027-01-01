@@ -284,6 +284,13 @@
     <string name="shifter_wrong">This one doesn\'t tell its gear. Forget it and choose another one.</string>
     <string name="shifter_gear">In gear %1$s</string>
     <string name="shifter_shift_once">Shift once, and the gear appears.</string>
+    <string name="shifter_left">Left shifter</string>
+    <string name="shifter_right">Right shifter</string>
+    <string name="shifter_other">Shifter</string>
+    <string name="shifter_cell_high">%1$s: battery good</string>
+    <string name="shifter_cell_medium">%1$s: battery medium</string>
+    <string name="shifter_cell_low">%1$s: battery low. Change its coin cell soon.</string>
+    <string name="shifter_cell_unknown">%1$s: battery unknown</string>
     <string name="shifter_bluetooth_off">Bluetooth is off. Switch it on to find your shifting.</string>
     <string name="gear_times">Time in each gear</string>
     <string name="chainring">Chainring %1$d</string>

@@ -12,6 +12,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import at.stefl.kinora.core.Di2
 import at.stefl.kinora.core.Gears
+import at.stefl.kinora.core.WirelessShifter
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,8 @@ data class ShifterNow(
     val connected: Boolean = false,
     val gears: Gears? = null,
     val battery: Int? = null,
+    /** Those with a coin cell. Empty when the bike doesn't tell. */
+    val shifters: List<WirelessShifter> = emptyList(),
     /** It is something else, for example a power meter of the same maker. */
     val wrong: Boolean = false,
 )
@@ -156,7 +159,10 @@ class Shifters(private val context: Context) {
         private fun heard(from: UUID, value: ByteArray) {
             val before = now
             when (from) {
-                GEARS -> Di2.parse(value)?.let { now = now.copy(gears = it) }
+                GEARS -> {
+                    Di2.parse(value)?.let { now = now.copy(gears = it) }
+                    Di2.parseShifters(value)?.let { now = now.copy(shifters = it) }
+                }
                 BATTERY ->
                     value
                         .firstOrNull()

@@ -6,6 +6,21 @@ package at.stefl.kinora.core
  */
 data class Gears(val rear: Int, val rearCount: Int, val front: Int?, val frontCount: Int?)
 
+/** How full a coin cell is. The bike tells no percent. */
+enum class CellCharge {
+    LOW,
+    MEDIUM,
+    HIGH,
+}
+
+/** A wireless shifter with its own coin cell. What the bike doesn't tell is null. */
+data class WirelessShifter(val side: Side?, val charge: CellCharge?) {
+    enum class Side {
+        LEFT,
+        RIGHT,
+    }
+}
+
 /**
  * Shimano Di2 with wireless shifters, read without their app or an account. How it was found out,
  * and what is still a guess, is in spec/shifting.md. Kinora only listens and never changes a
@@ -31,6 +46,27 @@ object Di2 {
         val frontCount = at(4)
         val known = frontCount in 1..3 && front in 1..frontCount
         return Gears(rear, rearCount, front.takeIf { known }, frontCount.takeIf { known })
+    }
+
+    /** The shifters and their coin cells, the left one first. Null when the message is another. */
+    fun parseShifters(value: ByteArray): List<WirelessShifter>? {
+        if (value.size != 6 || value[0].toInt() != 6) return null
+        val charges = value[5].toInt() and 255
+        return (0..3)
+            .mapNotNull { slot ->
+                val what = value[1 + slot].toInt() and 255
+                // The upper half is the kind of switch, and 0 is an empty slot.
+                if (what shr 4 == 0) return@mapNotNull null
+                val side =
+                    when (what and 3) {
+                        1 -> WirelessShifter.Side.LEFT
+                        2 -> WirelessShifter.Side.RIGHT
+                        else -> null
+                    }
+                val charge = CellCharge.entries.getOrNull((charges shr (2 * slot) and 3) - 1)
+                WirelessShifter(side, charge)
+            }
+            .sortedWith(compareBy(nullsLast()) { it.side })
     }
 }
 
